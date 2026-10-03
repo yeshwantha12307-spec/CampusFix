@@ -1,0 +1,252 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e3]:
+    - banner [ref=e4]:
+      - generic [ref=e289]:
+        - generic [ref=e290]:
+          - generic [ref=e291]: LIVE DEMO
+          - generic [ref=e293]: M.A.M. College of Engineering and Technology
+          - generic [ref=e294]: M.A.M. CET
+          - generic [ref=e295]: Demo Workspace
+        - generic [ref=e296]:
+          - generic [ref=e297]:
+            - text: "tenant_id:"
+            - strong [ref=e298]: mam-cet-demo
+          - button "Verify Isolation ↗" [ref=e299] [cursor=pointer]
+      - generic [ref=e6]:
+        - generic [ref=e7]:
+          - generic [ref=e12] [cursor=pointer]:
+            - generic [ref=e13]:
+              - generic [ref=e14]: CAMPUSFIX
+              - generic [ref=e15]: AI
+            - paragraph [ref=e16]: Intelligent Campus Management
+          - generic "Click to view tenant isolation details or switch workspace" [ref=e300] [cursor=pointer]:
+            - generic [ref=e301]: MAM
+            - generic [ref=e302]:
+              - generic [ref=e303]:
+                - generic [ref=e304]: M.A.M. CET
+                - generic [ref=e305]: Demo Workspace
+              - paragraph [ref=e306]: mamcet.org.in
+        - generic [ref=e282]: Realtime Active
+        - generic [ref=e309]:
+          - generic [ref=e310]: "Role:"
+          - generic [ref=e311]:
+            - button "Student" [ref=e312] [cursor=pointer]
+            - button "Faculty" [ref=e317] [cursor=pointer]
+            - button "Staff" [ref=e321] [cursor=pointer]
+            - button "Coordinator" [ref=e325] [cursor=pointer]
+            - button "Admin" [ref=e330] [cursor=pointer]
+            - button "Super Admin" [ref=e334] [cursor=pointer]
+        - generic [ref=e21]:
+          - button "Mute Audio Chimes" [ref=e22] [cursor=pointer]
+          - button "Reset" [ref=e27] [cursor=pointer]
+          - button "Notifications" [ref=e33] [cursor=pointer]:
+            - generic [ref=e37]: "5"
+          - button [ref=e872] [cursor=pointer]:
+            - img "Dr. Sarah Vance" [ref=e873]
+    - generic [ref=e503]:
+      - complementary [ref=e504]:
+        - generic [ref=e505]:
+          - generic [ref=e506]:
+            - generic [ref=e507]: Active College
+            - generic [ref=e508]: Demo
+          - heading "M.A.M. College of Engineering and Technology" [level=4] [ref=e509]
+          - generic [ref=e510]: "ID: mam-cet-demo"
+        - generic [ref=e513]:
+          - generic [ref=e514]: D
+          - generic [ref=e515]:
+            - generic [ref=e516]: Dr. Sarah Vance
+            - text: College Admin
+        - generic [ref=e518]:
+          - generic [ref=e519]: Menu Navigation
+          - button "Admin Overview" [ref=e874] [cursor=pointer]
+          - button "All Complaints" [ref=e879] [cursor=pointer]
+          - button "Campus Locations & QRs" [ref=e883] [cursor=pointer]
+          - button "Report Incident" [ref=e892] [cursor=pointer]
+          - button "Notifications 5" [ref=e895] [cursor=pointer]:
+            - generic [ref=e540]: Notifications
+            - generic [ref=e545]: "5"
+        - generic [ref=e552]: Cross-Tab Realtime
+      - main [ref=e556]:
+        - generic [ref=e1592]:
+          - generic [ref=e1593]:
+            - button "Back to Overview" [ref=e1594] [cursor=pointer]
+            - generic [ref=e1598]:
+              - button "Change Priority" [ref=e1599] [cursor=pointer]
+              - button "Reassign Staff/Dept" [ref=e1603] [cursor=pointer]
+              - button "Update Status" [ref=e1604] [cursor=pointer]
+          - generic [ref=e1608]:
+            - generic [ref=e1609]:
+              - generic [ref=e1610]:
+                - generic [ref=e1611]:
+                  - generic [ref=e1616]: M.A.M. College of Engineering and Technology
+                  - generic [ref=e1617]: •
+                  - generic [ref=e1618]: M.A.M. CET
+                  - generic "Created live in this demo session" [ref=e1619]: LIVE DEMO ISSUE
+                - generic [ref=e1621]:
+                  - generic [ref=e1622]: "#CF-MAM-2026-000004"
+                  - generic [ref=e1623]: Assigned
+                  - generic [ref=e1625]: Critical
+                - heading "Ceiling fan wobbling violently with scraping noise in Classroom 104" [level=1] [ref=e1627]
+              - generic [ref=e1628]:
+                - generic [ref=e1629]: Logged Sep 30, 2026, 8:09 PM
+                - generic [ref=e1630]: 4m ago
+            - generic [ref=e1631]:
+              - generic [ref=e1632]:
+                - generic [ref=e1633]: College / Institution
+                - generic [ref=e1634]: M.A.M. College of Engineering and Technology
+                - generic [ref=e1635]: "tenant: mam-cet-demo"
+              - generic [ref=e1636]:
+                - generic [ref=e1637]: Location
+                - generic [ref=e1638]: Dr. A.P.J. Abdul Kalam CSE & IT Block
+                - generic [ref=e1639]: 1st Floor • Classroom 104
+              - generic [ref=e1640]:
+                - generic [ref=e1641]: Assigned Department
+                - generic [ref=e1642]: Electrical Maintenance
+                - generic [ref=e1643]: "Staff: Automated Dispatch"
+              - generic [ref=e1644]:
+                - generic [ref=e1645]: Reported By
+                - generic [ref=e1646]: Alex Rivera
+                - generic [ref=e1647]: student • 812521104018
+              - generic [ref=e1648]:
+                - generic [ref=e1649]: SLA Target
+                - generic [ref=e1650]: 2h Target
+                - text: Monitoring Active
+            - generic [ref=e1651]:
+              - heading "Full Description" [level=3] [ref=e1652]
+              - generic [ref=e1653]: The front ceiling fan in Classroom 104 is vibrating heavily and making loud metallic friction noises. It creates an overhead hazard during lecture hours.
+          - generic [ref=e1654]:
+            - generic [ref=e1661]:
+              - heading "Visual Evidence & Repair Verification" [level=3] [ref=e1662]
+              - paragraph [ref=e1663]: Side-by-side verification photos logged with technician timestamps
+            - generic [ref=e1664]:
+              - generic [ref=e1665]:
+                - generic [ref=e1666]:
+                  - generic [ref=e1667]: Before / Defect Photo
+                  - generic [ref=e1668]: Logged at intake
+                - generic [ref=e1669]: No before photo provided
+                - generic [ref=e1674]: Attached by student at submission
+              - generic [ref=e1675]:
+                - generic [ref=e1676]: After / Repaired Photo
+                - generic [ref=e1678]:
+                  - generic [ref=e1682]: Awaiting Technician After-Photo
+                  - generic [ref=e1683]: Staff uploads visual evidence upon work completion
+                - generic [ref=e1684]: Work in progress
+          - generic [ref=e1685]:
+            - generic [ref=e1686]:
+              - generic [ref=e1691]:
+                - generic [ref=e1692]: AI DETECTED
+                - heading "Ceiling fan wobbling violently with scraping noise in Classroom 104" [level=4] [ref=e1694]
+              - generic [ref=e1695]:
+                - generic [ref=e1696]: "#CF-MAM-2026-000004"
+                - generic [ref=e1701]:
+                  - text: "AI Confidence:"
+                  - strong [ref=e1702]: 95%
+            - generic [ref=e1703]:
+              - generic [ref=e1704]:
+                - generic [ref=e1705]: Detected Category
+                - generic [ref=e1706]: Electrical
+              - generic [ref=e1707]:
+                - generic [ref=e1708]: Calculated Priority
+                - generic [ref=e1709]: Critical
+              - generic [ref=e1712]:
+                - generic [ref=e1713]: Hazard Severity
+                - generic [ref=e1714]: 10/10
+              - generic [ref=e1717]:
+                - generic [ref=e1718]: Expected SLA Target
+                - generic [ref=e1719]: < 2 Hours
+            - generic [ref=e1724]:
+              - generic [ref=e1731]:
+                - generic [ref=e1732]: Auto-Routed Campus Department
+                - text: Electrical Maintenance
+              - generic [ref=e1733]: Smart Dispatched
+            - generic [ref=e1734]:
+              - generic [ref=e1735]: AI Problem Summary
+              - generic [ref=e1736]: “Electrical malfunction observed at Dr. A.P.J. Abdul Kalam CSE & IT Block (Classroom 104). May pose interruption to classroom sessions or student safety.”
+            - generic [ref=e1737]:
+              - generic [ref=e1738]: Recommended Action for Department
+              - generic [ref=e1739]: Maintenance staff should inspect the ceiling fan and its electrical connection.
+            - generic [ref=e1744]:
+              - generic [ref=e1745]: "Signals:"
+              - generic [ref=e1749]: "#campus problem"
+              - generic [ref=e1750]: "#electrical"
+              - generic [ref=e1751]: "#dr. a.p.j. abdul kalam cse & it block"
+              - generic [ref=e1752]:
+                - text: "Sentiment:"
+                - strong [ref=e1753]: Urgent
+          - generic [ref=e1754]:
+            - generic [ref=e1755]:
+              - generic [ref=e1756]:
+                - heading "Resolution Progress Timeline" [level=4] [ref=e1757]
+                - paragraph [ref=e1758]: Real-time status updates and department event audit log
+              - generic [ref=e1759]:
+                - generic [ref=e1760]: Current Status
+                - text: Assigned
+            - generic [ref=e1761]:
+              - generic [ref=e1762]: Complaint Submitted
+              - generic [ref=e1769]: AI Analysis Completed
+              - generic [ref=e1775]: Assigned to Department
+              - generic [ref=e1783]: Work in Progress
+              - generic [ref=e1789]: Resolved
+              - generic [ref=e1796]: Student Confirmation
+            - generic [ref=e1802]:
+              - generic [ref=e1805]:
+                - generic [ref=e1806]:
+                  - generic [ref=e1807]: Complaint Submitted
+                  - generic [ref=e1808]: Sep 30, 2026, 8:09 PM
+                - paragraph [ref=e1809]: Filed by Alex Rivera (STUDENT) with live camera evidence
+                - generic [ref=e1810]:
+                  - generic [ref=e1811]: Alex Rivera (student)
+                  - generic [ref=e1812]:
+                    - text: "Status:"
+                    - strong [ref=e1813]: Submitted
+              - generic [ref=e1816]:
+                - generic [ref=e1817]:
+                  - generic [ref=e1818]: CampusFix AI Diagnostic Completed
+                  - generic [ref=e1819]: Sep 30, 2026, 8:09 PM
+                - paragraph [ref=e1820]: "Auto-classified as Electrical (95% confidence), Priority: Critical, Severity: 10/10. Recommended: Maintenance staff should inspect the ceiling fan and its electrical connection."
+                - generic [ref=e1821]:
+                  - generic [ref=e1822]: CampusFix AI Engine (System)
+                  - generic [ref=e1823]:
+                    - text: "Status:"
+                    - strong [ref=e1824]: AI Analyzed
+              - generic [ref=e1827]:
+                - generic [ref=e1828]:
+                  - generic [ref=e1829]: Smart Dispatched to Electrical Maintenance
+                  - generic [ref=e1830]: Sep 30, 2026, 8:09 PM
+                - paragraph [ref=e1831]: "Automated department ticket routing. Response SLA target: 2 hours."
+                - generic [ref=e1832]:
+                  - generic [ref=e1833]: Routing Engine (System)
+                  - generic [ref=e1834]:
+                    - text: "Status:"
+                    - strong [ref=e1835]: Assigned
+          - generic [ref=e1836]:
+            - generic [ref=e1838]:
+              - heading "Staff Notes & Operational Log" [level=3] [ref=e1841]
+              - generic [ref=e1842]: (0)
+            - paragraph [ref=e1844]: No staff notes recorded yet for this work order.
+            - generic [ref=e1845]:
+              - generic [ref=e1846]:
+                - textbox "Add an internal work order log or diagnostic note..." [ref=e1847]
+                - button "Add Note" [ref=e1848] [cursor=pointer]
+              - generic [ref=e1853] [cursor=pointer]:
+                - checkbox "Mark as Internal Staff Note (Hidden from student view)" [ref=e1854]
+                - generic [ref=e1855]: Mark as Internal Staff Note (Hidden from student view)
+          - generic [ref=e1856]:
+            - generic [ref=e1857]:
+              - generic [ref=e1858]:
+                - heading "Institutional Audit Trail (Section 25 Compliance)" [level=3] [ref=e1861]
+                - generic [ref=e1862]: (1 events logged)
+              - generic [ref=e1863]: Immutable Audit Ledger
+            - generic [ref=e1865]:
+              - generic [ref=e1866]:
+                - generic [ref=e1867]:
+                  - generic [ref=e1868]: Complaint Submitted & AI Dispatched
+                  - generic [ref=e1869]: student
+                  - generic [ref=e1870]: "“Reporter: Alex Rivera, Tenant: M.A.M. CET, Priority: Critical”"
+                - generic [ref=e1871]:
+                  - text: By
+                  - strong [ref=e1872]: Alex Rivera
+                  - text: "(ID: user-std-1)"
+              - generic [ref=e1873]: Sep 30, 2026, 8:09 PM
+    - button "Live Presentation Story Guide" [ref=e278] [cursor=pointer]
+  - generic [aria-hidden] [ref=e1591]: "12"

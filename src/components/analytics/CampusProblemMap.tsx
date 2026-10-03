@@ -34,18 +34,7 @@ interface BuildingInfo {
 }
 
 const BUILDINGS: BuildingInfo[] = [
-  { name: 'IT Block', code: 'IT', category: 'Academic / Computing', x: 1, y: 1 },
-  { name: 'CSE Block', code: 'CSE', category: 'Academic / Labs', x: 2, y: 1 },
-  { name: 'ECE Block', code: 'ECE', category: 'Academic / Circuits', x: 3, y: 1 },
-  { name: 'Mechanical Block', code: 'MECH', category: 'Academic / Workshops', x: 1, y: 2 },
-  { name: 'Central Library', code: 'LIB', category: 'Academic / Study', x: 2, y: 2 },
-  { name: 'Computer Lab Complex', code: 'LAB', category: 'Computing Infrastructure', x: 3, y: 2 },
-  { name: 'Boys Hostel Block A', code: 'BH-A', category: 'Residential', x: 1, y: 3 },
-  { name: 'Boys Hostel Block B', code: 'BH-B', category: 'Residential', x: 2, y: 3 },
-  { name: 'Girls Hostel Block C', code: 'GH-C', category: 'Residential', x: 3, y: 3 },
-  { name: 'Central Canteen', code: 'CAN', category: 'Dining / Food Court', x: 1, y: 4 },
-  { name: 'Seminar Hall Complex', code: 'SEM', category: 'Events / Auditorium', x: 2, y: 4 },
-  { name: 'Sports Complex', code: 'SPT', category: 'Athletics & Grounds', x: 3, y: 4 },
+  { name: 'Information Technology Block', code: 'IT', category: 'Information Technology (IT)', x: 1, y: 1 },
 ];
 
 export const CampusProblemMap: React.FC<CampusProblemMapProps> = ({
@@ -99,6 +88,34 @@ export const CampusProblemMap: React.FC<CampusProblemMapProps> = ({
   const activeBuildingStat = selectedBuilding
     ? buildingStats.find((s) => s.building.name === selectedBuilding.name)
     : null;
+
+  // Dynamically compute hotspots from actual database complaints
+  const dynamicHotspots = React.useMemo(() => {
+    const locMap: Record<string, { building: string; floor: string; count: number; category: string; staffName: string }> = {};
+
+    complaints.filter((c) => c.status !== 'Resolved').forEach((c) => {
+      const key = `${c.location.building}__${c.location.floor}`;
+      if (!locMap[key]) {
+        locMap[key] = {
+          building: c.location.building,
+          floor: c.location.floor,
+          count: 0,
+          category: c.category || 'General',
+          staffName: c.responsibleStaffName || 'Assigned Staff',
+        };
+      }
+      locMap[key].count++;
+    });
+
+    return Object.values(locMap)
+      .filter((item) => item.count >= 2)
+      .map((item) => ({
+        building: item.building,
+        floor: item.floor,
+        issueCount: item.count,
+        aiInsight: `Multiple ${item.category} complaints in this area assigned to ${item.staffName}.`,
+      }));
+  }, [complaints]);
 
   return (
     <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
@@ -249,25 +266,31 @@ export const CampusProblemMap: React.FC<CampusProblemMapProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {CAMPUS_HOTSPOTS.map((hotspot, idx) => (
-            <div
-              key={idx}
-              className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-50/60 to-orange-50/40 border border-amber-200/80 text-xs shadow-2xs space-y-1.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-amber-950 flex items-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5 text-orange-600" />
-                  <span>{hotspot.building} ({hotspot.floor})</span>
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900 font-mono text-[10px] font-bold">
-                  {hotspot.issueCount} complaints
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-700 leading-snug">
-                {hotspot.aiInsight}
-              </p>
+          {dynamicHotspots.length === 0 ? (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center col-span-full">
+              No active problem hotspots detected.
             </div>
-          ))}
+          ) : (
+            dynamicHotspots.map((hotspot, idx) => (
+              <div
+                key={idx}
+                className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-50/60 to-orange-50/40 border border-amber-200/80 text-xs shadow-2xs space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-amber-950 flex items-center gap-1.5">
+                    <Flame className="w-3.5 h-3.5 text-orange-600" />
+                    <span>{hotspot.building} ({hotspot.floor})</span>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900 font-mono text-[10px] font-bold">
+                    {hotspot.issueCount} complaints
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-700 leading-snug">
+                  {hotspot.aiInsight}
+                </p>
+              </div>
+            ))
+          )}
         </div>
       </div>
 

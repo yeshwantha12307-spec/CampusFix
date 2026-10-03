@@ -81,8 +81,8 @@ export async function analyzeCampusComplaint(
   const textLower = `${title} ${description}`.toLowerCase();
 
   // 1. Detect Category & Sub-Category
-  let detectedCategory: Category = 'Infrastructure';
-  let detectedSubCategory = 'General Maintenance';
+  let detectedCategory: Category = 'Network';
+  let detectedSubCategory = 'Network issues in the IT Department';
   let maxScore = 0;
 
   for (const rule of CATEGORY_RULES) {
@@ -144,7 +144,7 @@ export async function analyzeCampusComplaint(
 
   // 8. Actionable Summary & Recommendation
   let summary = `${detectedCategory} issue detected at ${location.building}, ${location.room}. Priority evaluated as ${priorityEval.priority} (${priorityEval.reasoning})`;
-  let recommendation = `Dispatch duty technician from ${routing.department}. Prioritize inspection within ${priorityEval.suggestedSlaHours} hours to comply with campus SLA.`;
+  let recommendation = `Dispatch IT staff. Prioritize inspection within ${priorityEval.suggestedSlaHours} hours to comply with campus SLA.`;
 
   if (priorityEval.isSafetyHazard) {
     recommendation = `CRITICAL HAZARD: Immediately isolate the electrical/fluid circuit at ${location.room} and cordon off the area until senior technician arrives.`;

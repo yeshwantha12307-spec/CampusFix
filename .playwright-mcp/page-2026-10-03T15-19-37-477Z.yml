@@ -1,0 +1,93 @@
+- generic [ref=f28e3]:
+  - banner [ref=f28e4]:
+    - generic [ref=f28e286]:
+      - generic [ref=f28e287]:
+        - generic [ref=f28e288]: MAMCET IT
+        - generic [ref=f28e290]: M.A.M. College of Engineering and Technology
+        - generic [ref=f28e291]: IT Department
+      - button "Switch IT Staff ↗" [ref=f28e293] [cursor=pointer]:
+        - generic [ref=f28e294]: Switch IT Staff
+        - generic [ref=f28e295]: ↗
+    - generic [ref=f28e6]:
+      - generic [ref=f28e7]:
+        - generic [ref=f28e12] [cursor=pointer]:
+          - generic [ref=f28e13]:
+            - generic [ref=f28e14]: CAMPUSFIX
+            - generic [ref=f28e15]: AI
+          - paragraph [ref=f28e16]: Intelligent Campus Management
+        - generic "Click to view MAMCET IT Staff Directory & Persona Switcher" [ref=f28e296] [cursor=pointer]:
+          - generic [ref=f28e297]: MAM
+          - generic [ref=f28e298]:
+            - generic [ref=f28e299]: MAMCET
+            - paragraph [ref=f28e301]: Not configured
+      - generic [ref=f28e17]: Realtime Active
+      - generic [ref=f28e304]:
+        - generic [ref=f28e305]: "Role:"
+        - generic [ref=f28e306]:
+          - button "Student" [ref=f28e307] [cursor=pointer]
+          - button "Staff" [ref=f28e312] [cursor=pointer]
+          - button "HOD / Coord" [ref=f28e316] [cursor=pointer]
+          - button "Admin" [ref=f28e321] [cursor=pointer]
+      - generic [ref=f28e24]:
+        - button "Mute Audio Chimes" [ref=f28e25] [cursor=pointer]
+        - button "Reset" [ref=f28e30] [cursor=pointer]
+        - button "Notifications" [ref=f28e36] [cursor=pointer]:
+          - generic [ref=f28e40]: "7"
+        - button "S" [ref=f28e42] [cursor=pointer]
+  - generic [ref=f28e325]:
+    - complementary [ref=f28e326]:
+      - generic [ref=f28e327]:
+        - generic [ref=f28e328]: Active College
+        - heading "M.A.M. College of Engineering and Technology" [level=4] [ref=f28e330]
+        - generic [ref=f28e331]: "ID: mam-cet-demo"
+      - generic [ref=f28e334]:
+        - generic [ref=f28e335]: S
+        - generic [ref=f28e336]:
+          - generic [ref=f28e337]: Student
+          - text: student
+      - generic [ref=f28e339]:
+        - generic [ref=f28e340]: Menu Navigation
+        - button "Student Dashboard" [ref=f28e341] [cursor=pointer]
+        - button "Green Campus E-Waste" [ref=f28e349] [cursor=pointer]
+        - button "Report Problem" [ref=f28e359] [cursor=pointer]
+        - button "My Complaints" [ref=f28e364] [cursor=pointer]
+        - button "Notifications 7" [active] [ref=f28e948] [cursor=pointer]:
+          - generic [ref=f28e371]: Notifications
+          - generic [ref=f28e376]: "7"
+        - button "Student Profile" [ref=f28e377] [cursor=pointer]
+      - generic [ref=f28e383]: Cross-Tab Realtime
+    - main [ref=f28e387]:
+      - generic [ref=f28e975]:
+        - generic [ref=f28e976]:
+          - generic [ref=f28e977]:
+            - generic [ref=f28e978]:
+              - heading "Notifications & Activity" [level=1] [ref=f28e979]
+              - generic [ref=f28e980]: 7 new
+            - paragraph [ref=f28e981]: Real-time automated status changes, technician assignments, and resolution alerts.
+          - button "Mark all as read" [ref=f28e982] [cursor=pointer]
+        - generic [ref=f28e987]:
+          - generic [ref=f28e993] [cursor=pointer]:
+            - generic [ref=f28e994]:
+              - heading "Complaint resolved." [level=4] [ref=f28e995]
+              - generic [ref=f28e996]: 4m ago
+            - paragraph [ref=f28e997]: Analraj Sir marked the complaint as resolved. Resolution details and proof are saved. Please inspect and confirm whether the problem is fixed.
+            - generic [ref=f28e998]:
+              - generic [ref=f28e999]: "Ticket #CF-MAM-2026-000001"
+              - generic [ref=f28e1000]: Unread
+          - generic [ref=f28e1007] [cursor=pointer]:
+            - generic [ref=f28e1008]:
+              - heading "Complaint accepted." [level=4] [ref=f28e1009]
+              - generic [ref=f28e1010]: 7m ago
+            - paragraph [ref=f28e1011]: Analraj Sir accepted your complaint. Status is now In Progress.
+            - generic [ref=f28e1012]:
+              - generic [ref=f28e1013]: "Ticket #CF-MAM-2026-000001"
+              - generic [ref=f28e1014]: Unread
+          - generic [ref=f28e1021] [cursor=pointer]:
+            - generic [ref=f28e1022]:
+              - heading "Complaint submitted successfully" [level=4] [ref=f28e1023]
+              - generic [ref=f28e1024]: 8m ago
+            - paragraph [ref=f28e1025]: Your complaint "IT Block 2nd floor Wi-Fi is not working" was routed directly to Analraj Sir (Network issues in the IT Department).
+            - generic [ref=f28e1026]:
+              - generic [ref=f28e1027]: "Ticket #CF-MAM-2026-000001"
+              - generic [ref=f28e1028]: Unread
+  - button "Live Presentation Story Guide" [ref=f28e278] [cursor=pointer]

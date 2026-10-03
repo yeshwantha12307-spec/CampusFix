@@ -1,0 +1,177 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e289]:
+      - generic [ref=e290]:
+        - generic [ref=e291]: LIVE DEMO
+        - generic [ref=e293]: M.A.M. College of Engineering and Technology
+        - generic [ref=e294]: M.A.M. CET
+        - generic [ref=e295]: Demo Workspace
+      - generic [ref=e296]:
+        - generic [ref=e297]:
+          - text: "tenant_id:"
+          - strong [ref=e298]: mam-cet-demo
+        - button "Verify Isolation ↗" [ref=e299] [cursor=pointer]
+    - generic [ref=e6]:
+      - generic [ref=e7]:
+        - generic [ref=e12] [cursor=pointer]:
+          - generic [ref=e13]:
+            - generic [ref=e14]: CAMPUSFIX
+            - generic [ref=e15]: AI
+          - paragraph [ref=e16]: Intelligent Campus Management
+        - generic "Click to view tenant isolation details or switch workspace" [ref=e300] [cursor=pointer]:
+          - generic [ref=e301]: MAM
+          - generic [ref=e302]:
+            - generic [ref=e303]:
+              - generic [ref=e304]: M.A.M. CET
+              - generic [ref=e305]: Demo Workspace
+            - paragraph [ref=e306]: mamcet.org.in
+      - generic [ref=e282]: Realtime Active
+      - generic [ref=e309]:
+        - generic [ref=e310]: "Role:"
+        - generic [ref=e311]:
+          - button "Student" [ref=e312] [cursor=pointer]
+          - button "Faculty" [ref=e317] [cursor=pointer]
+          - button "Staff" [ref=e321] [cursor=pointer]
+          - button "Coordinator" [ref=e325] [cursor=pointer]
+          - button "Admin" [ref=e330] [cursor=pointer]
+          - button "Super Admin" [ref=e334] [cursor=pointer]
+      - generic [ref=e21]:
+        - button "Mute Audio Chimes" [ref=e22] [cursor=pointer]
+        - button "Reset" [ref=e27] [cursor=pointer]
+        - button "Notifications" [ref=e33] [cursor=pointer]:
+          - generic [ref=e37]: "2"
+        - button [ref=e39] [cursor=pointer]:
+          - img "Alex Rivera" [ref=e41]
+  - generic [ref=e503]:
+    - complementary [ref=e504]:
+      - generic [ref=e505]:
+        - generic [ref=e506]:
+          - generic [ref=e507]: Active College
+          - generic [ref=e508]: Demo
+        - heading "M.A.M. College of Engineering and Technology" [level=4] [ref=e509]
+        - generic [ref=e510]: "ID: mam-cet-demo"
+      - generic [ref=e513]:
+        - generic [ref=e514]: A
+        - generic [ref=e515]:
+          - generic [ref=e516]: Alex Rivera
+          - text: student
+      - generic [ref=e518]:
+        - generic [ref=e519]: Menu Navigation
+        - button "Student Dashboard" [ref=e520] [cursor=pointer]
+        - button "Report Problem" [ref=e528] [cursor=pointer]
+        - button "My Complaints" [ref=e533] [cursor=pointer]
+        - button "Notifications 2" [ref=e539] [cursor=pointer]:
+          - generic [ref=e540]: Notifications
+          - generic [ref=e545]: "2"
+        - button "Student Profile" [ref=e546] [cursor=pointer]
+      - generic [ref=e552]: Cross-Tab Realtime
+    - main [ref=e556]:
+      - generic [ref=e557]:
+        - generic [ref=e558]:
+          - generic [ref=e559]:
+            - generic [ref=e560]:
+              - generic [ref=e565]: Dashboard • M.A.M. College of Engineering and Technology
+              - generic [ref=e566]: •
+              - generic [ref=e567]: M.A.M. CET
+            - generic [ref=e568]:
+              - heading "Welcome back, Alex Rivera" [level=1] [ref=e569]
+              - generic [ref=e570]: Student Portal
+            - paragraph [ref=e571]: Track your campus reports, view AI diagnostic summaries, and verify completed fixes.
+          - button "Report a Problem" [ref=e572] [cursor=pointer]
+        - generic [ref=e576]:
+          - generic [ref=e577]:
+            - generic [ref=e578]: Total Reports
+            - generic [ref=e584]: "3"
+            - generic [ref=e585]: Logged by your student ID
+          - generic [ref=e586]:
+            - generic [ref=e587]: Open Issues
+            - generic [ref=e593]: "1"
+            - generic [ref=e594]: Awaiting inspection dispatch
+          - generic [ref=e595]:
+            - generic [ref=e596]: In Progress
+            - generic [ref=e601]: "1"
+            - generic [ref=e602]: Staff actively on-site
+          - generic [ref=e603]:
+            - generic [ref=e604]: Resolved
+            - generic [ref=e610]: "1"
+            - generic [ref=e611]: Maintenance completed
+        - generic [ref=e612]:
+          - generic [ref=e613]:
+            - generic [ref=e615]:
+              - button "My Complaints (3)" [ref=e616] [cursor=pointer]
+              - button "All Campus (3)" [ref=e617] [cursor=pointer]
+            - generic [ref=e618]:
+              - textbox "Search ticket, building, keyword..." [ref=e623]
+              - generic [ref=e624]:
+                - button "All (3)" [ref=e625] [cursor=pointer]
+                - button "Open (1)" [ref=e626] [cursor=pointer]
+                - button "In Progress (1)" [ref=e627] [cursor=pointer]
+                - button "Awaiting Verification (0)" [ref=e628] [cursor=pointer]
+                - button "Resolved (1)" [ref=e629] [cursor=pointer]
+                - button "Reopened (0)" [ref=e630] [cursor=pointer]
+              - combobox [ref=e631]:
+                - option "All Categories" [selected]
+                - option "Network"
+                - option "Electrical"
+                - option "Plumbing"
+                - option "Sanitation"
+                - option "Hostel"
+                - option "Laboratory"
+                - option "Security"
+                - option "Transport"
+                - option "Infrastructure"
+          - table [ref=e633]:
+            - rowgroup [ref=e634]:
+              - row [ref=e635]:
+                - columnheader "Ticket ID" [ref=e636]
+                - columnheader "Problem Title" [ref=e637]
+                - columnheader "Category" [ref=e638]
+                - columnheader "Priority" [ref=e639]
+                - columnheader "Assigned Department" [ref=e640]
+                - columnheader "Status" [ref=e641]
+                - columnheader "Created" [ref=e642]
+                - columnheader "Action" [ref=e643]
+            - rowgroup [ref=e644]:
+              - row [ref=e645] [cursor=pointer]:
+                - cell "#CF-MAM-2026-000001 DEMO DATA" [ref=e646]:
+                  - generic [ref=e647]:
+                    - generic [ref=e648]: "#CF-MAM-2026-000001"
+                    - generic "Sample historical baseline data for demonstration purposes" [ref=e649]: DEMO DATA
+                - cell "Wi-Fi access point offline outside Classroom 104 Dr. A.P.J. Abdul Kalam CSE & IT Block • Classroom 104 Corridor" [ref=e651]:
+                  - text: Wi-Fi access point offline outside Classroom 104
+                  - generic [ref=e652]: Dr. A.P.J. Abdul Kalam CSE & IT Block • Classroom 104 Corridor
+                - cell "Network" [ref=e653]
+                - cell "High" [ref=e655]
+                - cell "IT Support" [ref=e658]
+                - cell "In Progress" [ref=e659]
+                - cell "2d ago" [ref=e662]
+                - cell "View" [ref=e663]
+              - row [ref=e668] [cursor=pointer]:
+                - cell "#CF-MAM-2026-000002 DEMO DATA" [ref=e669]:
+                  - generic [ref=e670]:
+                    - generic [ref=e671]: "#CF-MAM-2026-000002"
+                    - generic "Sample historical baseline data for demonstration purposes" [ref=e672]: DEMO DATA
+                - cell "Ceiling fan shaking violently in Mechanical Block Workshop Sir M. Visvesvaraya Mechanical Block • CAD/CAM & CNC Workshop" [ref=e674]:
+                  - text: Ceiling fan shaking violently in Mechanical Block Workshop
+                  - generic [ref=e675]: Sir M. Visvesvaraya Mechanical Block • CAD/CAM & CNC Workshop
+                - cell "Electrical" [ref=e676]
+                - cell "Medium" [ref=e678]
+                - cell "Electrical Maintenance" [ref=e681]
+                - cell "Resolved" [ref=e682]
+                - cell "3d ago" [ref=e685]
+                - cell "View" [ref=e686]
+              - row [ref=e691] [cursor=pointer]:
+                - cell "#CF-MAM-2026-000003 DEMO DATA" [ref=e692]:
+                  - generic [ref=e693]:
+                    - generic [ref=e694]: "#CF-MAM-2026-000003"
+                    - generic "Sample historical baseline data for demonstration purposes" [ref=e695]: DEMO DATA
+                - cell "Continuous water valve leak in Kaveri Hostel 2nd floor washroom Kaveri Boys Hostel • Room 218 Corridor Washroom" [ref=e697]:
+                  - text: Continuous water valve leak in Kaveri Hostel 2nd floor washroom
+                  - generic [ref=e698]: Kaveri Boys Hostel • Room 218 Corridor Washroom
+                - cell "Plumbing" [ref=e699]
+                - cell "Critical" [ref=e701]
+                - cell "Plumbing & Water Works" [ref=e704]
+                - cell "Assigned" [ref=e705]
+                - cell "2d ago" [ref=e708]
+                - cell "View" [ref=e709]
+  - button "Live Presentation Story Guide" [ref=e278] [cursor=pointer]

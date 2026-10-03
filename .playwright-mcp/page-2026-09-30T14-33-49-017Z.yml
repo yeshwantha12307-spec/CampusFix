@@ -1,0 +1,82 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e289]:
+      - generic [ref=e290]:
+        - generic [ref=e291]: LIVE DEMO
+        - generic [ref=e293]: M.A.M. College of Engineering and Technology
+        - generic [ref=e294]: M.A.M. CET
+        - generic [ref=e295]: Demo Workspace
+      - generic [ref=e296]:
+        - generic [ref=e297]:
+          - text: "tenant_id:"
+          - strong [ref=e298]: mam-cet-demo
+        - button "Verify Isolation ↗" [ref=e299] [cursor=pointer]
+    - generic [ref=e6]:
+      - generic [ref=e7]:
+        - generic [ref=e12] [cursor=pointer]:
+          - generic [ref=e13]:
+            - generic [ref=e14]: CAMPUSFIX
+            - generic [ref=e15]: AI
+          - paragraph [ref=e16]: Intelligent Campus Management
+        - generic "Click to view tenant isolation details or switch workspace" [ref=e300] [cursor=pointer]:
+          - generic [ref=e301]: MAM
+          - generic [ref=e302]:
+            - generic [ref=e303]:
+              - generic [ref=e304]: M.A.M. CET
+              - generic [ref=e305]: Demo Workspace
+            - paragraph [ref=e306]: mamcet.org.in
+      - generic [ref=e282]: Realtime Active
+      - generic [ref=e309]:
+        - generic [ref=e310]: "Role:"
+        - generic [ref=e311]:
+          - button "Student" [ref=e312] [cursor=pointer]
+          - button "Faculty" [ref=e317] [cursor=pointer]
+          - button "Staff" [ref=e321] [cursor=pointer]
+          - button "Coordinator" [ref=e325] [cursor=pointer]
+          - button "Admin" [ref=e330] [cursor=pointer]
+          - button "Super Admin" [ref=e334] [cursor=pointer]
+      - generic [ref=e21]:
+        - button "Mute Audio Chimes" [ref=e22] [cursor=pointer]
+        - button "Reset" [ref=e27] [cursor=pointer]
+        - button "Notifications" [ref=e33] [cursor=pointer]:
+          - generic [ref=e37]: "2"
+        - button [ref=e39] [cursor=pointer]:
+          - img "Alex Rivera" [ref=e41]
+  - main [ref=e44]:
+    - generic [ref=e428]:
+      - button "Change Institution" [ref=e429] [cursor=pointer]
+      - generic [ref=e434]:
+        - generic [ref=e435]:
+          - generic [ref=e436]: MAM
+          - generic [ref=e437]:
+            - heading "M.A.M. College of Engineering and Technology" [level=3] [ref=e438]
+            - paragraph [ref=e439]: "Tenant ID: mam-cet-demo"
+        - generic [ref=e440]: Demo Workspace
+      - generic [ref=e441]:
+        - heading "Sign In to CampusFix AI" [level=2] [ref=e442]
+        - paragraph [ref=e443]: Authorized access for M.A.M. CET students, staff & administrators
+      - generic [ref=e444]:
+        - button "student" [ref=e445] [cursor=pointer]
+        - button "faculty" [ref=e450] [cursor=pointer]
+        - button "staff" [ref=e454] [cursor=pointer]
+        - button "coordinator" [ref=e458] [cursor=pointer]
+        - button "admin" [ref=e463] [cursor=pointer]
+        - button "Super" [ref=e467] [cursor=pointer]
+      - generic [ref=e475]:
+        - heading "Student Portal" [level=4] [ref=e476]
+        - paragraph [ref=e477]: Report problems with live camera, track status & verify resolution
+      - generic [ref=e478]:
+        - generic [ref=e479]:
+          - generic [ref=e480]: Email / Register Number
+          - textbox "e.g. 812521104018 or student@mamcet.org.in" [ref=e485]: "812521104018"
+        - generic [ref=e486]:
+          - generic [ref=e487]: Password
+          - textbox "Enter account password" [ref=e492]: student123
+        - button "Sign In to M.A.M. CET" [ref=e493] [cursor=pointer]
+      - generic [ref=e497]:
+        - generic [ref=e498]: Instant Demo Account Sign-in
+        - generic [ref=e499]:
+          - button "Student" [ref=e500] [cursor=pointer]
+          - button "Staff" [ref=e501] [cursor=pointer]
+          - button "Admin" [ref=e502] [cursor=pointer]
+  - button "Live Presentation Story Guide" [ref=e278] [cursor=pointer]

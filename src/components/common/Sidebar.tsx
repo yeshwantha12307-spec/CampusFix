@@ -16,6 +16,11 @@ import {
   Inbox,
   LogOut,
   HelpCircle,
+  QrCode,
+  Crown,
+  MapPin,
+  ArrowRightLeft,
+  Recycle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { UserRole } from '../../types';
@@ -26,7 +31,9 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => {
-  const { activeRole, currentUser, unreadNotificationCount, logout } = useApp();
+  const { activeRole, currentUser, unreadNotificationCount, currentTenant, logout, reassignmentRequests } = useApp();
+
+  const pendingReassignments = (reassignmentRequests || []).filter((r) => r.status === 'Pending').length;
 
   interface NavItem {
     id: string;
@@ -39,9 +46,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
   const getNavItems = (): NavItem[] => {
     if (activeRole === 'superadmin') {
       return [
-        { id: 'admin-dashboard', label: 'Executive Governance', icon: Shield },
+        { id: 'superadmin-dashboard', label: 'Platform Multi-Tenant', icon: Crown, highlight: true },
+        { id: 'admin-dashboard', label: 'College Governance', icon: Shield },
+        { id: 'admin-routing', label: 'Cross-Dept Routing', icon: ArrowRightLeft, badge: pendingReassignments || undefined, highlight: true },
+        { id: 'ewaste-prediction', label: 'E-Waste Prediction Hub', icon: Recycle, highlight: true },
         { id: 'admin-complaints', label: 'All Complaints', icon: ListFilter },
-        { id: 'report', label: 'Report Incident', icon: PlusCircle },
+        { id: 'admin-locations', label: 'Campus Locations & QRs', icon: QrCode },
+        { id: 'report', label: 'Report Problem', icon: PlusCircle },
         { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotificationCount },
       ];
     }
@@ -49,7 +60,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
     if (activeRole === 'admin') {
       return [
         { id: 'admin-dashboard', label: 'Admin Overview', icon: BarChart3 },
+        { id: 'admin-routing', label: 'Cross-Dept Routing', icon: ArrowRightLeft, badge: pendingReassignments || undefined, highlight: true },
+        { id: 'ewaste-prediction', label: 'E-Waste Prediction Hub', icon: Recycle, highlight: true },
         { id: 'admin-complaints', label: 'All Complaints', icon: ListFilter },
+        { id: 'admin-locations', label: 'Campus Locations & QRs', icon: QrCode },
         { id: 'report', label: 'Report Incident', icon: PlusCircle },
         { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotificationCount },
       ];
@@ -58,7 +72,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
     if (activeRole === 'coordinator') {
       return [
         { id: 'staff-dashboard', label: 'Department Triage', icon: Inbox },
+        { id: 'admin-routing', label: 'Cross-Dept Routing', icon: ArrowRightLeft },
+        { id: 'ewaste-prediction', label: 'E-Waste Prediction Hub', icon: Recycle, highlight: true },
         { id: 'admin-complaints', label: 'Campus Tickets', icon: ListFilter },
+        { id: 'admin-locations', label: 'Campus Locations', icon: MapPin },
         { id: 'report', label: 'Report Issue', icon: PlusCircle },
         { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotificationCount },
       ];
@@ -67,6 +84,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
     if (activeRole === 'staff') {
       return [
         { id: 'staff-dashboard', label: 'Work Orders Queue', icon: Inbox },
+        { id: 'ewaste-prediction', label: 'E-Waste Hub', icon: Recycle },
         { id: 'report', label: 'Report Issue', icon: PlusCircle },
         { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotificationCount },
       ];
@@ -75,6 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
     if (activeRole === 'faculty') {
       return [
         { id: 'dashboard', label: 'Faculty Dashboard', icon: LayoutDashboard },
+        { id: 'ewaste-prediction', label: 'Lab E-Waste AI', icon: Recycle, highlight: true },
         { id: 'report', label: 'Report Issue / Lab', icon: Sparkles, highlight: true },
         { id: 'my-complaints', label: 'My Reported Issues', icon: ClipboardList },
         { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotificationCount },
@@ -85,6 +104,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
     // Default: Student
     return [
       { id: 'dashboard', label: 'Student Dashboard', icon: LayoutDashboard },
+      { id: 'ewaste-prediction', label: 'Green Campus E-Waste', icon: Recycle },
       { id: 'report', label: 'Report Problem', icon: Sparkles, highlight: true },
       { id: 'my-complaints', label: 'My Complaints', icon: ClipboardList },
       { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadNotificationCount },
@@ -98,26 +118,46 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
     <>
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 bg-white border-r border-slate-200/80 min-h-[calc(100vh-4rem)] p-4 shrink-0">
-        {/* Role Identity Tag */}
-        <div className="mb-6 p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs uppercase shadow-xs">
+        {/* Active Tenant Card (Prompt Requirement 4: All pages display currently selected college) */}
+        <div className="mb-4 p-3 rounded-2xl bg-gradient-to-br from-blue-50/70 to-indigo-50/50 border border-blue-100">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[10px] font-extrabold text-blue-700 uppercase tracking-wider">
+              Active College
+            </span>
+            {currentTenant.isDemoWorkspace && (
+              <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-amber-200/60 text-amber-900">
+                Demo
+              </span>
+            )}
+          </div>
+          <h4 className="text-xs font-black text-slate-900 leading-snug line-clamp-2">
+            {currentTenant.name}
+          </h4>
+          <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono mt-1">
+            <span>ID: {currentTenant.id}</span>
+          </div>
+        </div>
+
+        {/* User Identity Pill */}
+        <div className="mb-5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs uppercase shadow-2xs">
               {currentUser?.name ? currentUser.name[0] : activeRole[0]}
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-900 capitalize block leading-tight truncate max-w-[130px]">
+              <span className="text-xs font-bold text-slate-900 capitalize block leading-tight truncate max-w-[125px]">
                 {currentUser?.name || 'User'}
               </span>
-              <span className="text-[11px] font-medium text-slate-500">
-                {activeRole === 'superadmin' ? 'Super Admin' : activeRole === 'coordinator' ? 'Dept Coordinator' : activeRole === 'faculty' ? 'Faculty Portal' : activeRole === 'staff' ? 'Maintenance Staff' : activeRole === 'admin' ? 'Campus Admin' : 'Student Portal'}
+              <span className="text-[10px] font-medium text-slate-500 capitalize">
+                {activeRole === 'superadmin' ? 'Super Admin' : activeRole === 'admin' ? 'College Admin' : activeRole}
               </span>
             </div>
           </div>
-          <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-100" />
+          <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-100 shrink-0" />
         </div>
 
         {/* Navigation Items */}
-        <div className="space-y-1.5 flex-1">
+        <div className="space-y-1 flex-1">
           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1">
             Menu Navigation
           </div>
@@ -129,7 +169,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
               <button
                 key={item.id}
                 onClick={() => onNavigate(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/20'
                     : item.highlight
@@ -137,13 +177,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : item.highlight ? 'text-blue-600' : 'text-slate-500'}`} />
+                <div className="flex items-center gap-2.5">
+                  <Icon
+                    className={`w-4 h-4 ${
+                      isActive ? 'text-white' : item.highlight ? 'text-blue-600' : 'text-slate-500'
+                    }`}
+                  />
                   <span>{item.label}</span>
                 </div>
                 {item.badge !== undefined && item.badge > 0 && (
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                       isActive ? 'bg-white text-blue-700' : 'bg-blue-600 text-white'
                     }`}
                   >
@@ -156,45 +200,40 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
         </div>
 
         {/* Bottom Helper Info */}
-        <div className="pt-4 border-t border-slate-100">
-          <div className="p-3 rounded-xl bg-gradient-to-br from-blue-50/50 to-indigo-50/50 border border-blue-100">
-            <div className="flex items-center gap-1.5 text-blue-800 text-xs font-bold mb-1">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>CampusFix AI v2.4</span>
-            </div>
-            <p className="text-[11px] text-slate-600 leading-normal">
-              Autonomous neural routing with 96% classification accuracy.
-            </p>
+        <div className="pt-3 border-t border-slate-100">
+          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 flex items-center justify-between">
+            <span className="font-medium">Cross-Tab Realtime</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           </div>
         </div>
       </aside>
 
       {/* Mobile Bottom Navigation Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1 shadow-lg">
-        <div className="flex items-center justify-around">
-          {navItems.slice(0, 4).map((item) => {
-            const Icon = item.icon;
-            const isActive = currentView === item.id;
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-1.5 flex items-center justify-around shadow-lg">
+        {navItems.slice(0, 5).map((item) => {
+          const Icon = item.icon;
+          const isActive = currentView === item.id;
 
-            return (
-              <button
-                key={item.id}
-                onClick={() => onNavigate(item.id)}
-                className={`flex flex-col items-center py-1.5 px-3 rounded-lg relative ${
-                  isActive ? 'text-blue-600 font-bold' : 'text-slate-500'
-                }`}
-              >
-                <Icon className="w-5 h-5 mb-0.5" />
-                <span className="text-[10px]">{item.label.split(' ')[0]}</span>
+          return (
+            <button
+              key={item.id}
+              onClick={() => onNavigate(item.id)}
+              className={`flex flex-col items-center py-1 px-2 rounded-lg text-[10px] font-medium transition-colors ${
+                isActive ? 'text-blue-600 font-bold' : 'text-slate-500'
+              }`}
+            >
+              <div className="relative">
+                <Icon className="w-5 h-5" />
                 {item.badge !== undefined && item.badge > 0 && (
-                  <span className="absolute top-1 right-2 w-3.5 h-3.5 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1.5 w-3.5 h-3.5 rounded-full bg-blue-600 text-white text-[9px] font-bold flex items-center justify-center">
                     {item.badge}
                   </span>
                 )}
-              </button>
-            );
-          })}
-        </div>
+              </div>
+              <span className="truncate max-w-[60px] mt-0.5">{item.label}</span>
+            </button>
+          );
+        })}
       </div>
     </>
   );

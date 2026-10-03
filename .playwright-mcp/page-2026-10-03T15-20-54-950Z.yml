@@ -1,0 +1,241 @@
+- generic [ref=f28e1]:
+  - generic [ref=f28e3]:
+    - banner [ref=f28e4]:
+      - generic [ref=f28e286]:
+        - generic [ref=f28e287]:
+          - generic [ref=f28e288]: MAMCET IT
+          - generic [ref=f28e290]: M.A.M. College of Engineering and Technology
+          - generic [ref=f28e291]: IT Department
+        - button "Switch IT Staff ↗" [ref=f28e293] [cursor=pointer]:
+          - generic [ref=f28e294]: Switch IT Staff
+          - generic [ref=f28e295]: ↗
+      - generic [ref=f28e6]:
+        - generic [ref=f28e7]:
+          - generic [ref=f28e12] [cursor=pointer]:
+            - generic [ref=f28e13]:
+              - generic [ref=f28e14]: CAMPUSFIX
+              - generic [ref=f28e15]: AI
+            - paragraph [ref=f28e16]: Intelligent Campus Management
+          - generic "Click to view MAMCET IT Staff Directory & Persona Switcher" [ref=f28e296] [cursor=pointer]:
+            - generic [ref=f28e297]: MAM
+            - generic [ref=f28e298]:
+              - generic [ref=f28e299]: MAMCET
+              - paragraph [ref=f28e301]: Not configured
+        - generic [ref=f28e17]: Realtime Active
+        - generic [ref=f28e304]:
+          - generic [ref=f28e305]: "Role:"
+          - generic [ref=f28e306]:
+            - button "Student" [ref=f28e307] [cursor=pointer]
+            - button "Staff" [ref=f28e312] [cursor=pointer]
+            - button "HOD / Coord" [ref=f28e316] [cursor=pointer]
+            - button "Admin" [active] [ref=f28e321] [cursor=pointer]
+        - generic [ref=f28e24]:
+          - button "Mute Audio Chimes" [ref=f28e25] [cursor=pointer]
+          - button "Reset" [ref=f28e30] [cursor=pointer]
+          - button "Notifications" [ref=f28e36] [cursor=pointer]
+          - button "M" [ref=f28e1332] [cursor=pointer]
+    - generic [ref=f28e325]:
+      - complementary [ref=f28e326]:
+        - generic [ref=f28e327]:
+          - generic [ref=f28e328]: Active College
+          - heading "M.A.M. College of Engineering and Technology" [level=4] [ref=f28e330]
+          - generic [ref=f28e331]: "ID: mam-cet-demo"
+        - generic [ref=f28e334]:
+          - generic [ref=f28e335]: M
+          - generic [ref=f28e336]:
+            - generic [ref=f28e337]: Mathumitha Mam
+            - text: College Admin
+        - generic [ref=f28e339]:
+          - generic [ref=f28e340]: Menu Navigation
+          - button "Admin Overview" [ref=f28e1333] [cursor=pointer]
+          - button "Cross-Dept Routing" [ref=f28e1338] [cursor=pointer]
+          - button "E-Waste Prediction Hub" [ref=f28e1344] [cursor=pointer]
+          - button "All Complaints" [ref=f28e1345] [cursor=pointer]
+          - button "Campus Locations & QRs" [ref=f28e1349] [cursor=pointer]
+          - button "Report Incident" [ref=f28e1358] [cursor=pointer]
+          - button "Notifications" [ref=f28e1031] [cursor=pointer]
+        - generic [ref=f28e383]: Cross-Tab Realtime
+      - main [ref=f28e387]:
+        - generic [ref=f28e1359]:
+          - generic [ref=f28e1360]:
+            - generic [ref=f28e1361]:
+              - generic [ref=f28e1362]:
+                - generic [ref=f28e1367]: Campus Governance Center • M.A.M. College of Engineering and Technology
+                - generic [ref=f28e1368]: •
+                - generic [ref=f28e1369]: MAMCET
+              - generic [ref=f28e1370]:
+                - heading "Campus Operations & Governance Center" [level=1] [ref=f28e1371]
+                - generic [ref=f28e1372]: Admin Suite
+              - paragraph [ref=f28e1373]: Real-time infrastructure telemetry, critical hazard alerting, SLA compliance monitoring, and incident command.
+            - generic [ref=f28e1374]:
+              - button "Export Reports (CSV)" [ref=f28e1375] [cursor=pointer]
+              - button "Declare Incident" [ref=f28e1380] [cursor=pointer]
+          - generic [ref=f28e1384]:
+            - button "Executive Overview" [ref=f28e1385] [cursor=pointer]
+            - button "Cross-Department Routing" [ref=f28e1389] [cursor=pointer]
+            - button "Campus Problem Map" [ref=f28e1394] [cursor=pointer]
+            - button "Campus Incidents (0)" [ref=f28e1399] [cursor=pointer]
+            - button "Accountability Audit Trail (0)" [ref=f28e1403] [cursor=pointer]
+            - button "Master Configuration & SLA" [ref=f28e1408] [cursor=pointer]
+          - generic [ref=f28e1411]:
+            - generic [ref=f28e1412]:
+              - generic [ref=f28e1413]:
+                - generic [ref=f28e1414]: Total Active
+                - generic [ref=f28e1415]: "0"
+                - text: Unresolved faults
+              - generic [ref=f28e1416]:
+                - generic [ref=f28e1417]: Critical
+                - generic [ref=f28e1418]: "0"
+                - text: Hazard response
+              - generic [ref=f28e1419]:
+                - generic [ref=f28e1420]: Unassigned
+                - generic [ref=f28e1421]: "0"
+                - text: Awaiting dispatch
+              - generic [ref=f28e1422]:
+                - generic [ref=f28e1423]: In Progress
+                - generic [ref=f28e1424]: "0"
+                - text: Active technician
+              - generic [ref=f28e1425]:
+                - generic [ref=f28e1426]: SLA Breached
+                - generic [ref=f28e1427]: "0"
+                - text: Target overdue
+              - generic [ref=f28e1428]:
+                - generic [ref=f28e1429]: Resolved
+                - generic [ref=f28e1430]: "0"
+                - text: Verified closed
+              - generic [ref=f28e1431]:
+                - generic [ref=f28e1432]: Avg Fix Time
+                - generic [ref=f28e1433]: 0h
+                - text: No resolutions yet
+              - generic [ref=f28e1434]:
+                - generic [ref=f28e1435]: Affected Pop.
+                - generic [ref=f28e1436]: "0"
+                - text: Students impacted
+            - generic [ref=f28e1437]:
+              - generic [ref=f28e1438]:
+                - generic [ref=f28e1439]: REAL-TIME DATABASE
+                - generic [ref=f28e1441]:
+                  - text: Telemetry Scoped to
+                  - strong [ref=f28e1442]: M.A.M. College of Engineering and Technology
+                  - text: ":"
+              - generic [ref=f28e1443]:
+                - generic [ref=f28e1444]:
+                  - generic [ref=f28e1446]: "Total Complaints in DB:"
+                  - generic [ref=f28e1447]: "0"
+                - generic [ref=f28e1448]:
+                  - generic [ref=f28e1450]: "Resolved / Verified:"
+                  - generic [ref=f28e1451]: "0"
+            - generic [ref=f28e1452]:
+              - generic [ref=f28e1462]:
+                - generic [ref=f28e1463]:
+                  - generic [ref=f28e1464]: Green Campus ESG Module
+                  - generic [ref=f28e1465]: AI E-Waste Prediction & Circular Recycling Active
+                - paragraph [ref=f28e1466]:
+                  - text: Predicting
+                  - strong [ref=f28e1467]: 4.68 Tonnes
+                  - text: of campus electronic hardware obsolescence across IT labs over next 12 months.
+                  - strong [ref=f28e1468]: 78 units
+                  - text: currently flagged at immediate End-of-Life (EOL).
+              - button "Open E-Waste Hub" [ref=f28e1469] [cursor=pointer]
+            - generic [ref=f28e1473]:
+              - generic [ref=f28e1474]:
+                - generic [ref=f28e1475]:
+                  - generic [ref=f28e1476]:
+                    - heading "Interactive Campus Problem Map" [level=2] [ref=f28e1481]
+                    - generic [ref=f28e1482]: Live Topology
+                  - paragraph [ref=f28e1483]: Real-time visual map of campus blocks with active fault density, hazard alerts, and hotspot diagnostics.
+                - generic [ref=f28e1484]:
+                  - generic [ref=f28e1485]: Critical Hazard
+                  - generic [ref=f28e1488]: High Priority
+                  - generic [ref=f28e1491]: Standard
+                  - generic [ref=f28e1494]: All Clear
+              - button "Information Technology Block IT • Information Technology (IT) 0 issues Operational (0) Inspect →" [ref=f28e1498] [cursor=pointer]:
+                - generic [ref=f28e1499]:
+                  - generic [ref=f28e1506]:
+                    - heading "Information Technology Block" [level=3] [ref=f28e1507]
+                    - generic [ref=f28e1508]: IT • Information Technology (IT)
+                  - generic [ref=f28e1509]: 0 issues
+                - generic [ref=f28e1510]:
+                  - generic [ref=f28e1511]: Operational (0)
+                  - generic [ref=f28e1516]: Inspect →
+              - generic [ref=f28e1517]:
+                - generic [ref=f28e1518]:
+                  - heading "AI Problem Hotspot Intelligence" [level=4] [ref=f28e1523]
+                  - generic [ref=f28e1524]: Detected from multi-week frequency patterns
+                - generic [ref=f28e1525]: No active problem hotspots detected.
+            - generic [ref=f28e1527]:
+              - generic [ref=f28e1530]:
+                - heading "Complaints by Category" [level=4] [ref=f28e1531]
+                - paragraph [ref=f28e1532]: Distribution across campus infrastructure domains
+              - generic [ref=f28e1539]:
+                - generic [ref=f28e1541]:
+                  - heading "Complaints by Status" [level=4] [ref=f28e1542]
+                  - paragraph [ref=f28e1543]: Live operational lifecycle breakdown
+                - list [ref=f28e1549]:
+                  - listitem [ref=f28e1550]: Open
+                  - listitem [ref=f28e1553]: Assigned
+                  - listitem [ref=f28e1556]: In Progress
+                  - listitem [ref=f28e1559]: Resolved
+              - generic [ref=f28e1562]:
+                - generic [ref=f28e1564]:
+                  - heading "Weekly Complaint Trend" [level=4] [ref=f28e1565]
+                  - paragraph [ref=f28e1566]: Intake velocity vs resolution throughput
+                - generic [ref=f28e1569]:
+                  - img [ref=f28e1570]:
+                    - generic [ref=f28e1574]:
+                      - generic [ref=f28e1575]: Mon
+                      - generic [ref=f28e1577]: Tue
+                      - generic [ref=f28e1579]: Wed
+                      - generic [ref=f28e1581]: Thu
+                      - generic [ref=f28e1583]: Fri
+                      - generic [ref=f28e1585]: Sat
+                      - generic [ref=f28e1587]: Sun
+                    - generic [ref=f28e1590]:
+                      - generic [ref=f28e1591]: "0"
+                      - generic [ref=f28e1593]: "1"
+                      - generic [ref=f28e1595]: "2"
+                      - generic [ref=f28e1597]: "3"
+                      - generic [ref=f28e1599]: "4"
+                  - list [ref=f28e1602]:
+                    - listitem [ref=f28e1603]: Reported Issues
+                    - listitem [ref=f28e1606]: Resolved Issues
+              - generic [ref=f28e1609]:
+                - generic [ref=f28e1611]:
+                  - heading "Average Resolution Time" [level=4] [ref=f28e1612]
+                  - paragraph [ref=f28e1613]: Mean time to resolution (hours) vs SLA targets
+                - generic [ref=f28e1616]:
+                  - img [ref=f28e1617]:
+                    - generic [ref=f28e1621]:
+                      - generic [ref=f28e1622]: Analraj Sir
+                      - generic [ref=f28e1624]: Mathumitha Mam
+                      - generic [ref=f28e1626]: Lillypet Mam
+                      - generic [ref=f28e1628]: Revathy Mam
+                      - generic [ref=f28e1630]: Priyanka Mam
+                    - generic [ref=f28e1633]:
+                      - generic [ref=f28e1634]: 0h
+                      - generic [ref=f28e1636]: 3h
+                      - generic [ref=f28e1638]: 6h
+                      - generic [ref=f28e1640]: 9h
+                      - generic [ref=f28e1642]: 12h
+                  - list [ref=f28e1658]:
+                    - listitem [ref=f28e1659]: Actual Avg (hrs)
+                    - listitem [ref=f28e1662]: Target SLA (hrs)
+            - generic [ref=f28e1665]:
+              - generic [ref=f28e1666]:
+                - generic [ref=f28e1667]:
+                  - heading "Campus Complaint Intake Ledger" [level=3] [ref=f28e1668]
+                  - paragraph [ref=f28e1669]: Live feed of reported issues across all colleges and facilities
+                - button "View Full Filterable Table (0)" [ref=f28e1670] [cursor=pointer]
+              - table [ref=f28e1675]:
+                - rowgroup [ref=f28e1676]:
+                  - row [ref=f28e1677]:
+                    - columnheader "Ticket" [ref=f28e1678]
+                    - columnheader "Title" [ref=f28e1679]
+                    - columnheader "Location" [ref=f28e1680]
+                    - columnheader "Department" [ref=f28e1681]
+                    - columnheader "Priority" [ref=f28e1682]
+                    - columnheader "Status" [ref=f28e1683]
+                    - columnheader "Action" [ref=f28e1684]
+                - rowgroup
+    - button "Live Presentation Story Guide" [ref=f28e278] [cursor=pointer]
+  - generic [aria-hidden] [ref=f28e1685]: "6"

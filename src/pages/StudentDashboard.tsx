@@ -13,7 +13,7 @@ import {
   Inbox,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { PriorityBadge, StatusBadge } from '../components/complaints/StatusBadge';
+import { PriorityBadge, StatusBadge, DemoDataBadge } from '../components/complaints/StatusBadge';
 import { formatDate, timeAgo, getCategoryBadge } from '../utils/formatters';
 import { Category, Status } from '../types';
 
@@ -22,7 +22,7 @@ interface StudentDashboardProps {
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }) => {
-  const { currentUser, complaints, activeRole } = useApp();
+  const { currentUser, complaints, activeRole, currentTenant } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Open' | 'In Progress' | 'Awaiting Verification' | 'Resolved' | 'Reopened'>('All');
@@ -97,6 +97,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
       {/* Welcome Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
+          <div className="flex items-center gap-2 text-xs font-black text-blue-700 mb-1">
+            <Building2 className="w-3.5 h-3.5" />
+            <span>Dashboard • {currentTenant.name}</span>
+            <span className="text-slate-300">•</span>
+            <span className="font-mono text-slate-500">{currentTenant.shortName}</span>
+          </div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               Welcome back, {currentUser?.name || (activeRole === 'faculty' ? 'Faculty Member' : 'Student')}
@@ -297,8 +303,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
             <tbody className="divide-y divide-slate-100">
               {filteredComplaints.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400">
-                    No complaints found matching criteria.
+                  <td colSpan={8} className="py-8 text-center text-slate-400 font-medium">
+                    No active complaints.
                   </td>
                 </tr>
               ) : (
@@ -311,8 +317,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
                       onClick={() => onNavigate('complaint-detail', c.id)}
                       className="hover:bg-blue-50/40 transition-colors cursor-pointer group"
                     >
-                      <td className="py-3 px-3 font-mono font-bold text-blue-600">
-                        #{c.id}
+                      <td className="py-3 px-3">
+                        <div className="flex flex-col gap-1 items-start">
+                          <span className="font-mono font-bold text-blue-600">
+                            #{c.id}
+                          </span>
+                          <DemoDataBadge isLiveDemo={c.isLiveDemo} size="sm" />
+                        </div>
                       </td>
 
                       <td className="py-3 px-3 font-medium text-slate-900 max-w-xs truncate">
@@ -363,8 +374,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
         {/* Complaints Mobile Cards View */}
         <div className="lg:hidden space-y-3 pt-2">
           {filteredComplaints.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">
-              No complaints found matching criteria.
+            <div className="py-8 text-center text-xs text-slate-400 font-medium">
+              No active complaints.
             </div>
           ) : (
             filteredComplaints.map((c) => {

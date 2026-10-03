@@ -1,0 +1,128 @@
+- generic [ref=f2e3]:
+  - banner [ref=f2e4]:
+    - generic [ref=f2e279]:
+      - generic [ref=f2e280]:
+        - generic [ref=f2e281]: MAMCET IT
+        - generic [ref=f2e283]: M.A.M. College of Engineering and Technology
+        - generic [ref=f2e284]: IT Department
+      - button "Switch IT Staff ↗" [ref=f2e286] [cursor=pointer]:
+        - generic [ref=f2e287]: Switch IT Staff
+        - generic [ref=f2e288]: ↗
+    - generic [ref=f2e6]:
+      - generic [ref=f2e7]:
+        - generic [ref=f2e12] [cursor=pointer]:
+          - generic [ref=f2e13]:
+            - generic [ref=f2e14]: CAMPUSFIX
+            - generic [ref=f2e15]: AI
+          - paragraph [ref=f2e16]: Intelligent Campus Management
+        - generic "Click to view MAMCET IT Staff Directory & Persona Switcher" [ref=f2e289] [cursor=pointer]:
+          - generic [ref=f2e290]: MAM
+          - generic [ref=f2e291]:
+            - generic [ref=f2e292]:
+              - generic [ref=f2e293]: M.A.M. CET
+              - generic [ref=f2e294]: Demo Workspace
+            - paragraph [ref=f2e295]: mamcet.org.in
+      - generic [ref=f2e17]: Realtime Active
+      - generic [ref=f2e298]:
+        - generic [ref=f2e299]: "Role:"
+        - generic [ref=f2e300]:
+          - button "Student" [ref=f2e301] [cursor=pointer]
+          - button "Staff" [ref=f2e306] [cursor=pointer]
+          - button "HOD / Coord" [ref=f2e310] [cursor=pointer]
+          - button "Admin" [ref=f2e315] [cursor=pointer]
+      - generic [ref=f2e24]:
+        - button "Mute Audio Chimes" [ref=f2e25] [cursor=pointer]
+        - button "Reset" [ref=f2e30] [cursor=pointer]
+        - button "Notifications" [ref=f2e36] [cursor=pointer]:
+          - generic [ref=f2e40]: "9"
+        - button [ref=f2e42] [cursor=pointer]:
+          - img "Dr. Sarah Vance" [ref=f2e44]
+  - main [ref=f2e47]:
+    - generic [ref=f2e320]:
+      - generic [ref=f2e321]:
+        - generic [ref=f2e322]: M.A.M. College of Engineering and Technology (MAMCET)
+        - heading "CAMPUSFIX AI" [level=1] [ref=f2e328]
+        - paragraph [ref=f2e329]: Information Technology (IT) Department — Intelligent Responsibility & Issue Resolution System
+      - generic [ref=f2e330]:
+        - generic [ref=f2e331]:
+          - generic [ref=f2e332]: "1-Click Login — Authorized IT Department Staff:"
+          - generic [ref=f2e333]: Strict 5 Staff Scope
+        - generic [ref=f2e334]:
+          - generic [ref=f2e335] [cursor=pointer]:
+            - generic [ref=f2e336]:
+              - generic [ref=f2e337]:
+                - img "Analraj Sir" [ref=f2e338]
+                - generic [ref=f2e339]:
+                  - heading "Analraj Sir" [level=4] [ref=f2e340]
+                  - generic [ref=f2e341]: Network Specialist
+              - paragraph [ref=f2e342]: Network / IT Infrastructure
+            - button "Login" [ref=f2e343]
+          - generic [ref=f2e347] [cursor=pointer]:
+            - generic [ref=f2e348]:
+              - generic [ref=f2e349]:
+                - img "Mathumitha Mam" [ref=f2e350]
+                - generic [ref=f2e351]:
+                  - heading "Mathumitha Mam" [level=4] [ref=f2e352]
+                  - generic [ref=f2e353]: Department HOD
+              - paragraph [ref=f2e354]: IT Department HOD
+            - button "Login" [ref=f2e355]
+          - generic [ref=f2e359] [cursor=pointer]:
+            - generic [ref=f2e360]:
+              - generic [ref=f2e361]:
+                - img "Lillypet Mam" [ref=f2e362]
+                - generic [ref=f2e363]:
+                  - heading "Lillypet Mam" [level=4] [ref=f2e364]
+                  - generic [ref=f2e365]: 2nd Year Coord
+              - paragraph [ref=f2e366]: 2nd Year Class Coordinator
+            - button "Login" [ref=f2e367]
+          - generic [ref=f2e371] [cursor=pointer]:
+            - generic [ref=f2e372]:
+              - generic [ref=f2e373]:
+                - img "Revathy Mam" [ref=f2e374]
+                - generic [ref=f2e375]:
+                  - heading "Revathy Mam" [level=4] [ref=f2e376]
+                  - generic [ref=f2e377]: 3rd Year Coord
+              - paragraph [ref=f2e378]: 3rd Year Class Coordinator
+            - button "Login" [ref=f2e379]
+          - generic [ref=f2e383] [cursor=pointer]:
+            - generic [ref=f2e384]:
+              - generic [ref=f2e385]:
+                - img "Priyanka Mam" [ref=f2e386]
+                - generic [ref=f2e387]:
+                  - heading "Priyanka Mam" [level=4] [ref=f2e388]
+                  - generic [ref=f2e389]: Final Yr / Placement
+              - paragraph [ref=f2e390]: Final Year & Placement Coordinator
+            - button "Login" [ref=f2e391]
+      - generic [ref=f2e395]:
+        - generic [ref=f2e396]:
+          - generic [ref=f2e397]: "1-Click Student Login (By Year):"
+          - generic [ref=f2e398]:
+            - button "2nd Year Harish K. 812522104012" [ref=f2e399] [cursor=pointer]:
+              - generic [ref=f2e400]: 2nd Year
+              - strong [ref=f2e401]: Harish K.
+              - generic [ref=f2e402]: "812522104012"
+            - button "3rd Year Alex Rivera 812521104018" [ref=f2e403] [cursor=pointer]:
+              - generic [ref=f2e404]: 3rd Year
+              - strong [ref=f2e405]: Alex Rivera
+              - generic [ref=f2e406]: "812521104018"
+            - button "Final Year Sneha M. 812520104044" [ref=f2e407] [cursor=pointer]:
+              - generic [ref=f2e408]: Final Year
+              - strong [ref=f2e409]: Sneha M.
+              - generic [ref=f2e410]: "812520104044"
+        - generic [ref=f2e411]:
+          - generic [ref=f2e412]: "College Admin Access:"
+          - generic [ref=f2e413] [cursor=pointer]:
+            - generic [ref=f2e418]:
+              - heading "Dr. Sarah Vance" [level=4] [ref=f2e419]
+              - paragraph [ref=f2e420]: MAMCET College Admin / Principal
+            - generic [ref=f2e421]: Login Admin →
+      - generic [ref=f2e422]:
+        - generic [ref=f2e423]:
+          - generic [ref=f2e424]:
+            - generic [ref=f2e425]: Institutional Email or Register Number
+            - textbox [ref=f2e430]: analraj.it@mamcet.org.in
+          - generic [ref=f2e431]:
+            - generic [ref=f2e432]: Password
+            - textbox [ref=f2e437]: mamcet123
+        - button "Sign In to MAMCET IT Portal" [ref=f2e438] [cursor=pointer]
+  - button "Live Presentation Story Guide" [ref=f2e271] [cursor=pointer]

@@ -1,0 +1,232 @@
+- generic [ref=f28e3]:
+  - banner [ref=f28e4]:
+    - generic [ref=f28e286]:
+      - generic [ref=f28e287]:
+        - generic [ref=f28e288]: MAMCET IT
+        - generic [ref=f28e290]: M.A.M. College of Engineering and Technology
+        - generic [ref=f28e291]: IT Department
+      - button "Switch IT Staff ↗" [ref=f28e293] [cursor=pointer]:
+        - generic [ref=f28e294]: Switch IT Staff
+        - generic [ref=f28e295]: ↗
+    - generic [ref=f28e6]:
+      - generic [ref=f28e7]:
+        - generic [ref=f28e12] [cursor=pointer]:
+          - generic [ref=f28e13]:
+            - generic [ref=f28e14]: CAMPUSFIX
+            - generic [ref=f28e15]: AI
+          - paragraph [ref=f28e16]: Intelligent Campus Management
+        - generic "Click to view MAMCET IT Staff Directory & Persona Switcher" [ref=f28e296] [cursor=pointer]:
+          - generic [ref=f28e297]: MAM
+          - generic [ref=f28e298]:
+            - generic [ref=f28e299]: MAMCET
+            - paragraph [ref=f28e301]: Not configured
+      - generic [ref=f28e17]: Realtime Active
+      - generic [ref=f28e304]:
+        - generic [ref=f28e305]: "Role:"
+        - generic [ref=f28e306]:
+          - button "Student" [ref=f28e307] [cursor=pointer]
+          - button "Staff" [active] [ref=f28e312] [cursor=pointer]
+          - button "HOD / Coord" [ref=f28e316] [cursor=pointer]
+          - button "Admin" [ref=f28e321] [cursor=pointer]
+      - generic [ref=f28e24]:
+        - button "Mute Audio Chimes" [ref=f28e25] [cursor=pointer]
+        - button "Reset" [ref=f28e30] [cursor=pointer]
+        - button "Notifications" [ref=f28e36] [cursor=pointer]
+        - button "A" [ref=f28e1122] [cursor=pointer]
+  - generic [ref=f28e325]:
+    - complementary [ref=f28e326]:
+      - generic [ref=f28e327]:
+        - generic [ref=f28e328]: Active College
+        - heading "M.A.M. College of Engineering and Technology" [level=4] [ref=f28e330]
+        - generic [ref=f28e331]: "ID: mam-cet-demo"
+      - generic [ref=f28e334]:
+        - generic [ref=f28e335]: A
+        - generic [ref=f28e336]:
+          - generic [ref=f28e337]: Analraj Sir
+          - text: staff
+      - generic [ref=f28e339]:
+        - generic [ref=f28e340]: Menu Navigation
+        - button "Work Orders Queue" [ref=f28e1123] [cursor=pointer]
+        - button "E-Waste Hub" [ref=f28e1129] [cursor=pointer]
+        - button "Report Issue" [ref=f28e1130] [cursor=pointer]
+        - button "Notifications" [ref=f28e1031] [cursor=pointer]
+      - generic [ref=f28e383]: Cross-Tab Realtime
+    - main [ref=f28e387]:
+      - generic [ref=f28e1133]:
+        - generic [ref=f28e1135]:
+          - generic [ref=f28e1136]:
+            - generic [ref=f28e1137]:
+              - generic [ref=f28e1142]: M.A.M. College of Engineering and Technology (MAMCET)
+              - generic [ref=f28e1143]: •
+              - generic [ref=f28e1144]: dept-it
+            - heading "Information Technology (IT) Department" [level=1] [ref=f28e1145]
+            - paragraph [ref=f28e1146]: Intelligent cross-responsibility issue resolution hub. Every complaint is matched to the exact responsible IT staff member.
+          - generic [ref=f28e1147]:
+            - generic [ref=f28e1148]: "Switch IT Staff Persona:"
+            - generic [ref=f28e1149]:
+              - button "Mathumitha Mam (IT HOD)" [ref=f28e1150] [cursor=pointer]:
+                - generic [ref=f28e1153]: Mathumitha Mam
+                - generic [ref=f28e1154]: (IT HOD)
+              - button "Analraj Sir (Network/Infra)" [ref=f28e1155] [cursor=pointer]:
+                - generic [ref=f28e1160]: Analraj Sir
+                - generic [ref=f28e1161]: (Network/Infra)
+              - button "Lillypet Mam (2nd Yr Coord)" [ref=f28e1162] [cursor=pointer]:
+                - generic [ref=f28e1166]: Lillypet Mam
+                - generic [ref=f28e1167]: (2nd Yr Coord)
+              - button "Revathy Mam (3rd Yr Coord)" [ref=f28e1168] [cursor=pointer]:
+                - generic [ref=f28e1174]: Revathy Mam
+                - generic [ref=f28e1175]: (3rd Yr Coord)
+              - button "Priyanka Mam (Final Yr / Placement)" [ref=f28e1176] [cursor=pointer]:
+                - generic [ref=f28e1180]: Priyanka Mam
+                - generic [ref=f28e1181]: (Final Yr / Placement)
+        - generic [ref=f28e1182]:
+          - generic [ref=f28e1183]:
+            - generic [ref=f28e1184]: Total
+            - text: "0"
+            - generic [ref=f28e1185]: IT Tickets
+          - generic [ref=f28e1186]:
+            - generic [ref=f28e1187]: New
+            - text: "0"
+            - generic [ref=f28e1188]: Awaiting Triage
+          - generic [ref=f28e1189]:
+            - generic [ref=f28e1190]: Assigned
+            - text: "0"
+            - generic [ref=f28e1191]: Staff Dispatched
+          - generic [ref=f28e1192]:
+            - generic [ref=f28e1193]: In Progress
+            - text: "0"
+            - generic [ref=f28e1194]: Actively Working
+          - generic [ref=f28e1195]:
+            - generic [ref=f28e1196]: Resolved
+            - text: "0"
+            - generic [ref=f28e1197]: Verified Closed
+          - generic [ref=f28e1198]:
+            - generic [ref=f28e1199]: Pending
+            - text: "0"
+            - generic [ref=f28e1200]: Open Queue
+          - generic [ref=f28e1201]:
+            - generic [ref=f28e1202]: High Priority
+            - text: "0"
+            - generic [ref=f28e1203]: Critical SLA
+          - generic [ref=f28e1204]:
+            - generic [ref=f28e1205]: Avg Time
+            - text: 0h
+            - generic [ref=f28e1206]: Resolution
+        - generic [ref=f28e1207]:
+          - generic [ref=f28e1208]:
+            - heading "LIVE IT ISSUES" [level=2] [ref=f28e1213]
+            - generic [ref=f28e1214]: Real-time cross-staff stream
+          - generic [ref=f28e1216]:
+            - paragraph [ref=f28e1217]: No active complaints.
+            - paragraph [ref=f28e1218]: Live issues will stream here in real-time when submitted.
+        - generic [ref=f28e1219]:
+          - generic [ref=f28e1220]:
+            - generic [ref=f28e1221]:
+              - heading "IT Staff Workload & Responsibility Matrix" [level=2] [ref=f28e1222]
+              - paragraph [ref=f28e1223]: "Strict responsibility mappings: Every complaint is matched according to defined roles"
+            - button "Show All Staff (0)" [ref=f28e1224] [cursor=pointer]
+          - generic [ref=f28e1225]:
+            - generic [ref=f28e1226] [cursor=pointer]:
+              - generic [ref=f28e1227]:
+                - generic [ref=f28e1228]:
+                  - generic [ref=f28e1229]: An
+                  - generic [ref=f28e1230]:
+                    - heading "Analraj Sir" [level=3] [ref=f28e1231]
+                    - generic [ref=f28e1232]: Network issues in the IT Department
+                - paragraph [ref=f28e1233]: Network issues in the IT Department
+              - generic [ref=f28e1234]:
+                - generic [ref=f28e1235]:
+                  - text: "Active:"
+                  - strong [ref=f28e1236]: "0"
+                - generic [ref=f28e1237]: Filter →
+            - generic [ref=f28e1238] [cursor=pointer]:
+              - generic [ref=f28e1239]:
+                - generic [ref=f28e1240]:
+                  - generic [ref=f28e1241]: Ma
+                  - generic [ref=f28e1242]:
+                    - heading "Mathumitha Mam" [level=3] [ref=f28e1243]
+                    - generic [ref=f28e1244]: IT Department HOD
+                - paragraph [ref=f28e1245]: IT Department HOD
+              - generic [ref=f28e1246]:
+                - generic [ref=f28e1247]:
+                  - text: "Active:"
+                  - strong [ref=f28e1248]: "0"
+                - generic [ref=f28e1249]: Filter →
+            - generic [ref=f28e1250] [cursor=pointer]:
+              - generic [ref=f28e1251]:
+                - generic [ref=f28e1252]:
+                  - generic [ref=f28e1253]: Li
+                  - generic [ref=f28e1254]:
+                    - heading "Lillypet Mam" [level=3] [ref=f28e1255]
+                    - generic [ref=f28e1256]: 2nd Year Class Coordinator
+                - paragraph [ref=f28e1257]: 2nd Year Class Coordinator
+              - generic [ref=f28e1258]:
+                - generic [ref=f28e1259]:
+                  - text: "Active:"
+                  - strong [ref=f28e1260]: "0"
+                - generic [ref=f28e1261]: Filter →
+            - generic [ref=f28e1262] [cursor=pointer]:
+              - generic [ref=f28e1263]:
+                - generic [ref=f28e1264]:
+                  - generic [ref=f28e1265]: Re
+                  - generic [ref=f28e1266]:
+                    - heading "Revathy Mam" [level=3] [ref=f28e1267]
+                    - generic [ref=f28e1268]: 3rd Year Class Coordinator
+                - paragraph [ref=f28e1269]: 3rd Year Class Coordinator
+              - generic [ref=f28e1270]:
+                - generic [ref=f28e1271]:
+                  - text: "Active:"
+                  - strong [ref=f28e1272]: "0"
+                - generic [ref=f28e1273]: Filter →
+            - generic [ref=f28e1274] [cursor=pointer]:
+              - generic [ref=f28e1275]:
+                - generic [ref=f28e1276]:
+                  - generic [ref=f28e1277]: Pr
+                  - generic [ref=f28e1278]:
+                    - heading "Priyanka Mam" [level=3] [ref=f28e1279]
+                    - generic [ref=f28e1280]: Final Year Class Coordinator
+                - paragraph [ref=f28e1281]: Final Year Class Coordinator • Placement coordination • Coordination of participation in activities/events outside the college
+              - generic [ref=f28e1282]:
+                - generic [ref=f28e1283]:
+                  - text: "Active:"
+                  - strong [ref=f28e1284]: "0"
+                - generic [ref=f28e1285]: Filter →
+        - generic [ref=f28e1286]:
+          - generic [ref=f28e1287]:
+            - generic [ref=f28e1288]:
+              - heading "Year-Wise Issue Distribution" [level=3] [ref=f28e1289]
+              - generic [ref=f28e1293]: Class coordinator routing
+            - generic [ref=f28e1294]:
+              - generic [ref=f28e1295]:
+                - generic [ref=f28e1296]: 2nd Year
+                - generic [ref=f28e1297]: 0 issues
+                - generic [ref=f28e1298]: Lillypet Mam
+              - generic [ref=f28e1299]:
+                - generic [ref=f28e1300]: 3rd Year
+                - generic [ref=f28e1301]: 0 issues
+                - generic [ref=f28e1302]: Revathy Mam
+              - generic [ref=f28e1303]:
+                - generic [ref=f28e1304]: Final Year
+                - generic [ref=f28e1305]: 0 issues
+                - generic [ref=f28e1306]: Priyanka Mam
+          - generic [ref=f28e1308]:
+            - heading "Category-Wise Issues" [level=3] [ref=f28e1309]
+            - generic [ref=f28e1312]: Domain categorization
+        - generic [ref=f28e1313]:
+          - generic [ref=f28e1314]:
+            - generic [ref=f28e1315]:
+              - button "All IT Tickets" [ref=f28e1316] [cursor=pointer]
+              - button "My Assigned" [ref=f28e1317] [cursor=pointer]
+              - button "Urgent (High/Critical)" [ref=f28e1318] [cursor=pointer]
+              - button "In Progress" [ref=f28e1319] [cursor=pointer]
+              - button "Due Soon (<4h)" [ref=f28e1320] [cursor=pointer]
+              - button "SLA Breached" [ref=f28e1321] [cursor=pointer]
+              - button "Completed & Verified" [ref=f28e1322] [cursor=pointer]
+            - generic [ref=f28e1323]:
+              - text: Showing
+              - strong [ref=f28e1324]: "0"
+              - text: complaints
+          - generic [ref=f28e1326]:
+            - heading "No active complaints." [level=3] [ref=f28e1330]
+            - paragraph [ref=f28e1331]: There are currently no active complaints matching this view.
+  - button "Live Presentation Story Guide" [ref=f28e278] [cursor=pointer]

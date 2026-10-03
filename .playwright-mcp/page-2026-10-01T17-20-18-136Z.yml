@@ -1,0 +1,161 @@
+- generic [ref=f1e3]:
+  - banner [ref=f1e4]:
+    - generic [ref=f1e6]:
+      - generic [ref=f1e12] [cursor=pointer]:
+        - generic [ref=f1e13]:
+          - generic [ref=f1e14]: CAMPUSFIX
+          - generic [ref=f1e15]: AI
+        - paragraph [ref=f1e16]: Intelligent Campus Management
+      - generic [ref=f1e17]: Realtime Active
+      - navigation [ref=f1e20]:
+        - button "Home" [ref=f1e21] [cursor=pointer]
+        - button "M.A.M. CET Demo" [ref=f1e22] [cursor=pointer]
+        - button "Sign In" [ref=f1e23] [cursor=pointer]
+      - generic [ref=f1e24]:
+        - button "Mute Audio Chimes" [ref=f1e25] [cursor=pointer]
+        - button "Reset" [ref=f1e30] [cursor=pointer]
+        - button "Notifications" [ref=f1e36] [cursor=pointer]:
+          - generic [ref=f1e40]: "9"
+        - button [ref=f1e42] [cursor=pointer]:
+          - img "Dr. Sarah Vance" [ref=f1e44]
+  - main [ref=f1e47]:
+    - generic [ref=f1e48]:
+      - generic [ref=f1e51]:
+        - generic [ref=f1e52]:
+          - generic [ref=f1e53]: Multi-Tenant Campus Problem Management SaaS
+          - heading "One platform. Every campus." [level=1] [ref=f1e58]:
+            - text: One platform.
+            - generic [ref=f1e59]: Every campus.
+          - paragraph [ref=f1e60]: CampusFix AI is not a software built for only one college. It is a next-generation SaaS platform that powers intelligent problem management for any university, engineering college, or educational institution — with complete database isolation, automated AI routing, and live camera evidence.
+          - generic [ref=f1e61]:
+            - button "Get Started" [ref=f1e62] [cursor=pointer]
+            - button "View M.A.M. CET Demo Live Demo" [ref=f1e66] [cursor=pointer]:
+              - generic [ref=f1e69]: View M.A.M. CET Demo
+              - generic [ref=f1e70]: Live Demo
+            - button "Add Your College" [ref=f1e71] [cursor=pointer]
+          - generic [ref=f1e75]:
+            - generic [ref=f1e76]: Multi-Tenant RLS Security
+            - generic [ref=f1e80]: Instant Camera & QR Evidence
+            - generic [ref=f1e84]: Zero-Refresh Live Updates
+        - generic [ref=f1e89]:
+          - generic [ref=f1e90]:
+            - generic [ref=f1e91]: Configured Demo Tenant
+            - generic [ref=f1e94]: Demo Workspace
+          - generic [ref=f1e96]:
+            - generic [ref=f1e97]: MAM
+            - generic [ref=f1e98]:
+              - heading "M.A.M. College of Engineering and Technology" [level=3] [ref=f1e99]
+              - paragraph [ref=f1e100]: Siruganur, Tiruchirappalli, Tamil Nadu • mamcet.org.in
+          - generic [ref=f1e101]:
+            - generic [ref=f1e102]:
+              - generic [ref=f1e103]: Live Demonstration Journey
+              - generic [ref=f1e104]: CF-MAM-2026
+            - generic [ref=f1e105]:
+              - generic [ref=f1e106]: "1"
+              - generic [ref=f1e107]: Student captures actual campus problem via webcam
+            - generic [ref=f1e108]:
+              - generic [ref=f1e109]: "2"
+              - generic [ref=f1e110]: CampusFix AI classifies severity & dispatches
+            - generic [ref=f1e111]:
+              - generic [ref=f1e112]: "3"
+              - generic [ref=f1e113]: Admin & Staff dashboard receives ticket instantly
+            - generic [ref=f1e114]:
+              - generic [ref=f1e115]: "4"
+              - generic [ref=f1e116]: Before/After photos captured & student verifies fix
+          - button "Launch M.A.M. CET Demo Workspace" [ref=f1e117] [cursor=pointer]
+      - generic [ref=f1e124]:
+        - generic [ref=f1e125]:
+          - text: Enterprise Multi-Tenant SaaS
+          - heading "Complete Data Isolation for Every Institution" [level=2] [ref=f1e126]
+          - paragraph [ref=f1e127]: Each college operates within its own cryptographic boundary. A student, coordinator, or admin from College A can NEVER inspect or leak data into College B.
+        - generic [ref=f1e128]:
+          - generic [ref=f1e129]:
+            - generic [ref=f1e130]:
+              - generic [ref=f1e131]: MAM
+              - generic [ref=f1e132]: Live Demo Tenant
+            - heading "M.A.M. College of Engineering and Technology" [level=3] [ref=f1e133]
+            - paragraph [ref=f1e134]: Siruganur, Tiruchirappalli
+            - generic [ref=f1e135]:
+              - generic [ref=f1e136]:
+                - generic [ref=f1e137]: "Tenant ID:"
+                - generic [ref=f1e138]: mam-cet-demo
+              - generic [ref=f1e139]:
+                - generic [ref=f1e140]: "Domain:"
+                - generic [ref=f1e141]: mamcet.org.in
+              - generic [ref=f1e142]:
+                - generic [ref=f1e143]: "Environment:"
+                - generic [ref=f1e144]: Live Demo
+            - button "Enter M.A.M. CET Portal" [ref=f1e145] [cursor=pointer]
+          - generic [ref=f1e149]:
+            - generic [ref=f1e150]:
+              - generic [ref=f1e151]: NITT
+              - generic [ref=f1e152]: Tenant Active
+            - heading "National Institute of Technology, Tiruchirappalli" [level=3] [ref=f1e153]
+            - paragraph [ref=f1e154]: Thuvakudi, Tiruchirappalli
+            - generic [ref=f1e155]:
+              - generic [ref=f1e156]:
+                - generic [ref=f1e157]: "Tenant ID:"
+                - generic [ref=f1e158]: nitt-demo
+              - generic [ref=f1e159]:
+                - generic [ref=f1e160]: "Domain:"
+                - generic [ref=f1e161]: nitt.edu
+              - generic [ref=f1e162]:
+                - generic [ref=f1e163]: "Environment:"
+                - generic [ref=f1e164]: Production
+            - button "Enter NIT Trichy Portal" [ref=f1e165] [cursor=pointer]
+          - generic [ref=f1e169]:
+            - generic [ref=f1e170]:
+              - generic [ref=f1e171]: AURC
+              - generic [ref=f1e172]: Tenant Active
+            - heading "Anna University Regional Campus, Tiruchirappalli" [level=3] [ref=f1e173]
+            - paragraph [ref=f1e174]: Keeranur, Tiruchirappalli
+            - generic [ref=f1e175]:
+              - generic [ref=f1e176]:
+                - generic [ref=f1e177]: "Tenant ID:"
+                - generic [ref=f1e178]: aurct-demo
+              - generic [ref=f1e179]:
+                - generic [ref=f1e180]: "Domain:"
+                - generic [ref=f1e181]: aurct.edu.in
+              - generic [ref=f1e182]:
+                - generic [ref=f1e183]: "Environment:"
+                - generic [ref=f1e184]: Production
+            - button "Enter AURC Trichy Portal" [ref=f1e185] [cursor=pointer]
+      - generic [ref=f1e190]:
+        - generic [ref=f1e191]:
+          - text: Core Platform Capabilities
+          - heading "Engineered for Real Campus Realities" [level=2] [ref=f1e192]
+          - paragraph [ref=f1e193]: From hardware failure to plumbing leaks, CampusFix AI manages the entire incident lifecycle end-to-end.
+        - generic [ref=f1e194]:
+          - generic [ref=f1e196]:
+            - generic [ref=f1e197]: Neural Engine
+            - heading "AI-Powered Complaint Analysis" [level=3] [ref=f1e203]
+            - paragraph [ref=f1e204]: Deep multi-modal inspection classifies category, severity (1-10), priority, and confidence in under 800ms.
+          - generic [ref=f1e206]:
+            - generic [ref=f1e207]: Real-time Sync
+            - heading "Real-Time Campus Issue Tracking" [level=3] [ref=f1e212]
+            - paragraph [ref=f1e213]: Zero-refresh multi-tab WebSocket & Broadcast synchronization across student, staff, and admin portals.
+          - generic [ref=f1e215]:
+            - generic [ref=f1e216]: Auto-Dispatch
+            - heading "Smart Department Routing" [level=3] [ref=f1e223]
+            - paragraph [ref=f1e224]: Intelligent dispatch automatically routes tickets to IT, Electrical, Plumbing, Hostel, or Civil maintenance.
+          - generic [ref=f1e226]:
+            - generic [ref=f1e227]: Physical QR
+            - heading "Location-Aware & QR Reporting" [level=3] [ref=f1e236]
+            - paragraph [ref=f1e237]: Scan classroom door QR codes or browse campus structure (Building → Floor → Room) with zero reporting friction.
+          - generic [ref=f1e239]:
+            - generic [ref=f1e240]: Anti-Spam
+            - heading "Duplicate Issue Detection" [level=3] [ref=f1e248]
+            - paragraph [ref=f1e249]: Detects simultaneous reports in the same classroom/hall and merges affected students into a unified ticket.
+          - generic [ref=f1e251]:
+            - generic [ref=f1e252]: SLA Engine
+            - heading "Dynamic SLA Escalation" [level=3] [ref=f1e258]
+            - paragraph [ref=f1e259]: Configurable countdown timers (Critical 2h, High 8h) with automated alerts to coordinators and deans.
+          - generic [ref=f1e261]:
+            - generic [ref=f1e262]: Visual Proof
+            - heading "Evidence-Based Resolution" [level=3] [ref=f1e268]
+            - paragraph [ref=f1e269]: Staff capture Before and After repair photos using the actual device camera for student verification.
+          - generic [ref=f1e271]:
+            - generic [ref=f1e272]: Analytics
+            - heading "Campus Analytics & Hotspots" [level=3] [ref=f1e278]
+            - paragraph [ref=f1e279]: Identifies chronic failure clusters, high-risk buildings, and technician turnaround telemetry.
+  - button "Live Presentation Story Guide" [ref=f1e281] [cursor=pointer]

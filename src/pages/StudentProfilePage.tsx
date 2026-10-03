@@ -49,32 +49,32 @@ export const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ onNaviga
           <div className="flex-1 space-y-1">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                {currentUser?.name || 'Alex Rivera'}
+                {currentUser?.name || 'Student'}
               </h1>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">
                 Verified Student
               </span>
             </div>
             <p className="text-xs text-slate-500 font-mono">
-              Register No: {currentUser?.registerNumber || 'CF-2023-CS-041'}
+              Register No: {currentUser?.registerNumber || 'Not configured'}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3 text-xs text-slate-600">
               <div className="flex items-center justify-center sm:justify-start gap-2">
                 <GraduationCap className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>Department of Computer Science &amp; Engineering</span>
+                <span>Information Technology (IT)</span>
               </div>
               <div className="flex items-center justify-center sm:justify-start gap-2">
                 <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>{currentUser?.year || '3rd Year (Semester 5)'}</span>
+                <span>{currentUser?.year || 'Not configured'}</span>
               </div>
               <div className="flex items-center justify-center sm:justify-start gap-2">
                 <Mail className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>{currentUser?.email || 'student@campusfix.ai'}</span>
+                <span>{currentUser?.email || 'Not configured'}</span>
               </div>
               <div className="flex items-center justify-center sm:justify-start gap-2">
                 <Phone className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>{currentUser?.phone || '+1 (555) 342-8821'}</span>
+                <span>{currentUser?.phone || 'Not configured'}</span>
               </div>
             </div>
           </div>

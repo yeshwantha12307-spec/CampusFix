@@ -1,0 +1,133 @@
+- generic [ref=f2e3]:
+  - banner [ref=f2e4]:
+    - generic [ref=f2e279]:
+      - generic [ref=f2e280]:
+        - generic [ref=f2e281]: MAMCET IT
+        - generic [ref=f2e283]: M.A.M. College of Engineering and Technology
+        - generic [ref=f2e284]: IT Department
+      - button "Switch IT Staff ↗" [ref=f2e286] [cursor=pointer]:
+        - generic [ref=f2e287]: Switch IT Staff
+        - generic [ref=f2e288]: ↗
+    - generic [ref=f2e6]:
+      - generic [ref=f2e7]:
+        - generic [ref=f2e12] [cursor=pointer]:
+          - generic [ref=f2e13]:
+            - generic [ref=f2e14]: CAMPUSFIX
+            - generic [ref=f2e15]: AI
+          - paragraph [ref=f2e16]: Intelligent Campus Management
+        - generic "Click to view MAMCET IT Staff Directory & Persona Switcher" [ref=f2e289] [cursor=pointer]:
+          - generic [ref=f2e290]: MAM
+          - generic [ref=f2e291]:
+            - generic [ref=f2e292]:
+              - generic [ref=f2e293]: M.A.M. CET
+              - generic [ref=f2e294]: Demo Workspace
+            - paragraph [ref=f2e295]: mamcet.org.in
+      - generic [ref=f2e17]: Realtime Active
+      - generic [ref=f2e298]:
+        - generic [ref=f2e299]: "Role:"
+        - generic [ref=f2e300]:
+          - button "Student" [ref=f2e301] [cursor=pointer]
+          - button "Staff" [ref=f2e306] [cursor=pointer]
+          - button "HOD / Coord" [ref=f2e310] [cursor=pointer]
+          - button "Admin" [ref=f2e315] [cursor=pointer]
+      - generic [ref=f2e24]:
+        - button "Mute Audio Chimes" [ref=f2e25] [cursor=pointer]
+        - button "Reset" [ref=f2e30] [cursor=pointer]
+        - button "Notifications" [ref=f2e36] [cursor=pointer]:
+          - generic [ref=f2e40]: "9"
+        - button [ref=f2e442] [cursor=pointer]:
+          - img "Harish K." [ref=f2e443]
+  - generic [ref=f2e444]:
+    - complementary [ref=f2e445]:
+      - generic [ref=f2e446]:
+        - generic [ref=f2e447]:
+          - generic [ref=f2e448]: Active College
+          - generic [ref=f2e449]: Demo
+        - heading "M.A.M. College of Engineering and Technology" [level=4] [ref=f2e450]
+        - generic [ref=f2e451]: "ID: mam-cet-demo"
+      - generic [ref=f2e454]:
+        - generic [ref=f2e455]: H
+        - generic [ref=f2e456]:
+          - generic [ref=f2e457]: Harish K.
+          - text: student
+      - generic [ref=f2e459]:
+        - generic [ref=f2e460]: Menu Navigation
+        - button "Student Dashboard" [ref=f2e461] [cursor=pointer]
+        - button "Green Campus E-Waste" [ref=f2e469] [cursor=pointer]
+        - button "Report Problem" [ref=f2e479] [cursor=pointer]
+        - button "My Complaints" [ref=f2e484] [cursor=pointer]
+        - button "Notifications 9" [ref=f2e490] [cursor=pointer]:
+          - generic [ref=f2e491]: Notifications
+          - generic [ref=f2e496]: "9"
+        - button "Student Profile" [ref=f2e497] [cursor=pointer]
+      - generic [ref=f2e503]: Cross-Tab Realtime
+    - main [ref=f2e507]:
+      - generic [ref=f2e508]:
+        - generic [ref=f2e509]:
+          - generic [ref=f2e510]:
+            - generic [ref=f2e511]:
+              - generic [ref=f2e516]: Dashboard • M.A.M. College of Engineering and Technology
+              - generic [ref=f2e517]: •
+              - generic [ref=f2e518]: M.A.M. CET
+            - generic [ref=f2e519]:
+              - heading "Welcome back, Harish K." [level=1] [ref=f2e520]
+              - generic [ref=f2e521]: Student Portal
+            - paragraph [ref=f2e522]: Track your campus reports, view AI diagnostic summaries, and verify completed fixes.
+          - button "Report a Problem" [ref=f2e523] [cursor=pointer]
+        - generic [ref=f2e527]:
+          - generic [ref=f2e528]:
+            - generic [ref=f2e529]: Total Reports
+            - generic [ref=f2e535]: "0"
+            - generic [ref=f2e536]: Logged by your student ID
+          - generic [ref=f2e537]:
+            - generic [ref=f2e538]: Open Issues
+            - generic [ref=f2e544]: "0"
+            - generic [ref=f2e545]: Awaiting inspection dispatch
+          - generic [ref=f2e546]:
+            - generic [ref=f2e547]: In Progress
+            - generic [ref=f2e552]: "0"
+            - generic [ref=f2e553]: Staff actively on-site
+          - generic [ref=f2e554]:
+            - generic [ref=f2e555]: Resolved
+            - generic [ref=f2e561]: "0"
+            - generic [ref=f2e562]: Maintenance completed
+        - generic [ref=f2e563]:
+          - generic [ref=f2e564]:
+            - generic [ref=f2e566]:
+              - button "My Complaints (0)" [ref=f2e567] [cursor=pointer]
+              - button "All Campus (4)" [ref=f2e568] [cursor=pointer]
+            - generic [ref=f2e569]:
+              - textbox "Search ticket, building, keyword..." [ref=f2e574]
+              - generic [ref=f2e575]:
+                - button "All (0)" [ref=f2e576] [cursor=pointer]
+                - button "Open (0)" [ref=f2e577] [cursor=pointer]
+                - button "In Progress (0)" [ref=f2e578] [cursor=pointer]
+                - button "Awaiting Verification (0)" [ref=f2e579] [cursor=pointer]
+                - button "Resolved (0)" [ref=f2e580] [cursor=pointer]
+                - button "Reopened (0)" [ref=f2e581] [cursor=pointer]
+              - combobox [ref=f2e582]:
+                - option "All Categories" [selected]
+                - option "Network"
+                - option "Electrical"
+                - option "Plumbing"
+                - option "Sanitation"
+                - option "Hostel"
+                - option "Laboratory"
+                - option "Security"
+                - option "Transport"
+                - option "Infrastructure"
+          - table [ref=f2e584]:
+            - rowgroup [ref=f2e585]:
+              - row [ref=f2e586]:
+                - columnheader "Ticket ID" [ref=f2e587]
+                - columnheader "Problem Title" [ref=f2e588]
+                - columnheader "Category" [ref=f2e589]
+                - columnheader "Priority" [ref=f2e590]
+                - columnheader "Assigned Department" [ref=f2e591]
+                - columnheader "Status" [ref=f2e592]
+                - columnheader "Created" [ref=f2e593]
+                - columnheader "Action" [ref=f2e594]
+            - rowgroup [ref=f2e595]:
+              - row [ref=f2e596]:
+                - cell "No complaints found matching criteria." [ref=f2e597]
+  - button "Live Presentation Story Guide" [ref=f2e271] [cursor=pointer]

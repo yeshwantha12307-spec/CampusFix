@@ -1,0 +1,349 @@
+- generic [ref=f28e3]:
+  - banner [ref=f28e4]:
+    - generic [ref=f28e286]:
+      - generic [ref=f28e287]:
+        - generic [ref=f28e288]: MAMCET IT
+        - generic [ref=f28e290]: M.A.M. College of Engineering and Technology
+        - generic [ref=f28e291]: IT Department
+      - button "Switch IT Staff ↗" [ref=f28e293] [cursor=pointer]:
+        - generic [ref=f28e294]: Switch IT Staff
+        - generic [ref=f28e295]: ↗
+    - generic [ref=f28e6]:
+      - generic [ref=f28e7]:
+        - generic [ref=f28e12] [cursor=pointer]:
+          - generic [ref=f28e13]:
+            - generic [ref=f28e14]: CAMPUSFIX
+            - generic [ref=f28e15]: AI
+          - paragraph [ref=f28e16]: Intelligent Campus Management
+        - generic "Click to view MAMCET IT Staff Directory & Persona Switcher" [ref=f28e296] [cursor=pointer]:
+          - generic [ref=f28e297]: MAM
+          - generic [ref=f28e298]:
+            - generic [ref=f28e299]: MAMCET
+            - paragraph [ref=f28e301]: Not configured
+      - generic [ref=f28e17]: Realtime Active
+      - generic [ref=f28e304]:
+        - generic [ref=f28e305]: "Role:"
+        - generic [ref=f28e306]:
+          - button "Student" [ref=f28e307] [cursor=pointer]
+          - button "Staff" [ref=f28e312] [cursor=pointer]
+          - button "HOD / Coord" [ref=f28e316] [cursor=pointer]
+          - button "Admin" [ref=f28e321] [cursor=pointer]
+      - generic [ref=f28e24]:
+        - button "Mute Audio Chimes" [ref=f28e25] [cursor=pointer]
+        - button "Reset" [ref=f28e30] [cursor=pointer]
+        - button "Notifications" [ref=f28e36] [cursor=pointer]:
+          - generic [ref=f28e40]: "5"
+        - button "S" [ref=f28e42] [cursor=pointer]
+  - generic [ref=f28e325]:
+    - complementary [ref=f28e326]:
+      - generic [ref=f28e327]:
+        - generic [ref=f28e328]: Active College
+        - heading "M.A.M. College of Engineering and Technology" [level=4] [ref=f28e330]
+        - generic [ref=f28e331]: "ID: mam-cet-demo"
+      - generic [ref=f28e334]:
+        - generic [ref=f28e335]: S
+        - generic [ref=f28e336]:
+          - generic [ref=f28e337]: Student
+          - text: student
+      - generic [ref=f28e339]:
+        - generic [ref=f28e340]: Menu Navigation
+        - button "Student Dashboard" [ref=f28e341] [cursor=pointer]
+        - button "Green Campus E-Waste" [ref=f28e349] [cursor=pointer]
+        - button "Report Problem" [ref=f28e359] [cursor=pointer]
+        - button "My Complaints" [ref=f28e364] [cursor=pointer]
+        - button "Notifications 5" [ref=f28e370] [cursor=pointer]:
+          - generic [ref=f28e371]: Notifications
+          - generic [ref=f28e376]: "5"
+        - button "Student Profile" [ref=f28e377] [cursor=pointer]
+      - generic [ref=f28e383]: Cross-Tab Realtime
+    - main [ref=f28e387]:
+      - generic [ref=f28e499]:
+        - button "Back to Overview" [ref=f28e501] [cursor=pointer]
+        - generic [ref=f28e505]:
+          - generic [ref=f28e511]:
+            - text: Action Required
+            - heading "Has this problem been fixed?" [level=3] [ref=f28e512]
+            - paragraph [ref=f28e513]: Technician marked work completed and uploaded after-photo proof. Please confirm whether the issue is fixed.
+          - generic [ref=f28e514]:
+            - button "Yes, Problem Fixed" [active] [ref=f28e515] [cursor=pointer]
+            - button "No, Still Not Fixed" [ref=f28e520] [cursor=pointer]
+        - generic [ref=f28e525]:
+          - generic [ref=f28e526]:
+            - generic [ref=f28e527]:
+              - generic [ref=f28e528]:
+                - generic [ref=f28e533]: M.A.M. College of Engineering and Technology
+                - generic [ref=f28e534]: •
+                - generic [ref=f28e535]: MAMCET
+                - generic "Created live in this demo session" [ref=f28e536]: LIVE DEMO ISSUE
+              - generic [ref=f28e538]:
+                - generic [ref=f28e539]: "#CF-MAM-2026-000001"
+                - generic [ref=f28e540]: Work Completed
+                - generic [ref=f28e542]: Medium
+              - heading "IT Block 2nd floor Wi-Fi is not working" [level=1] [ref=f28e544]
+            - generic [ref=f28e545]:
+              - generic [ref=f28e546]: Logged Oct 3, 2026, 8:41 PM
+              - generic [ref=f28e547]: 7m ago
+          - generic [ref=f28e548]:
+            - generic [ref=f28e549]:
+              - generic [ref=f28e550]: "Core Platform Principle: Problem Department ≠ Responsible Department"
+              - generic "Direct routing within IT" [ref=f28e552]: Direct Routing
+            - generic [ref=f28e555]:
+              - generic [ref=f28e556]:
+                - generic [ref=f28e557]: "REPORTED FROM:"
+                - generic [ref=f28e558]: IT
+                - generic [ref=f28e559]: By Student (student)
+              - generic [ref=f28e560]:
+                - generic [ref=f28e561]: "LOCATION (WHERE):"
+                - generic "Information Technology Block" [ref=f28e562]
+                - generic [ref=f28e563]: 2nd Floor • IT Laboratory
+              - generic [ref=f28e564]:
+                - generic [ref=f28e565]: "ISSUE & CATEGORY (WHAT):"
+                - generic "IT Block 2nd floor Wi-Fi is not working" [ref=f28e566]: Network
+                - generic [ref=f28e567]: Wi-Fi Access Point
+              - generic [ref=f28e568]:
+                - generic [ref=f28e569]: "RESPONSIBLE TEAM (WHO):"
+                - generic [ref=f28e570]: IT
+                - generic [ref=f28e571]: "Team: Network issues in the IT Department"
+          - generic [ref=f28e572]:
+            - generic [ref=f28e573]:
+              - generic [ref=f28e574]:
+                - generic "Direct routing within IT" [ref=f28e575]: Direct Routing
+                - generic [ref=f28e578]: Reported and handled within IT
+              - generic [ref=f28e579]:
+                - generic [ref=f28e580]: 94% AI Conf.
+                - generic [ref=f28e584]: Medium
+            - generic [ref=f28e586]:
+              - generic [ref=f28e592]:
+                - generic [ref=f28e593]: Reported From
+                - generic [ref=f28e594]: IT
+              - generic [ref=f28e599]:
+                - generic [ref=f28e600]: Location (Where)
+                - generic "Information Technology Block • 2nd Floor • IT Laboratory" [ref=f28e601]
+              - generic [ref=f28e605]:
+                - generic [ref=f28e606]: Issue (What)
+                - generic [ref=f28e607]: Network – IT Block 2nd floor Wi-Fi is not working
+              - generic [ref=f28e611]:
+                - generic [ref=f28e612]: Responsible Team (Who)
+                - generic [ref=f28e613]:
+                  - text: IT
+                  - generic [ref=f28e614]: • Network issues in the IT Department
+            - generic [ref=f28e615]:
+              - generic [ref=f28e616]: Why this assignment?
+              - generic [ref=f28e617]: Matched Network issue routing rule. Routed to Analraj Sir.
+          - generic [ref=f28e618]:
+            - generic [ref=f28e623]:
+              - text: Wrong Department or Root Cause Differs?
+              - paragraph [ref=f28e624]: If on-site inspection indicates another team is responsible, request a formal department transfer.
+            - button "Request Reassignment" [ref=f28e625] [cursor=pointer]
+          - generic [ref=f28e626]:
+            - heading "Full Description" [level=3] [ref=f28e627]
+            - generic [ref=f28e628]: "Network issue in the IT Department: Wi-Fi connection is down."
+        - generic [ref=f28e629]:
+          - generic [ref=f28e630]:
+            - generic [ref=f28e636]:
+              - heading "Visual Evidence & Repair Verification" [level=3] [ref=f28e637]
+              - paragraph [ref=f28e638]: Side-by-side verification photos logged with technician timestamps
+            - generic [ref=f28e639]: Repair Evidence Verified
+          - generic [ref=f28e644]:
+            - generic [ref=f28e645]:
+              - generic [ref=f28e646]:
+                - generic [ref=f28e647]: Before / Defect Photo
+                - generic [ref=f28e648]: Logged at intake
+              - generic [ref=f28e649]: No before photo provided
+              - generic [ref=f28e654]: Attached by student at submission
+            - generic [ref=f28e655]:
+              - generic [ref=f28e656]:
+                - generic [ref=f28e657]: After / Repaired Photo
+                - generic [ref=f28e658]: Oct 3, 2026, 8:45 PM
+              - generic [ref=f28e659] [cursor=pointer]:
+                - img "After repair" [ref=f28e660]
+                - generic [ref=f28e661]: Enlarge After Photo
+              - generic [ref=f28e670]:
+                - text: Verified by
+                - strong [ref=f28e671]: Analraj Sir
+                - text: • Replaced faulty Cisco Catalyst switch port on rack 2B. Wi-Fi AP 204 successfully reconnected with full throughput.
+        - generic [ref=f28e672]:
+          - generic [ref=f28e673]:
+            - generic [ref=f28e678]:
+              - generic [ref=f28e679]: AI DETECTED
+              - heading "IT Block 2nd floor Wi-Fi is not working" [level=4] [ref=f28e681]
+            - generic [ref=f28e682]:
+              - generic [ref=f28e683]: "#CF-MAM-2026-000001"
+              - generic [ref=f28e688]:
+                - text: "AI Confidence:"
+                - strong [ref=f28e689]: 94%
+          - generic [ref=f28e690]:
+            - generic [ref=f28e691]:
+              - generic [ref=f28e692]: Detected Category
+              - generic [ref=f28e693]: Network
+            - generic [ref=f28e694]:
+              - generic [ref=f28e695]: Calculated Priority
+              - generic [ref=f28e696]: Medium
+            - generic [ref=f28e699]:
+              - generic [ref=f28e700]: Hazard Severity
+              - generic [ref=f28e701]: 6/10
+            - generic [ref=f28e704]:
+              - generic [ref=f28e705]: Expected SLA Target
+              - generic [ref=f28e706]: < 24 Hours
+          - generic [ref=f28e711]:
+            - generic [ref=f28e718]:
+              - generic [ref=f28e719]: Auto-Routed Campus Department
+              - text: IT
+            - generic [ref=f28e720]: Smart Dispatched
+          - generic [ref=f28e721]:
+            - generic [ref=f28e722]: AI Problem Summary
+            - generic [ref=f28e723]: “Campus Wi-Fi connectivity outage & access point drop reported at Information Technology Block (IT Laboratory).”
+          - generic [ref=f28e724]:
+            - generic [ref=f28e725]: Recommended Action for Department
+            - generic [ref=f28e726]: "Assigned to Analraj Sir (Network issues in the IT Department). Targeted SLA: 24 hours."
+          - generic [ref=f28e731]:
+            - generic [ref=f28e732]: "Signals:"
+            - generic [ref=f28e736]: "#campus problem"
+            - generic [ref=f28e737]: "#network"
+            - generic [ref=f28e738]: "#information technology block"
+            - generic [ref=f28e739]:
+              - text: "Sentiment:"
+              - strong [ref=f28e740]: Frustrated
+        - generic [ref=f28e741]:
+          - generic [ref=f28e742]:
+            - generic [ref=f28e743]:
+              - heading "Resolution Progress Timeline" [level=4] [ref=f28e744]
+              - paragraph [ref=f28e745]: Real-time status updates and department event audit log
+            - generic [ref=f28e746]:
+              - generic [ref=f28e747]: Current Status
+              - text: Work Completed
+          - generic [ref=f28e748]:
+            - generic [ref=f28e749]: Complaint Submitted
+            - generic [ref=f28e756]: AI Analysis Completed
+            - generic [ref=f28e762]: Assigned to Department
+            - generic [ref=f28e770]: Work in Progress
+            - generic [ref=f28e776]: Resolved
+            - generic [ref=f28e783]: Student Confirmation
+          - generic [ref=f28e789]:
+            - generic [ref=f28e792]:
+              - generic [ref=f28e793]:
+                - generic [ref=f28e794]: Complaint Submitted
+                - generic [ref=f28e795]: Oct 3, 2026, 8:41 PM
+              - paragraph [ref=f28e796]: Filed by Student (2nd Year) with real-time issue context
+              - generic [ref=f28e797]:
+                - generic [ref=f28e798]: Student (student)
+                - generic [ref=f28e799]:
+                  - text: "Status:"
+                  - strong [ref=f28e800]: Submitted
+            - generic [ref=f28e803]:
+              - generic [ref=f28e804]:
+                - generic [ref=f28e805]: AI Semantic Analysis & Responsibility Detection
+                - generic [ref=f28e806]: Oct 3, 2026, 8:41 PM
+              - paragraph [ref=f28e807]: "Auto-classified as Network (94% confidence). Matched to responsibility: Network issues in the IT Department."
+              - generic [ref=f28e808]:
+                - generic [ref=f28e809]: CampusFix AI Engine (System)
+                - generic [ref=f28e810]:
+                  - text: "Status:"
+                  - strong [ref=f28e811]: AI Analyzed
+            - generic [ref=f28e814]:
+              - generic [ref=f28e815]:
+                - generic [ref=f28e816]: "Assigned: Analraj Sir (Network issues in the IT Department)"
+                - generic [ref=f28e817]: Oct 3, 2026, 8:41 PM
+              - paragraph [ref=f28e818]: Matched Network issue routing rule. Routed to Analraj Sir.
+              - generic [ref=f28e819]:
+                - generic [ref=f28e820]: IT Routing Engine (System)
+                - generic [ref=f28e821]:
+                  - text: "Status:"
+                  - strong [ref=f28e822]: Assigned
+            - generic [ref=f28e825]:
+              - generic [ref=f28e826]:
+                - generic [ref=f28e827]: Complaint Accepted & In Progress
+                - generic [ref=f28e828]: Oct 3, 2026, 8:42 PM
+              - paragraph [ref=f28e829]: Responsible staff member Analraj Sir has accepted ticket CF-MAM-2026-000001. Work is now In Progress.
+              - generic [ref=f28e830]:
+                - generic [ref=f28e831]: Analraj Sir (Staff)
+                - generic [ref=f28e832]:
+                  - text: "Status:"
+                  - strong [ref=f28e833]: In Progress
+            - generic [ref=f28e836]:
+              - generic [ref=f28e837]:
+                - generic [ref=f28e838]: Work Completed — Awaiting Student Verification
+                - generic [ref=f28e839]: Oct 3, 2026, 8:45 PM
+              - paragraph [ref=f28e840]: Replaced faulty Cisco Catalyst switch port on rack 2B. Wi-Fi AP 204 successfully reconnected with full throughput.
+              - generic [ref=f28e841]:
+                - generic [ref=f28e842]: Analraj Sir (Staff)
+                - generic [ref=f28e843]:
+                  - text: "Status:"
+                  - strong [ref=f28e844]: Work Completed
+        - generic [ref=f28e845]:
+          - generic [ref=f28e846]:
+            - generic [ref=f28e847]:
+              - heading "Staff Notes & Operational Log" [level=3] [ref=f28e850]
+              - generic [ref=f28e851]: (0)
+            - generic [ref=f28e852]: Public student notes only
+          - paragraph [ref=f28e854]: No staff notes recorded yet for this work order.
+          - generic [ref=f28e856]:
+            - textbox "Add an internal work order log or diagnostic note..." [ref=f28e857]
+            - button "Add Note" [ref=f28e858] [cursor=pointer]
+        - generic [ref=f28e863]:
+          - generic [ref=f28e864]:
+            - generic [ref=f28e865]:
+              - heading "Institutional Audit Trail (Section 25 Compliance)" [level=3] [ref=f28e868]
+              - generic [ref=f28e869]: (3 events logged)
+            - generic [ref=f28e870]: Immutable Audit Ledger
+          - generic [ref=f28e871]:
+            - generic [ref=f28e872]:
+              - generic [ref=f28e873]:
+                - generic [ref=f28e874]:
+                  - generic [ref=f28e875]: Work Completed
+                  - generic [ref=f28e876]: staff
+                  - generic [ref=f28e877]: “Replaced faulty Cisco Catalyst switch port on rack 2B. Wi-Fi AP 204 successfully reconnected with full throughput.”
+                - generic [ref=f28e878]:
+                  - text: By
+                  - strong [ref=f28e879]: Analraj Sir
+                  - text: "(ID: analraj)"
+                  - generic [ref=f28e880]: (In Progress → Work Completed)
+              - generic [ref=f28e881]: Oct 3, 2026, 8:45 PM
+            - generic [ref=f28e882]:
+              - generic [ref=f28e883]:
+                - generic [ref=f28e884]:
+                  - generic [ref=f28e885]: Complaint Accepted
+                  - generic [ref=f28e886]: staff
+                  - generic [ref=f28e887]: “Accepted by Analraj Sir”
+                - generic [ref=f28e888]:
+                  - text: By
+                  - strong [ref=f28e889]: Analraj Sir
+                  - text: "(ID: analraj)"
+                  - generic [ref=f28e890]: (Assigned → In Progress)
+              - generic [ref=f28e891]: Oct 3, 2026, 8:42 PM
+            - generic [ref=f28e892]:
+              - generic [ref=f28e893]:
+                - generic [ref=f28e894]:
+                  - generic [ref=f28e895]: Complaint Assigned to IT Staff
+                  - generic [ref=f28e896]: student
+                  - generic [ref=f28e897]: “Matched Network issue routing rule. Routed to Analraj Sir.”
+                - generic [ref=f28e898]:
+                  - text: By
+                  - strong [ref=f28e899]: Student
+                  - text: "(ID: user-student)"
+                  - generic [ref=f28e900]: (Student → Analraj Sir (Network issues in the IT Department))
+              - generic [ref=f28e901]: Oct 3, 2026, 8:41 PM
+        - generic [ref=f28e903]:
+          - generic [ref=f28e904]:
+            - generic [ref=f28e910]:
+              - heading "Verify Issue Resolution" [level=3] [ref=f28e911]
+              - paragraph [ref=f28e912]: "Ticket #CF-MAM-2026-000001"
+            - button [ref=f28e913] [cursor=pointer]
+          - generic [ref=f28e917]:
+            - button "Yes, Problem Fixed" [ref=f28e918] [cursor=pointer]
+            - button "No, Still Not Fixed" [ref=f28e919] [cursor=pointer]
+          - generic [ref=f28e920]:
+            - generic [ref=f28e921]:
+              - generic [ref=f28e922]: How satisfied are you with the resolution?
+              - generic [ref=f28e923]:
+                - button [ref=f28e924] [cursor=pointer]
+                - button [ref=f28e927] [cursor=pointer]
+                - button [ref=f28e930] [cursor=pointer]
+                - button [ref=f28e933] [cursor=pointer]
+                - button [ref=f28e936] [cursor=pointer]
+              - generic [ref=f28e939]: Outstanding & Quick Fix! (5/5)
+            - generic [ref=f28e940]:
+              - generic [ref=f28e941]: Optional Feedback / Compliment
+              - textbox "Thank the technician or leave notes on the repair quality..." [ref=f28e942]
+            - button "Confirm & Close Ticket as Resolved" [ref=f28e943] [cursor=pointer]
+  - button "Live Presentation Story Guide" [ref=f28e278] [cursor=pointer]

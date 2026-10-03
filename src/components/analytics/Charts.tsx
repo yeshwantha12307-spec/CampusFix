@@ -138,17 +138,42 @@ export const StatusPieChart: React.FC<ChartsProps> = ({ complaints }) => {
   );
 };
 
-export const WeeklyTrendChart: React.FC = () => {
-  // Realistic weekly campus trend data
-  const data = [
-    { day: 'Mon', reported: 18, resolved: 14 },
-    { day: 'Tue', reported: 24, resolved: 22 },
-    { day: 'Wed', reported: 31, resolved: 28 },
-    { day: 'Thu', reported: 22, resolved: 25 },
-    { day: 'Fri', reported: 29, resolved: 26 },
-    { day: 'Sat', reported: 12, resolved: 15 },
-    { day: 'Sun', reported: 8, resolved: 10 },
-  ];
+interface TrendChartProps {
+  complaints?: Complaint[];
+}
+
+export const WeeklyTrendChart: React.FC<TrendChartProps> = ({ complaints = [] }) => {
+  // Dynamically compute intake and resolution throughput from actual complaint timestamps
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dayOrder = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  const counts: Record<string, { reported: number; resolved: number }> = {
+    Mon: { reported: 0, resolved: 0 },
+    Tue: { reported: 0, resolved: 0 },
+    Wed: { reported: 0, resolved: 0 },
+    Thu: { reported: 0, resolved: 0 },
+    Fri: { reported: 0, resolved: 0 },
+    Sat: { reported: 0, resolved: 0 },
+    Sun: { reported: 0, resolved: 0 },
+  };
+
+  complaints.forEach((c) => {
+    const createdDate = new Date(c.createdAt || c.created_at || Date.now());
+    const day = dayNames[createdDate.getDay()];
+    if (counts[day]) counts[day].reported++;
+
+    if (c.status === 'Resolved' || c.status === 'Work Completed') {
+      const resDate = new Date(c.resolvedAt || c.resolved_at || c.completedAt || c.updatedAt || Date.now());
+      const resDay = dayNames[resDate.getDay()];
+      if (counts[resDay]) counts[resDay].resolved++;
+    }
+  });
+
+  const data = dayOrder.map((day) => ({
+    day,
+    reported: counts[day].reported,
+    resolved: counts[day].resolved,
+  }));
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5">
@@ -208,15 +233,39 @@ export const WeeklyTrendChart: React.FC = () => {
   );
 };
 
-export const ResolutionTimeChart: React.FC = () => {
-  const data = [
-    { department: 'IT Support', avgHours: 3.2, target: 4.0 },
-    { department: 'Electrical', avgHours: 4.8, target: 6.0 },
-    { department: 'Plumbing', avgHours: 5.5, target: 6.0 },
-    { department: 'Housekeeping', avgHours: 2.1, target: 3.0 },
-    { department: 'Civil Works', avgHours: 14.2, target: 16.0 },
-    { department: 'Lab Support', avgHours: 6.0, target: 8.0 },
+export const ResolutionTimeChart: React.FC<TrendChartProps> = ({ complaints = [] }) => {
+  const staffList = [
+    { name: 'Analraj Sir', target: 4.0 },
+    { name: 'Mathumitha Mam', target: 8.0 },
+    { name: 'Lillypet Mam', target: 12.0 },
+    { name: 'Revathy Mam', target: 12.0 },
+    { name: 'Priyanka Mam', target: 12.0 },
   ];
+
+  const data = staffList.map((staff) => {
+    const resolvedByStaff = complaints.filter(
+      (c) =>
+        c.responsibleStaffName === staff.name &&
+        (c.status === 'Resolved' || c.status === 'Work Completed') &&
+        (c.resolvedAt || c.resolved_at || c.completedAt)
+    );
+
+    let avgHours = 0;
+    if (resolvedByStaff.length > 0) {
+      const totalHours = resolvedByStaff.reduce((acc, c) => {
+        const created = new Date(c.createdAt || c.created_at || Date.now()).getTime();
+        const resolved = new Date(c.resolvedAt || c.resolved_at || c.completedAt || c.updatedAt || Date.now()).getTime();
+        return acc + Math.max(0, (resolved - created) / (1000 * 60 * 60));
+      }, 0);
+      avgHours = Number((totalHours / resolvedByStaff.length).toFixed(1));
+    }
+
+    return {
+      department: staff.name,
+      avgHours,
+      target: staff.target,
+    };
+  });
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5">

@@ -1,0 +1,161 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e289]:
+      - generic [ref=e290]:
+        - generic [ref=e291]: LIVE DEMO
+        - generic [ref=e293]: M.A.M. College of Engineering and Technology
+        - generic [ref=e294]: M.A.M. CET
+        - generic [ref=e295]: Demo Workspace
+      - generic [ref=e296]:
+        - generic [ref=e297]:
+          - text: "tenant_id:"
+          - strong [ref=e298]: mam-cet-demo
+        - button "Verify Isolation ↗" [ref=e299] [cursor=pointer]
+    - generic [ref=e6]:
+      - generic [ref=e7]:
+        - generic [ref=e12] [cursor=pointer]:
+          - generic [ref=e13]:
+            - generic [ref=e14]: CAMPUSFIX
+            - generic [ref=e15]: AI
+          - paragraph [ref=e16]: Intelligent Campus Management
+        - generic "Click to view tenant isolation details or switch workspace" [ref=e300] [cursor=pointer]:
+          - generic [ref=e301]: MAM
+          - generic [ref=e302]:
+            - generic [ref=e303]:
+              - generic [ref=e304]: M.A.M. CET
+              - generic [ref=e305]: Demo Workspace
+            - paragraph [ref=e306]: mamcet.org.in
+      - generic [ref=e282]: Realtime Active
+      - generic [ref=e309]:
+        - generic [ref=e310]: "Role:"
+        - generic [ref=e311]:
+          - button "Student" [ref=e312] [cursor=pointer]
+          - button "Faculty" [ref=e317] [cursor=pointer]
+          - button "Staff" [ref=e321] [cursor=pointer]
+          - button "Coordinator" [ref=e325] [cursor=pointer]
+          - button "Admin" [ref=e330] [cursor=pointer]
+          - button "Super Admin" [ref=e334] [cursor=pointer]
+      - generic [ref=e21]:
+        - button "Mute Audio Chimes" [ref=e22] [cursor=pointer]
+        - button "Reset" [ref=e27] [cursor=pointer]
+        - button "Notifications" [ref=e33] [cursor=pointer]:
+          - generic [ref=e37]: "2"
+        - button [ref=e39] [cursor=pointer]:
+          - img "Alex Rivera" [ref=e41]
+  - generic [ref=e503]:
+    - complementary [ref=e504]:
+      - generic [ref=e505]:
+        - generic [ref=e506]:
+          - generic [ref=e507]: Active College
+          - generic [ref=e508]: Demo
+        - heading "M.A.M. College of Engineering and Technology" [level=4] [ref=e509]
+        - generic [ref=e510]: "ID: mam-cet-demo"
+      - generic [ref=e513]:
+        - generic [ref=e514]: A
+        - generic [ref=e515]:
+          - generic [ref=e516]: Alex Rivera
+          - text: student
+      - generic [ref=e518]:
+        - generic [ref=e519]: Menu Navigation
+        - button "Student Dashboard" [ref=e520] [cursor=pointer]
+        - button "Report Problem" [ref=e528] [cursor=pointer]
+        - button "My Complaints" [ref=e533] [cursor=pointer]
+        - button "Notifications 2" [ref=e539] [cursor=pointer]:
+          - generic [ref=e540]: Notifications
+          - generic [ref=e545]: "2"
+        - button "Student Profile" [ref=e546] [cursor=pointer]
+      - generic [ref=e552]: Cross-Tab Realtime
+    - main [ref=e556]:
+      - generic [ref=e714]:
+        - generic [ref=e715]:
+          - generic [ref=e716]:
+            - generic [ref=e717]: MAM
+            - generic [ref=e718]:
+              - generic [ref=e719]:
+                - generic [ref=e720]: M.A.M. College of Engineering and Technology
+                - generic [ref=e721]: M.A.M. CET
+                - generic [ref=e722]: Demo Workspace
+              - paragraph [ref=e723]: "Tenant ID: mam-cet-demo • Database-isolated workspace"
+          - generic [ref=e724]: Live Intake Active
+        - generic [ref=e727]:
+          - generic [ref=e728]: Real-Time Problem Reporting
+          - heading "Report a Campus Problem" [level=1] [ref=e732]
+          - paragraph [ref=e733]: Capture actual photo evidence and let CampusFix AI automatically classify, route, and dispatch your ticket.
+        - generic [ref=e734]:
+          - generic [ref=e735]:
+            - generic [ref=e736]: M.A.M. CET Demo Problem Scenarios
+            - generic [ref=e737]: Click any preset to auto-fill
+          - generic [ref=e738]:
+            - button "Classroom Hazard Classroom 104 Ceiling fan wobbling violently with scraping noise in Classroom 104" [ref=e739] [cursor=pointer]:
+              - generic [ref=e740]:
+                - generic [ref=e741]: Classroom Hazard
+                - generic [ref=e742]: Classroom 104
+              - generic [ref=e743]: Ceiling fan wobbling violently with scraping noise in Classroom 104
+            - button "Urgent Plumbing Room 218 Corridor Washroom High-pressure water valve leakage beneath basin 4 in Kaveri Hostel" [ref=e744] [cursor=pointer]:
+              - generic [ref=e745]:
+                - generic [ref=e746]: Urgent Plumbing
+                - generic [ref=e747]: Room 218 Corridor Washroom
+              - generic [ref=e748]: High-pressure water valve leakage beneath basin 4 in Kaveri Hostel
+            - button "IT Connectivity Central Reading & E-Journal Wing PoE Wi-Fi access point offline outside Library reading hall" [ref=e749] [cursor=pointer]:
+              - generic [ref=e750]:
+                - generic [ref=e751]: IT Connectivity
+                - generic [ref=e752]: Central Reading & E-Journal Wing
+              - generic [ref=e753]: PoE Wi-Fi access point offline outside Library reading hall
+            - button "Lab Equipment CAD/CAM & CNC Workshop CNC router spindle bearing vibration in Mechanical Workshop" [ref=e754] [cursor=pointer]:
+              - generic [ref=e755]:
+                - generic [ref=e756]: Lab Equipment
+                - generic [ref=e757]: CAD/CAM & CNC Workshop
+              - generic [ref=e758]: CNC router spindle bearing vibration in Mechanical Workshop
+        - generic [ref=e759]:
+          - generic [ref=e760]:
+            - heading "1 Problem Description" [level=3] [ref=e761]:
+              - generic [ref=e762]: "1"
+              - generic [ref=e763]: Problem Description
+            - generic [ref=e764]:
+              - generic [ref=e765]: Problem Title
+              - textbox "e.g. Broken ceiling fan making loud scraping noises" [ref=e766]
+            - generic [ref=e767]:
+              - generic [ref=e768]: Detailed Observation
+              - textbox "Describe what is broken, visible hazards, noise level, or impact on campus classes..." [ref=e769]
+          - generic [ref=e770]:
+            - generic [ref=e771]:
+              - heading "2 Campus Location" [level=3] [ref=e772]:
+                - generic [ref=e773]: "2"
+                - generic [ref=e774]: Campus Location
+              - button "Scan Door QR Plaque" [ref=e775] [cursor=pointer]
+            - generic [ref=e783]:
+              - generic [ref=e784]:
+                - generic [ref=e785]: Building / Block
+                - combobox [ref=e786] [cursor=pointer]:
+                  - option "Main Academic & Admin Block"
+                  - option "Dr. A.P.J. Abdul Kalam CSE & IT Block" [selected]
+                  - option "Sir M. Visvesvaraya Mechanical Block"
+                  - option "ECE & EEE Block"
+                  - option "Central Library & Digital Knowledge Centre"
+                  - option "Ramanujan Computing Complex"
+                  - option "Kaveri Boys Hostel"
+                  - option "Thamirabarani Girls Hostel"
+                  - option "Central Student Cafeteria & Food Court"
+              - generic [ref=e787]:
+                - generic [ref=e788]: Floor
+                - combobox [ref=e789] [cursor=pointer]:
+                  - option "Ground Floor"
+                  - option "1st Floor" [selected]
+                  - option "2nd Floor"
+                  - option "3rd Floor"
+                  - option "Basement"
+              - generic [ref=e790]:
+                - generic [ref=e791]: Room / Area
+                - textbox "e.g. Classroom 104" [ref=e792]: Classroom 104
+          - generic [ref=e793]:
+            - generic [ref=e794]:
+              - heading "3 Visual Photo Evidence" [level=3] [ref=e795]:
+                - generic [ref=e796]: "3"
+                - generic [ref=e797]: Visual Photo Evidence
+              - generic [ref=e798]: Device Camera Supported
+            - generic [ref=e799]:
+              - button "Capture Using Camera" [ref=e800] [cursor=pointer]
+              - button "Upload Image File" [ref=e805] [cursor=pointer]
+            - paragraph [ref=e810]: "* The main demonstration captures live campus conditions using your laptop webcam or phone camera."
+          - button "Analyze with CampusFix AI & Generate Ticket" [ref=e812] [cursor=pointer]
+  - button "Live Presentation Story Guide" [ref=e278] [cursor=pointer]

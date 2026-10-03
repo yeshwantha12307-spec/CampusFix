@@ -1,0 +1,172 @@
+- generic [ref=f27e3]:
+  - banner [ref=f27e4]:
+    - generic [ref=f27e6]:
+      - generic [ref=f27e12] [cursor=pointer]:
+        - generic [ref=f27e13]:
+          - generic [ref=f27e14]: CAMPUSFIX
+          - generic [ref=f27e15]: AI
+        - paragraph [ref=f27e16]: Intelligent Campus Management
+      - generic [ref=f27e17]: Realtime Active
+      - navigation [ref=f27e20]:
+        - button "Home" [ref=f27e21] [cursor=pointer]
+        - button "M.A.M. CET Demo" [ref=f27e22] [cursor=pointer]
+        - button "Sign In" [ref=f27e23] [cursor=pointer]
+      - generic [ref=f27e24]:
+        - button "Mute Audio Chimes" [ref=f27e25] [cursor=pointer]
+        - button "Reset" [ref=f27e30] [cursor=pointer]
+        - button "Notifications" [ref=f27e36] [cursor=pointer]:
+          - generic [ref=f27e40]: "5"
+        - button "S" [ref=f27e42] [cursor=pointer]
+  - main [ref=f27e46]:
+    - generic [ref=f27e47]:
+      - generic [ref=f27e50]:
+        - generic [ref=f27e51]:
+          - generic [ref=f27e52]: MAMCET • Information Technology Department
+          - heading "CampusFix AI MAMCET IT" [level=1] [ref=f27e57]:
+            - text: CampusFix AI
+            - generic [ref=f27e58]: MAMCET IT
+          - paragraph [ref=f27e59]:
+            - text: Real-time campus issue resolution platform for
+            - strong [ref=f27e60]: M.A.M. College of Engineering and Technology (MAMCET)
+            - text: . Built with intelligent responsibility-aware routing across the Information Technology (IT) Department.
+          - generic [ref=f27e61]:
+            - button "Sign In & Launch Portal" [ref=f27e62] [cursor=pointer]
+            - button "Student Issue Portal Active" [ref=f27e66] [cursor=pointer]:
+              - generic [ref=f27e69]: Student Issue Portal
+              - generic [ref=f27e70]: Active
+          - generic [ref=f27e71]:
+            - generic [ref=f27e72]: Responsibility-Aware Routing
+            - generic [ref=f27e76]: Real-Time SLA Escalation
+            - generic [ref=f27e80]: 5 Dedicated IT Staff Roles
+        - generic [ref=f27e85]:
+          - generic [ref=f27e86]:
+            - generic [ref=f27e87]: Active Department
+            - generic [ref=f27e90]: IT Department
+          - generic [ref=f27e92]:
+            - generic [ref=f27e93]: MAM
+            - generic [ref=f27e94]:
+              - heading "M.A.M. College of Engineering and Technology" [level=3] [ref=f27e95]
+              - paragraph [ref=f27e96]: Siruganur, Tiruchirappalli, Tamil Nadu • mamcet.org.in
+          - generic [ref=f27e97]:
+            - generic [ref=f27e98]:
+              - generic [ref=f27e99]: Intelligent IT Routing Engine
+              - generic [ref=f27e100]: 5 Staff Mappings
+            - generic [ref=f27e101]:
+              - generic [ref=f27e102]: "1"
+              - generic [ref=f27e103]:
+                - text: Network / Wi-Fi / LAN Issues →
+                - strong [ref=f27e104]: Analraj Sir
+            - generic [ref=f27e105]:
+              - generic [ref=f27e106]: "2"
+              - generic [ref=f27e107]:
+                - text: 2nd Year Student Coordination →
+                - strong [ref=f27e108]: Lillypet Mam
+            - generic [ref=f27e109]:
+              - generic [ref=f27e110]: "3"
+              - generic [ref=f27e111]:
+                - text: 3rd Year Student Coordination →
+                - strong [ref=f27e112]: Revathy Mam
+            - generic [ref=f27e113]:
+              - generic [ref=f27e114]: "4"
+              - generic [ref=f27e115]:
+                - text: Final Year & Placement Issues →
+                - strong [ref=f27e116]: Priyanka Mam
+            - generic [ref=f27e117]:
+              - generic [ref=f27e118]: "5"
+              - generic [ref=f27e119]:
+                - text: Department Oversight & Escalations →
+                - strong [ref=f27e120]: Mathumitha Mam (HOD)
+          - button "Enter IT Department Dashboard" [ref=f27e121] [cursor=pointer]
+      - generic [ref=f27e128]:
+        - generic [ref=f27e129]:
+          - text: Department Structure
+          - heading "MAMCET IT Department Staff & Responsibility Structure" [level=2] [ref=f27e130]
+          - paragraph [ref=f27e131]: Every complaint is routed with explicit responsibility matching — separating the reporter department from the responsible staff person.
+        - generic [ref=f27e132]:
+          - generic [ref=f27e133]:
+            - generic [ref=f27e134]:
+              - generic [ref=f27e135]: Staff
+              - generic [ref=f27e136]: Active Staff
+            - heading "Analraj Sir" [level=3] [ref=f27e138]
+            - paragraph [ref=f27e139]: "Designation: Not configured"
+            - generic [ref=f27e140]:
+              - generic [ref=f27e141]: "Responsibility:"
+              - paragraph [ref=f27e142]: Network issues in the IT Department
+          - generic [ref=f27e143]:
+            - generic [ref=f27e144]:
+              - generic [ref=f27e145]: Department HOD
+              - generic [ref=f27e146]: Active Staff
+            - heading "Mathumitha Mam" [level=3] [ref=f27e148]
+            - paragraph [ref=f27e149]: IT Department HOD
+            - generic [ref=f27e150]:
+              - generic [ref=f27e151]: "Designation & Responsibility:"
+              - paragraph [ref=f27e152]: IT Department HOD
+          - generic [ref=f27e153]:
+            - generic [ref=f27e154]:
+              - generic [ref=f27e155]: Staff
+              - generic [ref=f27e156]: Active Staff
+            - heading "Lillypet Mam" [level=3] [ref=f27e158]
+            - paragraph [ref=f27e159]: "Designation: Not configured"
+            - generic [ref=f27e160]:
+              - generic [ref=f27e161]: "Responsibility:"
+              - paragraph [ref=f27e162]: 2nd Year Class Coordinator
+          - generic [ref=f27e163]:
+            - generic [ref=f27e164]:
+              - generic [ref=f27e165]: Staff
+              - generic [ref=f27e166]: Active Staff
+            - heading "Revathy Mam" [level=3] [ref=f27e168]
+            - paragraph [ref=f27e169]: "Designation: Not configured"
+            - generic [ref=f27e170]:
+              - generic [ref=f27e171]: "Responsibility:"
+              - paragraph [ref=f27e172]: 3rd Year Class Coordinator
+          - generic [ref=f27e173]:
+            - generic [ref=f27e174]:
+              - generic [ref=f27e175]: Staff
+              - generic [ref=f27e176]: Active Staff
+            - heading "Priyanka Mam" [level=3] [ref=f27e178]
+            - paragraph [ref=f27e179]: "Designation: Not configured"
+            - generic [ref=f27e180]:
+              - generic [ref=f27e181]: "Responsibilities:"
+              - list [ref=f27e182]:
+                - listitem [ref=f27e183]: Final Year Class Coordinator
+                - listitem [ref=f27e184]: Placement coordination
+                - listitem [ref=f27e185]: Coordination of participation in activities/events outside the college
+      - generic [ref=f27e187]:
+        - generic [ref=f27e188]:
+          - text: Core Platform Capabilities
+          - heading "Engineered for Real Campus Realities" [level=2] [ref=f27e189]
+          - paragraph [ref=f27e190]: From hardware failure to plumbing leaks, CampusFix AI manages the entire incident lifecycle end-to-end.
+        - generic [ref=f27e191]:
+          - generic [ref=f27e193]:
+            - generic [ref=f27e194]: Neural Engine
+            - heading "AI-Powered Complaint Analysis" [level=3] [ref=f27e200]
+            - paragraph [ref=f27e201]: Deep multi-modal inspection classifies category, severity (1-10), priority, and confidence in under 800ms.
+          - generic [ref=f27e203]:
+            - generic [ref=f27e204]: Real-time Sync
+            - heading "Real-Time Campus Issue Tracking" [level=3] [ref=f27e209]
+            - paragraph [ref=f27e210]: Zero-refresh multi-tab WebSocket & Broadcast synchronization across student, staff, and admin portals.
+          - generic [ref=f27e212]:
+            - generic [ref=f27e213]: Auto-Dispatch
+            - heading "Smart Responsibility Routing" [level=3] [ref=f27e220]
+            - paragraph [ref=f27e221]: Intelligent dispatch automatically routes tickets according to configured IT department responsibility mappings.
+          - generic [ref=f27e223]:
+            - generic [ref=f27e224]: Physical QR
+            - heading "Location-Aware & QR Reporting" [level=3] [ref=f27e233]
+            - paragraph [ref=f27e234]: Scan classroom door QR codes or browse campus structure (Building → Floor → Room) with zero reporting friction.
+          - generic [ref=f27e236]:
+            - generic [ref=f27e237]: Anti-Spam
+            - heading "Duplicate Issue Detection" [level=3] [ref=f27e245]
+            - paragraph [ref=f27e246]: Detects simultaneous reports in the same classroom/hall and merges affected students into a unified ticket.
+          - generic [ref=f27e248]:
+            - generic [ref=f27e249]: SLA Engine
+            - heading "Dynamic SLA Escalation" [level=3] [ref=f27e255]
+            - paragraph [ref=f27e256]: Configurable countdown timers (Critical 2h, High 8h) with automated alerts to coordinators and deans.
+          - generic [ref=f27e258]:
+            - generic [ref=f27e259]: Visual Proof
+            - heading "Evidence-Based Resolution" [level=3] [ref=f27e265]
+            - paragraph [ref=f27e266]: Staff capture Before and After repair photos using the actual device camera for student verification.
+          - generic [ref=f27e268]:
+            - generic [ref=f27e269]: Analytics
+            - heading "Campus Analytics & Hotspots" [level=3] [ref=f27e275]
+            - paragraph [ref=f27e276]: Identifies chronic failure clusters, high-risk buildings, and technician turnaround telemetry.
+  - button "Live Presentation Story Guide" [ref=f27e278] [cursor=pointer]

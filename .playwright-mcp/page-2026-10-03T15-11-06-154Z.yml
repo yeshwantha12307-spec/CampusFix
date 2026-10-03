@@ -1,0 +1,244 @@
+- generic [ref=f26e3]:
+  - banner [ref=f26e4]:
+    - generic [ref=f26e285]:
+      - generic [ref=f26e286]:
+        - generic [ref=f26e287]: MAMCET IT
+        - generic [ref=f26e289]: M.A.M. College of Engineering and Technology
+        - generic [ref=f26e290]: IT Department
+      - button "Switch IT Staff ↗" [ref=f26e292] [cursor=pointer]:
+        - generic [ref=f26e293]: Switch IT Staff
+        - generic [ref=f26e294]: ↗
+    - generic [ref=f26e6]:
+      - generic [ref=f26e7]:
+        - generic [ref=f26e12] [cursor=pointer]:
+          - generic [ref=f26e13]:
+            - generic [ref=f26e14]: CAMPUSFIX
+            - generic [ref=f26e15]: AI
+          - paragraph [ref=f26e16]: Intelligent Campus Management
+        - generic "Click to view MAMCET IT Staff Directory & Persona Switcher" [ref=f26e295] [cursor=pointer]:
+          - generic [ref=f26e296]: MAM
+          - generic [ref=f26e297]:
+            - generic [ref=f26e298]: MAMCET
+            - paragraph [ref=f26e300]: Not configured
+      - generic [ref=f26e17]: Realtime Active
+      - generic [ref=f26e303]:
+        - generic [ref=f26e304]: "Role:"
+        - generic [ref=f26e305]:
+          - button "Student" [ref=f26e306] [cursor=pointer]
+          - button "Staff" [ref=f26e311] [cursor=pointer]
+          - button "HOD / Coord" [ref=f26e315] [cursor=pointer]
+          - button "Admin" [ref=f26e320] [cursor=pointer]
+      - generic [ref=f26e24]:
+        - button "Mute Audio Chimes" [ref=f26e25] [cursor=pointer]
+        - button "Reset" [ref=f26e30] [cursor=pointer]
+        - button "Notifications" [ref=f26e36] [cursor=pointer]
+        - button "S" [ref=f26e686] [cursor=pointer]
+  - generic [ref=f26e324]:
+    - complementary [ref=f26e325]:
+      - generic [ref=f26e326]:
+        - generic [ref=f26e327]: Active College
+        - heading "M.A.M. College of Engineering and Technology" [level=4] [ref=f26e329]
+        - generic [ref=f26e330]: "ID: mam-cet-demo"
+      - generic [ref=f26e333]:
+        - generic [ref=f26e334]: S
+        - generic [ref=f26e335]:
+          - generic [ref=f26e336]: Student
+          - text: student
+      - generic [ref=f26e338]:
+        - generic [ref=f26e339]: Menu Navigation
+        - button "Student Dashboard" [ref=f26e687] [cursor=pointer]
+        - button "Green Campus E-Waste" [ref=f26e695] [cursor=pointer]
+        - button "Report Problem" [ref=f26e696] [cursor=pointer]
+        - button "My Complaints" [ref=f26e699] [cursor=pointer]
+        - button "Notifications" [ref=f26e369] [cursor=pointer]
+        - button "Student Profile" [ref=f26e705] [cursor=pointer]
+      - generic [ref=f26e381]: Cross-Tab Realtime
+    - main [ref=f26e385]:
+      - generic [ref=f26e801]:
+        - generic [ref=f26e802]:
+          - generic [ref=f26e803]:
+            - generic [ref=f26e804]: MAM
+            - generic [ref=f26e805]:
+              - generic [ref=f26e806]:
+                - generic [ref=f26e807]: M.A.M. College of Engineering and Technology
+                - generic [ref=f26e808]: MAMCET
+              - paragraph [ref=f26e809]: "Tenant ID: mam-cet-demo • Database-isolated workspace"
+          - generic [ref=f26e810]: Live Intake Active
+        - generic [ref=f26e813]:
+          - generic [ref=f26e814]: Real-Time Problem Reporting
+          - heading "Report a Campus Problem" [level=1] [ref=f26e818]
+          - paragraph [ref=f26e819]: Capture actual photo evidence and let CampusFix AI automatically classify, route, and dispatch your ticket.
+        - generic [ref=f26e820]:
+          - generic [ref=f26e821]:
+            - generic [ref=f26e822]: Live Demo Presets — Acceptance Test Scenarios
+            - generic [ref=f26e827]: Click any scenario to test cross-department AI dispatch
+          - generic [ref=f26e828]:
+            - 'button "Network issue → Analraj Sir IT IT Block 2nd floor Wi-Fi is not working Origin: Information Analraj Sir" [ref=f26e829] [cursor=pointer]':
+              - generic [ref=f26e830]:
+                - generic [ref=f26e831]:
+                  - generic [ref=f26e832]: Network issue → Analraj Sir
+                  - generic [ref=f26e833]: IT
+                - generic [ref=f26e834]: IT Block 2nd floor Wi-Fi is not working
+              - generic [ref=f26e835]:
+                - generic [ref=f26e836]:
+                  - text: "Origin:"
+                  - strong [ref=f26e837]: Information
+                - generic [ref=f26e838]: Analraj Sir
+            - 'button "2nd Year Class Coordinator → Lillypet Mam IT 2nd Year student coordination matter Origin: Information Lillypet Mam" [ref=f26e839] [cursor=pointer]':
+              - generic [ref=f26e840]:
+                - generic [ref=f26e841]:
+                  - generic [ref=f26e842]: 2nd Year Class Coordinator → Lillypet Mam
+                  - generic [ref=f26e843]: IT
+                - generic [ref=f26e844]: 2nd Year student coordination matter
+              - generic [ref=f26e845]:
+                - generic [ref=f26e846]:
+                  - text: "Origin:"
+                  - strong [ref=f26e847]: Information
+                - generic [ref=f26e848]: Lillypet Mam
+            - 'button "3rd Year Class Coordinator → Revathy Mam IT 3rd Year student coordination issue Origin: Information Revathy Mam" [ref=f26e849] [cursor=pointer]':
+              - generic [ref=f26e850]:
+                - generic [ref=f26e851]:
+                  - generic [ref=f26e852]: 3rd Year Class Coordinator → Revathy Mam
+                  - generic [ref=f26e853]: IT
+                - generic [ref=f26e854]: 3rd Year student coordination issue
+              - generic [ref=f26e855]:
+                - generic [ref=f26e856]:
+                  - text: "Origin:"
+                  - strong [ref=f26e857]: Information
+                - generic [ref=f26e858]: Revathy Mam
+            - 'button "Final Year Class Coordinator → Priyanka Mam IT Final Year student coordination matter Origin: Information Priyanka Mam" [ref=f26e859] [cursor=pointer]':
+              - generic [ref=f26e860]:
+                - generic [ref=f26e861]:
+                  - generic [ref=f26e862]: Final Year Class Coordinator → Priyanka Mam
+                  - generic [ref=f26e863]: IT
+                - generic [ref=f26e864]: Final Year student coordination matter
+              - generic [ref=f26e865]:
+                - generic [ref=f26e866]:
+                  - text: "Origin:"
+                  - strong [ref=f26e867]: Information
+                - generic [ref=f26e868]: Priyanka Mam
+            - 'button "Placement coordination → Priyanka Mam IT Placement coordination request Origin: Information Priyanka Mam" [ref=f26e869] [cursor=pointer]':
+              - generic [ref=f26e870]:
+                - generic [ref=f26e871]:
+                  - generic [ref=f26e872]: Placement coordination → Priyanka Mam
+                  - generic [ref=f26e873]: IT
+                - generic [ref=f26e874]: Placement coordination request
+              - generic [ref=f26e875]:
+                - generic [ref=f26e876]:
+                  - text: "Origin:"
+                  - strong [ref=f26e877]: Information
+                - generic [ref=f26e878]: Priyanka Mam
+            - 'button "Outside-college activity coordination → Priyanka Mam IT Coordination of participation in activities/events outside the college Origin: Information Priyanka Mam" [ref=f26e879] [cursor=pointer]':
+              - generic [ref=f26e880]:
+                - generic [ref=f26e881]:
+                  - generic [ref=f26e882]: Outside-college activity coordination → Priyanka Mam
+                  - generic [ref=f26e883]: IT
+                - generic [ref=f26e884]: Coordination of participation in activities/events outside the college
+              - generic [ref=f26e885]:
+                - generic [ref=f26e886]:
+                  - text: "Origin:"
+                  - strong [ref=f26e887]: Information
+                - generic [ref=f26e888]: Priyanka Mam
+            - 'button "IT Department HOD → Mathumitha Mam IT IT Department general administration oversight Origin: Information Mathumitha Mam" [ref=f26e889] [cursor=pointer]':
+              - generic [ref=f26e890]:
+                - generic [ref=f26e891]:
+                  - generic [ref=f26e892]: IT Department HOD → Mathumitha Mam
+                  - generic [ref=f26e893]: IT
+                - generic [ref=f26e894]: IT Department general administration oversight
+              - generic [ref=f26e895]:
+                - generic [ref=f26e896]:
+                  - text: "Origin:"
+                  - strong [ref=f26e897]: Information
+                - generic [ref=f26e898]: Mathumitha Mam
+        - generic [ref=f26e899]:
+          - generic [ref=f26e906]:
+            - generic [ref=f26e907]:
+              - generic [ref=f26e908]: "Reporter: Student"
+              - generic [ref=f26e909]: IT Student
+            - paragraph [ref=f26e910]:
+              - text: "College:"
+              - strong [ref=f26e911]: M.A.M. College of Engineering and Technology (MAMCET)
+              - text: "• Department:"
+              - strong [ref=f26e912]: Information Technology (IT)
+          - generic [ref=f26e913]:
+            - generic [ref=f26e914]: "Student Year:"
+            - generic [ref=f26e915]:
+              - button "2nd Year" [ref=f26e916] [cursor=pointer]
+              - button "3rd Year" [ref=f26e917] [cursor=pointer]
+              - button "Final Year" [ref=f26e918] [cursor=pointer]
+        - generic [ref=f26e919]:
+          - generic [ref=f26e920]:
+            - heading "1 Problem Description" [level=3] [ref=f26e921]:
+              - generic [ref=f26e922]: "1"
+              - generic [ref=f26e923]: Problem Description
+            - generic [ref=f26e924]:
+              - generic [ref=f26e925]: Problem Title
+              - textbox "e.g. Broken ceiling fan making loud scraping noises" [ref=f26e926]: IT Block 2nd floor Wi-Fi is not working
+            - generic [ref=f26e927]:
+              - generic [ref=f26e928]: Detailed Observation
+              - textbox "Describe what is broken, visible hazards, noise level, or impact on campus classes..." [ref=f26e929]: "Network issue in the IT Department: Wi-Fi connection is down."
+          - generic [ref=f26e930]:
+            - generic [ref=f26e931]:
+              - heading "2 Campus Location" [level=3] [ref=f26e932]:
+                - generic [ref=f26e933]: "2"
+                - generic [ref=f26e934]: Campus Location
+              - button "Scan Door QR Plaque" [ref=f26e935] [cursor=pointer]
+            - generic [ref=f26e943]:
+              - generic [ref=f26e944]:
+                - generic [ref=f26e945]: Building / Block
+                - combobox [ref=f26e946] [cursor=pointer]:
+                  - option "Information Technology Block" [selected]
+              - generic [ref=f26e947]:
+                - generic [ref=f26e948]: Floor
+                - combobox [ref=f26e949] [cursor=pointer]:
+                  - option "Ground Floor"
+                  - option "1st Floor"
+                  - option "2nd Floor" [selected]
+                  - option "3rd Floor"
+                  - option "Basement"
+              - generic [ref=f26e950]:
+                - generic [ref=f26e951]: Room / Area
+                - textbox "e.g. Classroom 104" [ref=f26e952]: IT Laboratory
+          - generic [ref=f26e953]:
+            - generic [ref=f26e954]:
+              - heading "3 Visual Photo Evidence" [level=3] [ref=f26e955]:
+                - generic [ref=f26e956]: "3"
+                - generic [ref=f26e957]: Visual Photo Evidence
+              - generic [ref=f26e958]: Device Camera Supported
+            - generic [ref=f26e959]:
+              - button "Capture Using Camera" [ref=f26e960] [cursor=pointer]
+              - button "Upload Image File" [ref=f26e965] [cursor=pointer]
+            - paragraph [ref=f26e970]: "* The main demonstration captures live campus conditions using your laptop webcam or phone camera."
+          - button "Analyze with CampusFix AI & Generate Ticket" [disabled] [ref=f26e972] [cursor=pointer]
+        - status [ref=f26e979]:
+          - generic [ref=f26e980]:
+            - generic [ref=f26e986]:
+              - heading "CampusFix AI Triage & Routing" [level=3] [ref=f26e987]
+              - paragraph [ref=f26e988]: "Multi-modal analysis: Text + Physical Location + Visual State"
+            - button "Fast-track" [ref=f26e989] [cursor=pointer]
+          - generic [ref=f26e994]:
+            - generic [ref=f26e995]: IT Block 2nd floor Wi-Fi is not working
+            - generic [ref=f26e996]:
+              - generic [ref=f26e997]: Information Technology Block
+              - generic [ref=f26e998]: •
+              - generic [ref=f26e999]: IT Laboratory
+          - generic [ref=f26e1001]:
+            - generic [ref=f26e1002]: Inference Pipeline
+            - generic [ref=f26e1003]: 50%
+          - generic [ref=f26e1006]:
+            - generic [ref=f26e1012]:
+              - generic [ref=f26e1013]: Analyzing Issue Description (NLP)
+              - generic [ref=f26e1014]: Extracting technical symptoms, severity indicators, and bilingual intent
+            - generic [ref=f26e1026]:
+              - generic [ref=f26e1027]: Detecting Location Coordinates
+              - generic [ref=f26e1028]: Information Technology Block • 2nd Floor (IT Laboratory)
+            - generic [ref=f26e1038]:
+              - generic [ref=f26e1039]: Safety Hazard & Priority Scoring
+              - generic [ref=f26e1040]: Computing multi-hazard risks (water + electrical) and SLA target
+            - generic [ref=f26e1050]:
+              - generic [ref=f26e1051]: Cross-Department Routing Evaluation
+              - generic [ref=f26e1052]: "Applying paradigm: Problem Location ≠ Responsible Department"
+          - generic [ref=f26e1055]:
+            - generic [ref=f26e1056]: CampusFix Neural Routing v2.6 • Problem Dept ≠ Responsible Dept
+            - generic [ref=f26e1057]: Zero-Delay Cross-Routing
+  - button "Live Presentation Story Guide" [ref=f26e277] [cursor=pointer]

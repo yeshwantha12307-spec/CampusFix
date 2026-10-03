@@ -116,7 +116,7 @@ export const DeclareIncidentModal: React.FC<DeclareIncidentModalProps> = ({
                 onChange={(e) => setBlock(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 outline-none focus:border-blue-500"
               >
-                {CAMPUS_BUILDINGS.map((b) => (
+                {CAMPUS_BUILDINGS.map((b: string) => (
                   <option key={b} value={b}>
                     {b}
                   </option>

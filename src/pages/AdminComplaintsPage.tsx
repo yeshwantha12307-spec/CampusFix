@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { PriorityBadge, StatusBadge } from '../components/complaints/StatusBadge';
+import { PriorityBadge, StatusBadge, DemoDataBadge } from '../components/complaints/StatusBadge';
 import { formatDate, timeAgo, getCategoryBadge } from '../utils/formatters';
 import { Category, Department, Priority, Status } from '../types';
 import { DEPARTMENTS_LIST } from '../data/mockData';
@@ -24,7 +24,7 @@ interface AdminComplaintsPageProps {
 }
 
 export const AdminComplaintsPage: React.FC<AdminComplaintsPageProps> = ({ onNavigate }) => {
-  const { complaints, updateComplaintStatus } = useApp();
+  const { complaints, updateComplaintStatus, currentTenant } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | Status>('All');
@@ -64,6 +64,12 @@ export const AdminComplaintsPage: React.FC<AdminComplaintsPageProps> = ({ onNavi
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
+          <div className="flex items-center gap-2 text-xs font-black text-blue-700 mb-1">
+            <Building2 className="w-3.5 h-3.5" />
+            <span>Campus Ledger • {currentTenant.name}</span>
+            <span className="text-slate-300">•</span>
+            <span className="font-mono text-slate-500">{currentTenant.shortName}</span>
+          </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             Campus Complaints Management
           </h1>
@@ -215,8 +221,8 @@ export const AdminComplaintsPage: React.FC<AdminComplaintsPageProps> = ({ onNavi
             <tbody className="divide-y divide-slate-100">
               {filteredComplaints.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
-                    No complaints match the specified query and filters.
+                  <td colSpan={9} className="py-12 text-center text-slate-400 font-medium">
+                    No active complaints.
                   </td>
                 </tr>
               ) : (
@@ -229,8 +235,13 @@ export const AdminComplaintsPage: React.FC<AdminComplaintsPageProps> = ({ onNavi
                       onClick={() => onNavigate('complaint-detail', c.id)}
                       className="hover:bg-blue-50/40 transition-colors cursor-pointer group"
                     >
-                      <td className="py-3.5 px-4 font-mono font-bold text-blue-600">
-                        #{c.id}
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-col gap-1 items-start">
+                          <span className="font-mono font-bold text-blue-600">
+                            #{c.id}
+                          </span>
+                          <DemoDataBadge isLiveDemo={c.isLiveDemo} size="sm" />
+                        </div>
                       </td>
 
                       <td className="py-3.5 px-4 max-w-xs">

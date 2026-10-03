@@ -1,0 +1,101 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e289]:
+      - generic [ref=e290]:
+        - generic [ref=e291]: LIVE DEMO
+        - generic [ref=e293]: M.A.M. College of Engineering and Technology
+        - generic [ref=e294]: M.A.M. CET
+        - generic [ref=e295]: Demo Workspace
+      - generic [ref=e296]:
+        - generic [ref=e297]:
+          - text: "tenant_id:"
+          - strong [ref=e298]: mam-cet-demo
+        - button "Verify Isolation ↗" [ref=e299] [cursor=pointer]
+    - generic [ref=e6]:
+      - generic [ref=e7]:
+        - generic [ref=e12] [cursor=pointer]:
+          - generic [ref=e13]:
+            - generic [ref=e14]: CAMPUSFIX
+            - generic [ref=e15]: AI
+          - paragraph [ref=e16]: Intelligent Campus Management
+        - generic "Click to view tenant isolation details or switch workspace" [ref=e300] [cursor=pointer]:
+          - generic [ref=e301]: MAM
+          - generic [ref=e302]:
+            - generic [ref=e303]:
+              - generic [ref=e304]: M.A.M. CET
+              - generic [ref=e305]: Demo Workspace
+            - paragraph [ref=e306]: mamcet.org.in
+      - generic [ref=e282]: Realtime Active
+      - generic [ref=e309]:
+        - generic [ref=e310]: "Role:"
+        - generic [ref=e311]:
+          - button "Student" [ref=e312] [cursor=pointer]
+          - button "Faculty" [ref=e317] [cursor=pointer]
+          - button "Staff" [ref=e321] [cursor=pointer]
+          - button "Coordinator" [ref=e325] [cursor=pointer]
+          - button "Admin" [ref=e330] [cursor=pointer]
+          - button "Super Admin" [ref=e334] [cursor=pointer]
+      - generic [ref=e21]:
+        - button "Mute Audio Chimes" [ref=e22] [cursor=pointer]
+        - button "Reset" [ref=e27] [cursor=pointer]
+        - button "Notifications" [ref=e33] [cursor=pointer]:
+          - generic [ref=e37]: "2"
+        - button [ref=e39] [cursor=pointer]:
+          - img "Alex Rivera" [ref=e41]
+  - main [ref=e44]:
+    - generic [ref=e339]:
+      - generic [ref=e340]:
+        - generic [ref=e341]: Multi-Tenant Campus Problem Management
+        - heading "CAMPUSFIX AI" [level=1] [ref=e345]
+        - paragraph [ref=e346]: Select your college or institution to access your secure, isolated campus workspace.
+      - generic [ref=e347]:
+        - generic [ref=e348]: Search College / Institution
+        - textbox "Type college name, code, or city..." [ref=e353]
+      - generic [ref=e354]:
+        - generic [ref=e357] [cursor=pointer]:
+          - generic [ref=e358]: MAM
+          - generic [ref=e359]:
+            - generic [ref=e360]:
+              - heading "M.A.M. College of Engineering and Technology" [level=3] [ref=e361]
+              - generic [ref=e362]: M.A.M. CET
+              - generic [ref=e363]: Live Demo Workspace
+            - generic [ref=e365]:
+              - generic [ref=e366]: Siruganur, Tiruchirappalli
+              - generic [ref=e370]: •
+              - generic [ref=e371]: mamcet.org.in
+              - generic [ref=e372]: •
+              - generic [ref=e373]: "ID: mam-cet-demo"
+        - generic [ref=e380] [cursor=pointer]:
+          - generic [ref=e381]: NITT
+          - generic [ref=e382]:
+            - generic [ref=e383]:
+              - heading "National Institute of Technology, Tiruchirappalli" [level=3] [ref=e384]
+              - generic [ref=e385]: NIT Trichy
+            - generic [ref=e386]:
+              - generic [ref=e387]: Thuvakudi, Tiruchirappalli
+              - generic [ref=e391]: •
+              - generic [ref=e392]: nitt.edu
+              - generic [ref=e393]: •
+              - generic [ref=e394]: "ID: nitt-demo"
+        - generic [ref=e399] [cursor=pointer]:
+          - generic [ref=e400]: AURC
+          - generic [ref=e401]:
+            - generic [ref=e402]:
+              - heading "Anna University Regional Campus, Tiruchirappalli" [level=3] [ref=e403]
+              - generic [ref=e404]: AURC Trichy
+            - generic [ref=e405]:
+              - generic [ref=e406]: Keeranur, Tiruchirappalli
+              - generic [ref=e410]: •
+              - generic [ref=e411]: aurct.edu.in
+              - generic [ref=e412]: •
+              - generic [ref=e413]: "ID: aurct-demo"
+      - generic [ref=e416]:
+        - generic [ref=e417]:
+          - generic [ref=e418]:
+            - generic [ref=e419]: "Selected Institution:"
+            - generic [ref=e420]: M.A.M. CET
+            - generic [ref=e421]: Demo Workspace
+          - generic [ref=e422]: M.A.M. College of Engineering and Technology
+        - button "Continue" [ref=e423] [cursor=pointer]
+      - paragraph [ref=e427]: CampusFix AI Multi-Tenant SaaS Engine. Every institution is strictly isolated at the database layer.
+  - button "Live Presentation Story Guide" [ref=e278] [cursor=pointer]
