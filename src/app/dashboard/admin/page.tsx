@@ -56,6 +56,7 @@ import {
   MapPin,
   Menu,
   Monitor,
+  Plus,
   PlusCircle,
   RefreshCw,
   Search,
@@ -119,6 +120,8 @@ export default function AdminControlCenterPage() {
   const [newAssetCode, setNewAssetCode] = useState('');
   const [newAssetLocationId, setNewAssetLocationId] = useState('');
   const [newAssetType, setNewAssetType] = useState<AssetType>('COMPUTER');
+  const [newAssetStatus, setNewAssetStatus] = useState<CampusAsset['status']>('OPERATIONAL');
+  const [newAssetNotes, setNewAssetNotes] = useState('');
 
   const loadData = () => {
     db.init();
@@ -204,12 +207,14 @@ export default function AdminControlCenterPage() {
       floorName: loc.floorName,
       buildingName: loc.buildingName,
       assetType: newAssetType,
-      status: 'OPERATIONAL',
+      status: newAssetStatus,
+      notes: newAssetNotes.trim() || undefined,
     });
 
     setIsAddAssetModalOpen(false);
     setNewAssetName('');
     setNewAssetCode('');
+    setNewAssetNotes('');
     loadData();
     setNotification(`Asset "${newAsset.name}" successfully registered for ${loc.name}.`);
   };
@@ -1111,64 +1116,82 @@ export default function AdminControlCenterPage() {
                 </span>
               </div>
 
-              {/* Asset Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                {filteredAssets.map((asset) => (
-                  <div
-                    key={asset.id}
-                    className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2 text-xs flex flex-col justify-between"
+              {/* Asset Grid or Exact Empty State */}
+              {filteredAssets.length === 0 ? (
+                <div className="bg-white p-12 rounded-xl border border-dashed border-slate-300 text-center space-y-3">
+                  <Monitor className="w-10 h-10 text-slate-300 mx-auto" />
+                  <h4 className="text-sm font-bold text-[#0B1B3D]">No assets registered for this location.</h4>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                    No college-confirmed equipment has been added yet. Use &quot;Register Real Asset&quot; to add verified MAMCET computers, projectors, or network hardware.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddAssetModalOpen(true)}
+                    className="inline-flex items-center text-xs font-bold text-white bg-[#A6192E] hover:bg-[#831222] px-3.5 py-2 rounded-lg shadow-sm"
                   >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono text-slate-400 font-bold uppercase">
-                          {asset.assetType}
-                        </span>
-                        <span
-                          className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full uppercase ${
-                            asset.status === 'OPERATIONAL'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : asset.status === 'NEEDS_MAINTENANCE'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-rose-100 text-rose-800'
-                          }`}
-                        >
-                          {asset.status.replace(/_/g, ' ')}
-                        </span>
+                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    Register Real Asset
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                  {filteredAssets.map((asset) => (
+                    <div
+                      key={asset.id}
+                      className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2 text-xs flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono text-slate-400 font-bold uppercase">
+                            {asset.assetType}
+                          </span>
+                          <span
+                            className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full uppercase ${
+                              asset.status === 'OPERATIONAL'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : asset.status === 'NEEDS_MAINTENANCE'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {asset.status.replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                        <div className="font-bold text-sm text-[#0B1B3D] mt-1">{asset.name}</div>
+                        {asset.assetCode && (
+                          <div className="text-[11px] font-mono text-slate-500">{asset.assetCode}</div>
+                        )}
+                        <div className="text-[11px] text-slate-600 mt-2 flex items-center">
+                          <MapPin className="w-3 h-3 text-[#A6192E] mr-1 shrink-0" />
+                          <span>{asset.locationName}</span>
+                        </div>
                       </div>
-                      <div className="font-bold text-sm text-[#0B1B3D] mt-1">{asset.name}</div>
-                      {asset.assetCode && (
-                        <div className="text-[11px] font-mono text-slate-500">{asset.assetCode}</div>
-                      )}
-                      <div className="text-[11px] text-slate-600 mt-2 flex items-center">
-                        <MapPin className="w-3 h-3 text-[#A6192E] mr-1 shrink-0" />
-                        <span>{asset.locationName}</span>
-                      </div>
-                    </div>
 
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                      <button
-                        onClick={() => {
-                          const nextStatus: CampusAsset['status'] =
-                            asset.status === 'OPERATIONAL'
-                              ? 'NEEDS_MAINTENANCE'
-                              : asset.status === 'NEEDS_MAINTENANCE'
-                              ? 'OUT_OF_SERVICE'
-                              : 'OPERATIONAL';
-                          db.updateAsset(asset.id, { status: nextStatus });
-                          loadData();
-                          setNotification(`Asset "${asset.name}" status updated to ${nextStatus}.`);
-                        }}
-                        className="text-[#A6192E] font-bold hover:underline"
-                      >
-                        Toggle Status
-                      </button>
-                      <span className="text-slate-400 font-mono text-[10px]">
-                        ID: {asset.id.slice(-6)}
-                      </span>
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                        <button
+                          onClick={() => {
+                            const nextStatus: CampusAsset['status'] =
+                              asset.status === 'OPERATIONAL'
+                                ? 'NEEDS_MAINTENANCE'
+                                : asset.status === 'NEEDS_MAINTENANCE'
+                                ? 'OUT_OF_SERVICE'
+                                : 'OPERATIONAL';
+                            db.updateAsset(asset.id, { status: nextStatus });
+                            loadData();
+                            setNotification(`Asset "${asset.name}" status updated to ${nextStatus}.`);
+                          }}
+                          className="text-[#A6192E] font-bold hover:underline"
+                        >
+                          Toggle Status
+                        </button>
+                        <span className="text-slate-400 font-mono text-[10px]">
+                          ID: {asset.id.slice(-6)}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -1345,7 +1368,7 @@ export default function AdminControlCenterPage() {
               {analytics.totalReports === 0 ? (
                 <div className="bg-white p-12 rounded-xl border border-dashed border-slate-300 text-center space-y-2">
                   <BarChart3 className="w-10 h-10 text-slate-300 mx-auto" />
-                  <h4 className="text-sm font-bold text-[#0B1B3D]">No Analytics Available Yet</h4>
+                  <h4 className="text-sm font-bold text-[#0B1B3D]">No real report data available yet.</h4>
                   <p className="text-xs text-slate-500 max-w-sm mx-auto">
                     Real charts and response times will be generated automatically as problem reports are logged in the MAMCET IT system.
                   </p>
@@ -1730,6 +1753,34 @@ export default function AdminControlCenterPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Initial Status
+                </label>
+                <select
+                  value={newAssetStatus}
+                  onChange={(e) => setNewAssetStatus(e.target.value as CampusAsset['status'])}
+                  className="w-full p-2.5 rounded-lg border border-slate-300 bg-white"
+                >
+                  <option value="OPERATIONAL">Operational / Working</option>
+                  <option value="NEEDS_MAINTENANCE">Needs Maintenance</option>
+                  <option value="OUT_OF_SERVICE">Out of Service</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Notes / Specification (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Dell OptiPlex 3080, Core i5, 16GB RAM, or maintenance notes"
+                  value={newAssetNotes}
+                  onChange={(e) => setNewAssetNotes(e.target.value)}
+                  className="w-full p-2.5 rounded-lg border border-slate-300"
+                />
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end space-x-2">

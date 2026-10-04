@@ -247,88 +247,13 @@ export const INITIAL_LOCATIONS: LocationItem[] = [
 ];
 
 // ==============================================================================
-// 1.2 DATABASE-DRIVEN CAMPUS ASSETS (Section 6 & 8)
-// Database-driven assets for IT Labs and Academic Classrooms
-// Configurable asset names and codes; admin can add, edit, or configure.
 // ==============================================================================
-export const INITIAL_ASSETS: CampusAsset[] = [
-  // Lab 1 Workstations (Computer 01 - Computer 20)
-  ...Array.from({ length: 20 }, (_, i) => {
-    const num = String(i + 1).padStart(2, '0');
-    return {
-      id: `asset-lab1-pc-${num}`,
-      locationId: 'loc-g-lab-1',
-      locationName: 'Lab 1',
-      name: `Computer ${num}`,
-      assetCode: `IT-LAB1-PC-${num}`,
-      assetType: 'COMPUTER' as AssetType,
-      status: 'OPERATIONAL' as const,
-      createdAt: new Date().toISOString(),
-    };
-  }),
-
-  // Lab 2 Workstations (Computer 01 - Computer 20)
-  ...Array.from({ length: 20 }, (_, i) => {
-    const num = String(i + 1).padStart(2, '0');
-    return {
-      id: `asset-lab2-pc-${num}`,
-      locationId: 'loc-g-lab-2',
-      locationName: 'Lab 2',
-      name: `Computer ${num}`,
-      assetCode: `IT-LAB2-PC-${num}`,
-      assetType: 'COMPUTER' as AssetType,
-      status: 'OPERATIONAL' as const,
-      createdAt: new Date().toISOString(),
-    };
-  }),
-
-  // Lab 3 Workstations (Computer 01 - Computer 20)
-  ...Array.from({ length: 20 }, (_, i) => {
-    const num = String(i + 1).padStart(2, '0');
-    return {
-      id: `asset-lab3-pc-${num}`,
-      locationId: 'loc-g-lab-3',
-      locationName: 'Lab 3',
-      name: `Computer ${num}`,
-      assetCode: `IT-LAB3-PC-${num}`,
-      assetType: 'COMPUTER' as AssetType,
-      status: 'OPERATIONAL' as const,
-      createdAt: new Date().toISOString(),
-    };
-  }),
-
-  // Classroom Teaching Equipment Assets
-  {
-    id: 'asset-class1-proj',
-    locationId: 'loc-1-class-1',
-    locationName: 'Classroom 1',
-    name: 'Ceiling Projector & Screen',
-    assetCode: 'IT-CR1-AV-01',
-    assetType: 'PROJECTOR' as AssetType,
-    status: 'OPERATIONAL',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'asset-class2-proj',
-    locationId: 'loc-1-class-2',
-    locationName: 'Classroom 2',
-    name: 'Ceiling Projector & Screen',
-    assetCode: 'IT-CR2-AV-01',
-    assetType: 'PROJECTOR' as AssetType,
-    status: 'OPERATIONAL',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'asset-class3-proj',
-    locationId: 'loc-1-class-3',
-    locationName: 'Classroom 3',
-    name: 'Ceiling Projector & Screen',
-    assetCode: 'IT-CR3-AV-01',
-    assetType: 'PROJECTOR' as AssetType,
-    status: 'OPERATIONAL',
-    createdAt: new Date().toISOString(),
-  },
-];
+// 1.2 DATABASE-DRIVEN CAMPUS ASSETS (Section 6 & 8)
+// Zero Pre-Seeded Assets Policy:
+// No unconfirmed computer or equipment counts are pre-loaded into production.
+// Real assets must be explicitly registered by the authorized IT Administrator.
+// ==============================================================================
+export const INITIAL_ASSETS: CampusAsset[] = [];
 
 // Responsible Teams (Maintenance & Institutional departments)
 export const INITIAL_RESPONSIBLE_TEAMS: ResponsibleTeam[] = [

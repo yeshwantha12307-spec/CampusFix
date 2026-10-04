@@ -111,13 +111,13 @@ export default function ReportProblemPage() {
     setAvailableAssets(assets);
   };
 
-  // Move from Location to next step (Asset if available, otherwise Category)
+  // Move from Location to next step (Asset if applicable/lab, otherwise Category)
   const handleProceedFromLocation = () => {
     if (!selectedLocation) return;
-    if (availableAssets.length > 0) {
-      setStep(2); // Has specific assets (e.g. Computers in Lab, Projectors in Classroom)
+    if (selectedLocation.locationType === 'LAB' || availableAssets.length > 0) {
+      setStep(2); // Has specific assets or is a computer lab
     } else {
-      setStep(3); // No specific assets (e.g. Restroom, Handwash) -> Go direct to category
+      setStep(3); // General area (e.g. Restroom, Handwash) -> Go direct to category
     }
   };
 
@@ -480,7 +480,7 @@ export default function ReportProblemPage() {
                         <div>
                           <div className="text-xs font-bold text-[#0B1B3D]">{loc.name}</div>
                           <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                            {loc.locationType} • {assetsInLoc.length > 0 ? `${assetsInLoc.length} Assets Registered` : 'General Facility'}
+                            {loc.locationType} • {assetsInLoc.length > 0 ? `${assetsInLoc.length} Assets Registered` : 'No registered assets'}
                           </div>
                         </div>
                         {isSelected && <CheckCircle2 className="w-4 h-4 text-[#A6192E] shrink-0" />}
@@ -500,7 +500,9 @@ export default function ReportProblemPage() {
                 className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-6 py-3 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5 min-h-[44px]"
               >
                 <span>
-                  {availableAssets.length > 0 ? 'Continue to Asset Selection' : 'Continue to Category'}
+                  {selectedLocation?.locationType === 'LAB' || availableAssets.length > 0
+                    ? 'Continue to Asset Selection'
+                    : 'Continue to Category'}
                 </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
@@ -509,10 +511,10 @@ export default function ReportProblemPage() {
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 2: ASSET SELECTION (Database-Driven: Computer 01..20, Projectors)   */}
-        {/* Only shown when selected location has assets registered                   */}
+        {/* STEP 2: ASSET SELECTION (Database-Driven: Real Assets Only)               */}
+        {/* Shows real assets if registered, or exact institutional empty state       */}
         {/* ========================================================================= */}
-        {step === 2 && selectedLocation && availableAssets.length > 0 && (
+        {step === 2 && selectedLocation && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6 animate-fade-in">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
@@ -521,7 +523,8 @@ export default function ReportProblemPage() {
                   Select Affected Computer or Asset
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Location: <span className="font-bold text-[#0B1B3D]">{selectedLocation.name}</span> ({availableAssets.length} registered assets)
+                  Location: <span className="font-bold text-[#0B1B3D]">{selectedLocation.name}</span>{' '}
+                  ({availableAssets.length > 0 ? `${availableAssets.length} registered assets` : 'No registered assets'})
                 </p>
               </div>
 
@@ -534,94 +537,134 @@ export default function ReportProblemPage() {
               </button>
             </div>
 
-            {/* General Room Option */}
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold text-slate-800">
-                  Is this a room-wide issue (e.g. AC, lights, network switch)?
+            {availableAssets.length === 0 ? (
+              <div className="p-8 bg-slate-50 rounded-xl border border-dashed border-slate-300 text-center space-y-3">
+                <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                  <Monitor className="w-6 h-6" />
                 </div>
-                <div className="text-[11px] text-slate-500">
-                  Select this if the defect is not isolated to an individual workstation.
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-[#0B1B3D]">
+                    No assets registered for this location.
+                  </h3>
+                  <div className="text-xs text-slate-600">
+                    Affected Asset:{' '}
+                    <span className="font-semibold text-[#A6192E]">
+                      No registered computers available
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 max-w-sm mx-auto pt-1">
+                    Specific computer workstation IDs have not yet been registered in the database for{' '}
+                    <strong>{selectedLocation.name}</strong>. You may proceed to describe the defect as a general room or facility issue.
+                  </p>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedAsset(null);
+                      setIsGeneralAreaNoAsset(true);
+                      setStep(3);
+                    }}
+                    className="bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs px-6 py-2.5 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5"
+                  >
+                    <span>Proceed as General Room Defect</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
+            ) : (
+              <>
+                {/* General Room Option */}
+                <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-bold text-slate-800">
+                      Is this a room-wide issue (e.g. AC, lights, network switch)?
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Select this if the defect is not isolated to an individual workstation.
+                    </div>
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedAsset(null);
-                  setIsGeneralAreaNoAsset(true);
-                }}
-                className={`text-xs px-3.5 py-2 rounded-lg font-bold border transition-all ${
-                  isGeneralAreaNoAsset
-                    ? 'bg-[#0B1B3D] text-white border-[#0B1B3D]'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                }`}
-              >
-                {isGeneralAreaNoAsset ? '✓ Room-Wide Issue Selected' : 'General Room Defect'}
-              </button>
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedAsset(null);
+                      setIsGeneralAreaNoAsset(true);
+                    }}
+                    className={`text-xs px-3.5 py-2 rounded-lg font-bold border transition-all ${
+                      isGeneralAreaNoAsset
+                        ? 'bg-[#0B1B3D] text-white border-[#0B1B3D]'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    {isGeneralAreaNoAsset ? '✓ Room-Wide Issue Selected' : 'General Room Defect'}
+                  </button>
+                </div>
 
-            {/* Asset Grid (Computers) */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                Select Specific Workstation / Equipment
-              </label>
+                {/* Asset Grid (Computers) */}
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                    Select Specific Workstation / Equipment
+                  </label>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5 max-h-80 overflow-y-auto pr-1">
-                {availableAssets.map((asset) => {
-                  const isSelected = selectedAsset?.id === asset.id;
-                  return (
-                    <button
-                      key={asset.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedAsset(asset);
-                        setIsGeneralAreaNoAsset(false);
-                      }}
-                      className={`p-2.5 rounded-lg border text-left transition-all flex flex-col justify-between min-h-[58px] ${
-                        isSelected
-                          ? 'border-[#A6192E] bg-red-50 text-[#0B1B3D] ring-2 ring-[#A6192E]/30 font-bold'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <div className="flex items-center space-x-1.5">
-                          <Monitor className="w-3.5 h-3.5 text-[#0B1B3D] shrink-0" />
-                          <span className="text-xs font-bold">{asset.name}</span>
-                        </div>
-                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[#A6192E] shrink-0" />}
-                      </div>
-                      {asset.assetCode && (
-                        <div className="text-[10px] text-slate-400 font-mono mt-1">
-                          {asset.assetCode}
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5 max-h-80 overflow-y-auto pr-1">
+                    {availableAssets.map((asset) => {
+                      const isSelected = selectedAsset?.id === asset.id;
+                      return (
+                        <button
+                          key={asset.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedAsset(asset);
+                            setIsGeneralAreaNoAsset(false);
+                          }}
+                          className={`p-2.5 rounded-lg border text-left transition-all flex flex-col justify-between min-h-[58px] ${
+                            isSelected
+                              ? 'border-[#A6192E] bg-red-50 text-[#0B1B3D] ring-2 ring-[#A6192E]/30 font-bold'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between w-full">
+                            <div className="flex items-center space-x-1.5">
+                              <Monitor className="w-3.5 h-3.5 text-[#0B1B3D] shrink-0" />
+                              <span className="text-xs font-bold">{asset.name}</span>
+                            </div>
+                            {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[#A6192E] shrink-0" />}
+                          </div>
+                          {asset.assetCode && (
+                            <div className="text-[10px] text-slate-400 font-mono mt-1">
+                              {asset.assetCode}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-            {/* Navigation */}
-            <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="btn-outline text-xs min-h-[44px]"
-              >
-                Back to Location
-              </button>
+                {/* Navigation */}
+                <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="btn-outline text-xs min-h-[44px]"
+                  >
+                    Back to Location
+                  </button>
 
-              <button
-                type="button"
-                disabled={!selectedAsset && !isGeneralAreaNoAsset}
-                onClick={handleProceedFromAsset}
-                className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-6 py-3 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5 min-h-[44px]"
-              >
-                <span>Continue to Issue Details</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+                  <button
+                    type="button"
+                    disabled={!selectedAsset && !isGeneralAreaNoAsset}
+                    onClick={handleProceedFromAsset}
+                    className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-6 py-3 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5 min-h-[44px]"
+                  >
+                    <span>Continue to Issue Details</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -930,7 +973,12 @@ export default function ReportProblemPage() {
                       </div>
                     ) : (
                       <div className="text-[11px] text-slate-500">
-                        Affected Asset: General Facility
+                        Affected Asset:{' '}
+                        <span className="font-semibold text-slate-700">
+                          {availableAssets.length === 0 && selectedLocation?.locationType === 'LAB'
+                            ? 'No registered computers available'
+                            : 'General Facility'}
+                        </span>
                       </div>
                     )}
                   </div>

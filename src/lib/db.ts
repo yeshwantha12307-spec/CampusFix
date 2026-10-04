@@ -39,7 +39,7 @@ const DB_KEYS = {
   AUDIT: 'campusfix_prod_audit_v2',
   NOTIFICATIONS: 'campusfix_prod_notifications_v2',
   LOCATIONS: 'campusfix_prod_locations_v2',
-  ASSETS: 'campusfix_prod_assets_v2',
+  ASSETS: 'campusfix_prod_assets_v3',
   RULES: 'campusfix_prod_rules_v2',
   USERS: 'campusfix_prod_users_v2',
 };
@@ -53,8 +53,9 @@ class DatabaseService {
   public init(): void {
     if (!this.isBrowser()) return;
 
-    // Purge any legacy demo or test data keys
+    // Purge any legacy demo, test data, or unconfirmed seeded asset keys
     const legacyKeys = [
+      'campusfix_prod_assets_v2',
       'campusfix_db_problems_v1',
       'campusfix_db_history_v1',
       'campusfix_db_comments_v1',
@@ -790,6 +791,27 @@ class DatabaseService {
       byCategory,
       bySeverity,
       byStatus,
+    };
+  }
+
+  // --- Production Data Integrity Audit Helper ---
+  public getProductionAuditCounts() {
+    const problems = this.getProblems();
+    const assets = this.getAssets();
+    const locations = this.getLocations();
+    const users = this.getUsers();
+    const auditLogs = this.getAuditLogs();
+    const notifications = this.getNotifications('');
+    const assignmentsCount = problems.filter((p) => Boolean(p.assignedStaffId)).length;
+
+    return {
+      usersCount: users.length,
+      reportsCount: problems.length,
+      assetsCount: assets.length,
+      locationsCount: locations.length,
+      assignmentsCount,
+      notificationsCount: notifications.length,
+      auditLogsCount: auditLogs.length,
     };
   }
 }

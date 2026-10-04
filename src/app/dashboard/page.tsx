@@ -177,91 +177,111 @@ export default function UserDashboardPage() {
           </div>
         )}
 
-        {/* Active In-Progress Reports */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2">
-            <span>In-Progress Department Reports ({activeTickets.length})</span>
-            <Link href="/track" className="text-slate-500 font-normal hover:underline">
-              Search all tickets
+        {/* Reports Content or Exact Empty State */}
+        {tickets.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3 shadow-2xs">
+            <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
+            <h3 className="text-base font-bold text-[#0B1B3D]">No problems have been reported yet.</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              The IT Department infrastructure is fully operational with zero active issues logged.
+            </p>
+            <Link
+              href="/report"
+              className="inline-flex items-center text-xs font-bold text-white bg-[#A6192E] hover:bg-[#831222] px-4 py-2.5 rounded-lg shadow-sm"
+            >
+              <PlusCircle className="w-4 h-4 mr-1.5" />
+              Report a Problem
             </Link>
           </div>
-
-          {activeTickets.length === 0 ? (
-            <div className="p-6 bg-white rounded-xl border border-slate-200 text-center text-xs text-slate-400">
-              No active open reports.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {activeTickets.map((t) => (
-                <Link
-                  key={t.id}
-                  href={`/tickets/${t.ticketId}`}
-                  className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-[#0B1B3D]">
-                        {t.ticketId}
-                      </span>
-                      <StatusBadge status={t.status} size="sm" />
-                    </div>
-                    <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#A6192E] transition-colors line-clamp-1">
-                      {t.title}
-                    </h3>
-                    <p className="text-xs text-slate-500 line-clamp-2">{t.description}</p>
-                  </div>
-
-                  <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                    <span>
-                      {t.locationName}
-                      {t.assetName && (
-                        <span className="font-bold text-[#A6192E] ml-1.5">• {t.assetName}</span>
-                      )}
-                    </span>
-                    <span className="font-semibold text-[#0B1B3D]">{t.responsibleTeamName}</span>
-                  </div>
+        ) : (
+          <>
+            {/* Active In-Progress Reports */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2">
+                <span>In-Progress Department Reports ({activeTickets.length})</span>
+                <Link href="/track" className="text-slate-500 font-normal hover:underline">
+                  Search all tickets
                 </Link>
-              ))}
-            </div>
-          )}
-        </div>
+              </div>
 
-        {/* Successfully Closed Reports */}
-        <div className="space-y-4">
-          <div className="text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2">
-            Successfully Closed Reports ({closedTickets.length})
-          </div>
+              {activeTickets.length === 0 ? (
+                <div className="p-6 bg-white rounded-xl border border-slate-200 text-center text-xs text-slate-400">
+                  No active open reports.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {activeTickets.map((t) => (
+                    <Link
+                      key={t.id}
+                      href={`/tickets/${t.ticketId}`}
+                      className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-xs font-bold text-[#0B1B3D]">
+                            {t.ticketId}
+                          </span>
+                          <StatusBadge status={t.status} size="sm" />
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#A6192E] transition-colors line-clamp-1">
+                          {t.title}
+                        </h3>
+                        <p className="text-xs text-slate-500 line-clamp-2">{t.description}</p>
+                      </div>
 
-          {closedTickets.length === 0 ? (
-            <div className="p-6 bg-white rounded-xl border border-slate-200 text-center text-xs text-slate-400">
-              No closed reports yet.
+                      <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                        <span>
+                          {t.locationName}
+                          {t.assetName && (
+                            <span className="font-bold text-[#A6192E] ml-1.5">• {t.assetName}</span>
+                          )}
+                        </span>
+                        <span className="font-semibold text-[#0B1B3D]">{t.responsibleTeamName}</span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {closedTickets.map((t) => (
-                <Link
-                  key={t.id}
-                  href={`/tickets/${t.ticketId}`}
-                  className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:border-slate-300 transition-colors flex items-center justify-between"
-                >
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <span className="font-mono text-xs font-bold text-slate-800">{t.ticketId}</span>
-                      <StatusBadge status={t.status} size="sm" />
-                    </div>
-                    <div className="text-xs font-semibold text-slate-800 mt-1 line-clamp-1">
-                      {t.title}
-                    </div>
-                    <div className="text-[10px] text-emerald-700 mt-0.5">
-                      ✓ Reporter confirmed satisfied
-                    </div>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-slate-400" />
-                </Link>
-              ))}
+
+            {/* Successfully Closed Reports */}
+            <div className="space-y-4">
+              <div className="text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2">
+                Successfully Closed Reports ({closedTickets.length})
+              </div>
+
+              {closedTickets.length === 0 ? (
+                <div className="p-6 bg-white rounded-xl border border-slate-200 text-center text-xs text-slate-400">
+                  No closed reports yet.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {closedTickets.map((t) => (
+                    <Link
+                      key={t.id}
+                      href={`/tickets/${t.ticketId}`}
+                      className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:border-slate-300 transition-colors flex items-center justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center space-x-2">
+                          <span className="font-mono text-xs font-bold text-slate-800">{t.ticketId}</span>
+                          <StatusBadge status={t.status} size="sm" />
+                        </div>
+                        <div className="text-xs font-semibold text-slate-800 mt-1 line-clamp-1">
+                          {t.title}
+                        </div>
+                        <div className="text-[10px] text-emerald-700 mt-0.5">
+                          ✓ Reporter confirmed satisfied
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-slate-400" />
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        )}
 
       </main>
 

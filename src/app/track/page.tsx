@@ -103,7 +103,7 @@ export default function TrackReportPage() {
             <div className="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-500 space-y-3">
               <Search className="w-10 h-10 mx-auto text-slate-300" />
               <div className="font-bold text-slate-700">
-                {allProblems.length === 0 ? 'No reports yet.' : 'No records found matching your query'}
+                {allProblems.length === 0 ? 'No problems have been reported yet.' : 'No records found matching your query'}
               </div>
               <p className="text-xs text-slate-400">
                 {allProblems.length === 0
