@@ -225,56 +225,66 @@ export default function StaffWorkspacePage() {
             Active Maintenance & Support Queue ({tickets.length})
           </div>
 
-          <div className="grid grid-cols-1 gap-3">
-            {tickets.map((t) => (
-              <div
-                key={t.id}
-                className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
-              >
-                <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center space-x-2">
-                    <span className="font-mono text-xs font-bold text-[#0B1B3D]">{t.ticketId}</span>
-                    <StatusBadge status={t.status} size="sm" />
-                    <SeverityBadge severity={t.severity} size="sm" />
+          {tickets.length === 0 ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-500 space-y-2">
+              <CheckCircle2 className="w-10 h-10 mx-auto text-slate-300" />
+              <div className="font-bold text-slate-700">No active work items assigned</div>
+              <p className="text-xs text-slate-400">
+                You have no pending maintenance or repair tickets assigned to your queue at this time.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3">
+              {tickets.map((t) => (
+                <div
+                  key={t.id}
+                  className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1.5 flex-1">
+                    <div className="flex items-center space-x-2">
+                      <span className="font-mono text-xs font-bold text-[#0B1B3D]">{t.ticketId}</span>
+                      <StatusBadge status={t.status} size="sm" />
+                      <SeverityBadge severity={t.severity} size="sm" />
+                    </div>
+                    <h4 className="text-sm font-bold text-slate-900">{t.title}</h4>
+                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-3">
+                      <span>Location: <strong className="text-slate-700">{t.locationName}</strong></span>
+                      <span>•</span>
+                      <span>Category: <strong className="text-slate-700">{t.categoryName}</strong></span>
+                      <span>•</span>
+                      <span>Reporter: <strong className="text-slate-700">{t.reporterName}</strong></span>
+                    </div>
                   </div>
-                  <h4 className="text-sm font-bold text-slate-900">{t.title}</h4>
-                  <div className="text-xs text-slate-500 flex flex-wrap items-center gap-3">
-                    <span>Location: <strong className="text-slate-700">{t.locationName}</strong></span>
-                    <span>•</span>
-                    <span>Category: <strong className="text-slate-700">{t.categoryName}</strong></span>
-                    <span>•</span>
-                    <span>Reporter: <strong className="text-slate-700">{t.reporterName}</strong></span>
+
+                  <div className="flex items-center space-x-2 shrink-0">
+                    {t.status === 'REPORTED' || t.status === 'ASSIGNED' ? (
+                      <button
+                        onClick={() => handleStartWork(t.id)}
+                        className="bg-[#0B1B3D] hover:bg-[#162B57] text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors"
+                      >
+                        Start Work
+                      </button>
+                    ) : t.status === 'IN_PROGRESS' || t.status === 'REOPENED' ? (
+                      <button
+                        onClick={() => setSelectedTicket(t)}
+                        className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors flex items-center space-x-1"
+                      >
+                        <FileCheck className="w-3.5 h-3.5" />
+                        <span>Complete & Resolve</span>
+                      </button>
+                    ) : null}
+
+                    <Link
+                      href={`/tickets/${t.ticketId}`}
+                      className="btn-outline text-xs px-3 py-2"
+                    >
+                      View Details
+                    </Link>
                   </div>
                 </div>
-
-                <div className="flex items-center space-x-2 shrink-0">
-                  {t.status === 'REPORTED' || t.status === 'ASSIGNED' ? (
-                    <button
-                      onClick={() => handleStartWork(t.id)}
-                      className="bg-[#0B1B3D] hover:bg-[#162B57] text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors"
-                    >
-                      Start Work
-                    </button>
-                  ) : t.status === 'IN_PROGRESS' || t.status === 'REOPENED' ? (
-                    <button
-                      onClick={() => setSelectedTicket(t)}
-                      className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors flex items-center space-x-1"
-                    >
-                      <FileCheck className="w-3.5 h-3.5" />
-                      <span>Complete & Resolve</span>
-                    </button>
-                  ) : null}
-
-                  <Link
-                    href={`/tickets/${t.ticketId}`}
-                    className="btn-outline text-xs px-3 py-2"
-                  >
-                    View Details
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
       </main>

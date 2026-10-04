@@ -1,6 +1,7 @@
 // ==============================================================================
 // CAMPUSFIX AI — INSTITUTIONAL HEADER COMPONENT
 // M.A.M. College of Engineering & Technology (MAMCET) - Department of IT
+// Clean Production Authentication — No Mock Personas
 // ==============================================================================
 
 'use client';
@@ -10,20 +11,16 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  AlertCircle,
-  CheckCircle2,
   ChevronDown,
   LayoutDashboard,
   LogOut,
+  LogIn,
   Menu,
   PlusCircle,
-  Search,
-  Shield,
-  User,
-  Wrench,
+  User as UserIcon,
   X,
 } from 'lucide-react';
-import { INSTITUTION, INITIAL_DEMO_USERS } from '@/lib/constants';
+import { INSTITUTION } from '@/lib/constants';
 import { getStoredUser, setStoredUser } from '@/lib/auth';
 import { User as UserType } from '@/types';
 
@@ -32,19 +29,11 @@ export const Header: React.FC = () => {
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<UserType | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   useEffect(() => {
-    // Initial fetch from stored session, fallback to student demo
-    const stored = getStoredUser();
-    if (stored) {
-      setCurrentUser(stored);
-    } else {
-      // Default to student demo account for seamless demonstration
-      const defaultUser = INITIAL_DEMO_USERS[0];
-      setStoredUser(defaultUser);
-      setCurrentUser(defaultUser);
-    }
+    // Only real authenticated user from session
+    setCurrentUser(getStoredUser());
 
     const handleStorageChange = () => {
       setCurrentUser(getStoredUser());
@@ -53,19 +42,11 @@ export const Header: React.FC = () => {
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
-  const handleSwitchUser = (user: UserType | null) => {
-    setStoredUser(user);
-    setCurrentUser(user);
-    setRoleMenuOpen(false);
-    if (!user) {
-      router.push('/login');
-    } else if (user.role === 'IT_ADMIN' || user.role === 'SUPER_ADMIN') {
-      router.push('/dashboard/admin');
-    } else if (user.role === 'RESPONSIBLE_STAFF' || user.role === 'TECHNICIAN') {
-      router.push('/dashboard/staff');
-    } else {
-      router.push('/dashboard');
-    }
+  const handleSignOut = () => {
+    setStoredUser(null);
+    setCurrentUser(null);
+    setUserMenuOpen(false);
+    router.push('/login');
   };
 
   const navLinks = [
@@ -147,9 +128,9 @@ export const Header: React.FC = () => {
           ))}
         </nav>
 
-        {/* Actions & Role Switcher */}
+        {/* Actions & User Session */}
         <div className="hidden sm:flex items-center space-x-3">
-          {/* Quick Primary CTA: Report a Problem */}
+          {/* Primary CTA: Report a Problem */}
           <Link
             href="/report"
             className="inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-md shadow-xs transition-all duration-150 hover:shadow-md"
@@ -158,91 +139,77 @@ export const Header: React.FC = () => {
             Report a Problem
           </Link>
 
-          {/* User / Persona Switcher for effortless Principal/HOD live testing */}
-          <div className="relative">
-            <button
-              onClick={() => setRoleMenuOpen(!roleMenuOpen)}
-              className="inline-flex items-center space-x-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-2 rounded-md border border-slate-300 transition-colors"
-              title="Switch user role for testing"
-            >
-              <User className="w-3.5 h-3.5 text-slate-600" />
-              <div className="text-left leading-tight max-w-[130px] truncate">
-                <span className="block font-bold text-[#0B1B3D] truncate">
-                  {currentUser ? currentUser.fullName.split(' ')[0] : 'Sign In'}
-                </span>
-                <span className="block text-[10px] text-slate-500 font-semibold uppercase">
-                  {currentUser ? currentUser.role.replace('_', ' ') : '@mamcet.com'}
-                </span>
-              </div>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-            </button>
-
-            {/* Persona Dropdown Menu */}
-            {roleMenuOpen && (
-              <div className="absolute right-0 mt-2 w-72 bg-white rounded-lg shadow-xl border border-slate-200 py-2 z-50 text-xs animate-fade-in">
-                <div className="px-3 py-2 border-b border-slate-100 bg-slate-50">
-                  <div className="font-bold text-[#0B1B3D]">Active Session:</div>
-                  <div className="text-slate-600 font-mono text-[11px]">
-                    {currentUser?.email || 'Not logged in'}
-                  </div>
-                  <div className="mt-1">
-                    <span className="inline-block bg-[#0B1B3D] text-white text-[10px] px-1.5 py-0.5 rounded font-semibold">
-                      Role: {currentUser?.role || 'Guest'}
-                    </span>
-                  </div>
+          {/* User Profile / Real Login State */}
+          {currentUser ? (
+            <div className="relative">
+              <button
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                className="inline-flex items-center space-x-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-2 rounded-md border border-slate-300 transition-colors"
+              >
+                <UserIcon className="w-3.5 h-3.5 text-slate-600" />
+                <div className="text-left leading-tight max-w-[130px] truncate">
+                  <span className="block font-bold text-[#0B1B3D] truncate">
+                    {currentUser.fullName}
+                  </span>
+                  <span className="block text-[10px] text-slate-500 font-semibold uppercase">
+                    {currentUser.role.replace('_', ' ')}
+                  </span>
                 </div>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+              </button>
 
-                <div className="py-1">
-                  <Link
-                    href={
-                      currentUser?.role === 'IT_ADMIN' || currentUser?.role === 'SUPER_ADMIN'
-                        ? '/dashboard/admin'
-                        : currentUser?.role === 'RESPONSIBLE_STAFF' || currentUser?.role === 'TECHNICIAN'
-                        ? '/dashboard/staff'
-                        : '/dashboard'
-                    }
-                    onClick={() => setRoleMenuOpen(false)}
-                    className="flex items-center px-3 py-2 hover:bg-slate-100 text-slate-800 font-medium"
-                  >
-                    <LayoutDashboard className="w-4 h-4 mr-2 text-[#0B1B3D]" />
-                    Go to Portal Dashboard
-                  </Link>
-
-                  <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Switch Test Persona (@mamcet.com)
-                  </div>
-
-                  {INITIAL_DEMO_USERS.map((demo) => (
-                    <button
-                      key={demo.id}
-                      onClick={() => handleSwitchUser(demo)}
-                      className={`w-full text-left px-3 py-1.5 flex items-center justify-between hover:bg-slate-100 transition-colors ${
-                        currentUser?.id === demo.id ? 'bg-amber-50 font-bold text-[#A6192E]' : 'text-slate-700'
-                      }`}
-                    >
-                      <div className="truncate">
-                        <div className="truncate font-semibold">{demo.fullName}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">{demo.email}</div>
-                      </div>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-bold shrink-0 ml-1">
-                        {demo.role.replace('_', ' ')}
+              {userMenuOpen && (
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-xl border border-slate-200 py-2 z-50 text-xs animate-fade-in">
+                  <div className="px-3 py-2 border-b border-slate-100 bg-slate-50">
+                    <div className="font-bold text-[#0B1B3D]">{currentUser.fullName}</div>
+                    <div className="text-slate-600 font-mono text-[11px] truncate">
+                      {currentUser.email}
+                    </div>
+                    <div className="mt-1">
+                      <span className="inline-block bg-[#0B1B3D] text-white text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase">
+                        {currentUser.role.replace('_', ' ')}
                       </span>
-                    </button>
-                  ))}
+                    </div>
+                  </div>
 
-                  <div className="border-t border-slate-100 mt-1 pt-1">
-                    <button
-                      onClick={() => handleSwitchUser(null)}
-                      className="w-full text-left px-3 py-1.5 text-rose-700 hover:bg-rose-50 flex items-center"
+                  <div className="py-1">
+                    <Link
+                      href={
+                        currentUser.role === 'IT_ADMIN' || currentUser.role === 'SUPER_ADMIN'
+                          ? '/dashboard/admin'
+                          : currentUser.role === 'RESPONSIBLE_STAFF' || currentUser.role === 'TECHNICIAN'
+                          ? '/dashboard/staff'
+                          : '/dashboard'
+                      }
+                      onClick={() => setUserMenuOpen(false)}
+                      className="flex items-center px-3 py-2 hover:bg-slate-100 text-slate-800 font-medium"
                     >
-                      <LogOut className="w-3.5 h-3.5 mr-2" />
-                      Sign Out
-                    </button>
+                      <LayoutDashboard className="w-4 h-4 mr-2 text-[#0B1B3D]" />
+                      Go to Dashboard
+                    </Link>
+
+                    <div className="border-t border-slate-100 mt-1 pt-1">
+                      <button
+                        onClick={handleSignOut}
+                        className="w-full text-left px-3 py-1.5 text-rose-700 hover:bg-rose-50 flex items-center"
+                      >
+                        <LogOut className="w-3.5 h-3.5 mr-2" />
+                        Sign Out
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex items-center space-x-1.5 text-xs font-semibold bg-white hover:bg-slate-50 text-[#0B1B3D] px-3.5 py-2 rounded-md border border-slate-300 transition-colors"
+            >
+              <LogIn className="w-3.5 h-3.5 text-[#0B1B3D]" />
+              <span>Sign In</span>
+            </Link>
+          )}
         </div>
 
         {/* Mobile menu toggle */}
@@ -277,39 +244,41 @@ export const Header: React.FC = () => {
                 {link.label}
               </Link>
             ))}
-            <Link
-              href="/dashboard"
-              onClick={() => setMobileMenuOpen(false)}
-              className="py-1.5 text-[#0B1B3D] font-bold"
-            >
-              My Reports & Dashboard
-            </Link>
+            {currentUser && (
+              <Link
+                href="/dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1.5 text-[#0B1B3D] font-bold"
+              >
+                My Reports & Dashboard
+              </Link>
+            )}
           </div>
 
           <div className="pt-2 border-t border-slate-100">
-            <div className="text-xs text-slate-500 font-semibold mb-1">
-              Active Persona: {currentUser?.fullName} ({currentUser?.role})
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                onClick={() => {
-                  handleSwitchUser(INITIAL_DEMO_USERS[0]);
-                  setMobileMenuOpen(false);
-                }}
-                className="p-1.5 border rounded bg-slate-50 text-left text-slate-700"
+            {currentUser ? (
+              <div className="flex items-center justify-between text-xs">
+                <div>
+                  <div className="font-bold text-[#0B1B3D]">{currentUser.fullName}</div>
+                  <div className="text-[10px] text-slate-500 font-mono">{currentUser.email}</div>
+                </div>
+                <button
+                  onClick={handleSignOut}
+                  className="text-rose-700 font-bold hover:underline"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full inline-flex items-center justify-center bg-[#0B1B3D] text-white font-bold text-xs py-2.5 rounded-md"
               >
-                Student Demo
-              </button>
-              <button
-                onClick={() => {
-                  handleSwitchUser(INITIAL_DEMO_USERS[2]);
-                  setMobileMenuOpen(false);
-                }}
-                className="p-1.5 border rounded bg-slate-50 text-left text-slate-700"
-              >
-                IT Admin Demo
-              </button>
-            </div>
+                <LogIn className="w-3.5 h-3.5 mr-1.5" />
+                <span>Sign In to MAMCET Portal</span>
+              </Link>
+            )}
           </div>
         </div>
       )}

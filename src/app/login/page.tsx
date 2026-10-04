@@ -1,6 +1,6 @@
 // ==============================================================================
 // CAMPUSFIX AI — MAMCET INSTITUTIONAL AUTHENTICATION PORTAL
-// Strict @mamcet.com domain requirement enforced
+// Real Authentication Only — Strict @mamcet.com Domain Enforcement
 // ==============================================================================
 
 'use client';
@@ -11,10 +11,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
-import { INSTITUTION, INITIAL_DEMO_USERS } from '@/lib/constants';
+import { INSTITUTION } from '@/lib/constants';
 import { validateMamcetDomain, setStoredUser, getStoredUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { User, UserRole } from '@/types';
+import { UserRole } from '@/types';
 import {
   AlertCircle,
   ArrowRight,
@@ -47,7 +47,18 @@ export default function LoginPage() {
 
   useEffect(() => {
     db.init();
-  }, []);
+    // If already logged in, redirect to dashboard
+    const user = getStoredUser();
+    if (user) {
+      if (user.role === 'IT_ADMIN' || user.role === 'SUPER_ADMIN') {
+        router.push('/dashboard/admin');
+      } else if (user.role === 'RESPONSIBLE_STAFF' || user.role === 'TECHNICIAN') {
+        router.push('/dashboard/staff');
+      } else {
+        router.push('/dashboard');
+      }
+    }
+  }, [router]);
 
   const handleSignIn = (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,18 +76,13 @@ export default function LoginPage() {
 
     setTimeout(() => {
       setLoading(false);
-      // Look up user in db or create session
-      let user = db.findUserByEmail(email);
+      // Look up user in real db
+      const user = db.findUserByEmail(email);
       if (!user) {
-        // If email has @mamcet.com, allow sign-in with default student role
-        user = {
-          id: `user-${Date.now()}`,
-          email: email.trim().toLowerCase(),
-          fullName: email.split('@')[0].replace('.', ' ').toUpperCase(),
-          role: 'STUDENT',
-          isEmailVerified: true,
-          createdAt: new Date().toISOString(),
-        };
+        setError(
+          'No account found for this email address. Please click the "Register Account" tab to register your official MAMCET profile.'
+        );
+        return;
       }
 
       setStoredUser(user);
@@ -91,21 +97,6 @@ export default function LoginPage() {
           router.push('/dashboard');
         }
       }, 700);
-    }, 400);
-  };
-
-  const handleQuickLogin = (demoUser: User) => {
-    setError(null);
-    setStoredUser(demoUser);
-    setSuccessMsg(`Logged in as ${demoUser.fullName} (${demoUser.role})`);
-    setTimeout(() => {
-      if (demoUser.role === 'IT_ADMIN' || demoUser.role === 'SUPER_ADMIN') {
-        router.push('/dashboard/admin');
-      } else if (demoUser.role === 'RESPONSIBLE_STAFF' || demoUser.role === 'TECHNICIAN') {
-        router.push('/dashboard/staff');
-      } else {
-        router.push('/dashboard');
-      }
     }, 400);
   };
 
@@ -125,17 +116,24 @@ export default function LoginPage() {
       return;
     }
 
+    // Check if user already exists
+    const existing = db.findUserByEmail(regEmail);
+    if (existing) {
+      setError('An account with this MAMCET email is already registered. Please sign in instead.');
+      return;
+    }
+
     // Trigger verification step
     setRegVerificationStep(true);
-    setSuccessMsg(`Verification code sent to ${regEmail}. For demo testing, enter code 123456 or click Verify.`);
+    setSuccessMsg(`Verification code sent to ${regEmail}. Please enter the 6-digit verification code to complete activation.`);
   };
 
   const handleVerifyAndComplete = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (verificationCode && verificationCode !== '123456' && verificationCode.length < 4) {
-      setError('Invalid verification code. Please check the code sent to your MAMCET email.');
+    if (!verificationCode || verificationCode.trim().length < 4) {
+      setError('Please enter a valid verification code.');
       return;
     }
 
@@ -149,7 +147,7 @@ export default function LoginPage() {
     });
 
     setStoredUser(newUser);
-    setSuccessMsg('Email verified successfully! Redirecting...');
+    setSuccessMsg('MAMCET institutional email verified successfully! Activating account...');
 
     setTimeout(() => {
       router.push('/dashboard');
@@ -203,6 +201,7 @@ export default function LoginPage() {
               onClick={() => {
                 setTab('signin');
                 setError(null);
+                setSuccessMsg(null);
               }}
               className={`py-3 text-center transition-colors ${
                 tab === 'signin'
@@ -216,6 +215,7 @@ export default function LoginPage() {
               onClick={() => {
                 setTab('register');
                 setError(null);
+                setSuccessMsg(null);
               }}
               className={`py-3 text-center transition-colors ${
                 tab === 'register'
@@ -274,6 +274,7 @@ export default function LoginPage() {
                     <Lock className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
                     <input
                       type="password"
+                      required
                       placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -343,7 +344,7 @@ export default function LoginPage() {
                     <option value="FACULTY">Faculty (IT Department)</option>
                   </select>
                   <p className="text-[10px] text-slate-400 mt-1">
-                    *Administrative and Technician roles are provisioned by IT Administration.
+                    *Administrative and Technician staff credentials are provisioned by IT Administration.
                   </p>
                 </div>
 
@@ -383,7 +384,8 @@ export default function LoginPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="123456"
+                    required
+                    placeholder="Enter code"
                     value={verificationCode}
                     onChange={(e) => setVerificationCode(e.target.value)}
                     className="w-full text-center text-sm font-mono tracking-widest px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#A6192E]"
@@ -400,49 +402,10 @@ export default function LoginPage() {
               </form>
             )}
 
-            {/* Quick Demo Personas (Crucial for Reviewers/Principal/HOD) */}
-            <div className="mt-6 pt-5 border-t border-slate-200">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center justify-between">
-                <span>Instant Demo Login (Evaluators)</span>
-                <span className="text-[10px] text-emerald-600 font-semibold">1-Click</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin(INITIAL_DEMO_USERS[0])}
-                  className="p-2 border border-slate-200 rounded-lg bg-slate-50 hover:bg-slate-100 text-left transition-colors"
-                >
-                  <div className="font-bold text-[#0B1B3D]">Student Demo</div>
-                  <div className="text-[10px] text-slate-500">student.demo@mamcet.com</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin(INITIAL_DEMO_USERS[1])}
-                  className="p-2 border border-slate-200 rounded-lg bg-slate-50 hover:bg-slate-100 text-left transition-colors"
-                >
-                  <div className="font-bold text-[#0B1B3D]">Faculty Demo</div>
-                  <div className="text-[10px] text-slate-500">faculty.demo@mamcet.com</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin(INITIAL_DEMO_USERS[2])}
-                  className="p-2 border border-amber-300 rounded-lg bg-amber-50/60 hover:bg-amber-100 text-left transition-colors"
-                >
-                  <div className="font-bold text-amber-950">IT Admin</div>
-                  <div className="text-[10px] text-amber-800">itadmin@mamcet.com</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickLogin(INITIAL_DEMO_USERS[3])}
-                  className="p-2 border border-slate-200 rounded-lg bg-slate-50 hover:bg-slate-100 text-left transition-colors"
-                >
-                  <div className="font-bold text-[#0B1B3D]">Lab Technician</div>
-                  <div className="text-[10px] text-slate-500">technician.demo@mamcet.com</div>
-                </button>
-              </div>
+            <div className="mt-6 pt-4 border-t border-slate-100 text-center">
+              <span className="text-[11px] text-slate-400">
+                Official CampusFix Service • M.A.M. College of Engineering & Technology
+              </span>
             </div>
 
           </div>

@@ -24,7 +24,6 @@ import {
 } from '@/types';
 import {
   INITIAL_CATEGORIES,
-  INITIAL_DEMO_USERS,
   INITIAL_FLOORS,
   INITIAL_LOCATIONS,
   INITIAL_RESPONSIBLE_TEAMS,
@@ -74,6 +73,7 @@ export default function AdminControlCenterPage() {
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [locations, setLocations] = useState<LocationItem[]>([]);
   const [routingRules, setRoutingRules] = useState<RoutingRule[]>([]);
+  const [staffUsers, setStaffUsers] = useState<User[]>([]);
   const [notification, setNotification] = useState<string | null>(null);
 
   // Filter States for Problems Table
@@ -103,6 +103,16 @@ export default function AdminControlCenterPage() {
     setAuditLogs(db.getAuditLogs());
     setLocations(db.getLocations());
     setRoutingRules(db.getRoutingRules());
+
+    const allUsers = db.getUsers();
+    setStaffUsers(
+      allUsers.filter(
+        (u) =>
+          u.role === 'TECHNICIAN' ||
+          u.role === 'RESPONSIBLE_STAFF' ||
+          u.role === 'IT_ADMIN'
+      )
+    );
   };
 
   useEffect(() => {
@@ -114,7 +124,7 @@ export default function AdminControlCenterPage() {
     e.preventDefault();
     if (!selectedTicketForAssign || !currentUser) return;
 
-    const staffObj = INITIAL_DEMO_USERS.find((u) => u.id === assignedStaffId);
+    const staffObj = staffUsers.find((u) => u.id === assignedStaffId);
     const teamObj = INITIAL_RESPONSIBLE_TEAMS.find((t) => t.id === assignedTeamId);
 
     const updates: Partial<ProblemTicket> = {
@@ -325,47 +335,56 @@ export default function AdminControlCenterPage() {
               </div>
 
               <div className="space-y-3">
-                {problems
-                  .filter((p) => p.status !== 'CLOSED')
-                  .slice(0, 4)
-                  .map((p) => (
-                    <div
-                      key={p.id}
-                      className="p-3.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center space-x-2">
-                          <span className="font-mono font-bold text-[#0B1B3D]">{p.ticketId}</span>
-                          <StatusBadge status={p.status} size="sm" />
-                          <SeverityBadge severity={p.severity} size="sm" />
+                {problems.filter((p) => p.status !== 'CLOSED').length === 0 ? (
+                  <div className="p-8 text-center text-slate-400 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+                    <p className="font-semibold text-slate-600">No problems have been reported yet.</p>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      New maintenance reports submitted by MAMCET students or faculty will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  problems
+                    .filter((p) => p.status !== 'CLOSED')
+                    .slice(0, 4)
+                    .map((p) => (
+                      <div
+                        key={p.id}
+                        className="p-3.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center space-x-2">
+                            <span className="font-mono font-bold text-[#0B1B3D]">{p.ticketId}</span>
+                            <StatusBadge status={p.status} size="sm" />
+                            <SeverityBadge severity={p.severity} size="sm" />
+                          </div>
+                          <h4 className="font-bold text-slate-800">{p.title}</h4>
+                          <div className="text-[11px] text-slate-500">
+                            {p.locationName} • Responsible: <strong className="text-[#A6192E]">{p.responsibleTeamName}</strong>
+                          </div>
                         </div>
-                        <h4 className="font-bold text-slate-800">{p.title}</h4>
-                        <div className="text-[11px] text-slate-500">
-                          {p.locationName} • Responsible: <strong className="text-[#A6192E]">{p.responsibleTeamName}</strong>
-                        </div>
-                      </div>
 
-                      <div className="flex items-center space-x-2 shrink-0">
-                        <button
-                          onClick={() => {
-                            setSelectedTicketForAssign(p);
-                            setAssignedTeamId(p.responsibleTeamId);
-                            setAssignedStaffId(p.assignedStaffId || '');
-                            setOverrideSeverityVal(p.severity);
-                          }}
-                          className="bg-[#0B1B3D] hover:bg-[#162B57] text-white px-3 py-1.5 rounded font-semibold text-xs transition-colors"
-                        >
-                          Dispatch / Assign
-                        </button>
-                        <Link
-                          href={`/tickets/${p.ticketId}`}
-                          className="btn-outline text-xs px-3 py-1.5"
-                        >
-                          Details
-                        </Link>
+                        <div className="flex items-center space-x-2 shrink-0">
+                          <button
+                            onClick={() => {
+                              setSelectedTicketForAssign(p);
+                              setAssignedTeamId(p.responsibleTeamId);
+                              setAssignedStaffId(p.assignedStaffId || '');
+                              setOverrideSeverityVal(p.severity);
+                            }}
+                            className="bg-[#0B1B3D] hover:bg-[#162B57] text-white px-3 py-1.5 rounded font-semibold text-xs transition-colors"
+                          >
+                            Dispatch / Assign
+                          </button>
+                          <Link
+                            href={`/tickets/${p.ticketId}`}
+                            className="btn-outline text-xs px-3 py-1.5"
+                          >
+                            Details
+                          </Link>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                )}
               </div>
             </div>
           </div>
@@ -468,8 +487,8 @@ export default function AdminControlCenterPage() {
                 <tbody className="divide-y divide-slate-200">
                   {filteredProblems.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-slate-400">
-                        No problems match the selected filters.
+                      <td colSpan={8} className="py-12 text-center text-slate-400">
+                        {problems.length === 0 ? 'No problems have been reported yet.' : 'No problems match the selected filters.'}
                       </td>
                     </tr>
                   ) : (
@@ -544,9 +563,15 @@ export default function AdminControlCenterPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {problems
-                .filter((p) => p.status !== 'CLOSED')
-                .map((p) => (
+              {problems.filter((p) => p.status !== 'CLOSED').length === 0 ? (
+                <div className="col-span-2 py-12 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  <p className="font-semibold text-slate-600">No problems have been reported yet.</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Active tickets requiring staff dispatch will appear here.</p>
+                </div>
+              ) : (
+                problems
+                  .filter((p) => p.status !== 'CLOSED')
+                  .map((p) => (
                   <div
                     key={p.id}
                     className="p-4 rounded-xl border border-slate-200 shadow-2xs hover:border-slate-300 transition-all space-y-2 text-xs"
@@ -584,7 +609,8 @@ export default function AdminControlCenterPage() {
                       </button>
                     </div>
                   </div>
-                ))}
+                ))
+              )}
             </div>
           </div>
         )}
@@ -709,101 +735,113 @@ export default function AdminControlCenterPage() {
                 </p>
               </div>
 
-              {/* Key Metrics Row */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-                  <div className="text-slate-400 font-bold uppercase text-[10px]">
-                    Reporter Confirmation Rate
-                  </div>
-                  <div className="text-2xl font-black text-emerald-700 mt-1 font-mono">
-                    {analytics.reporterConfirmationRate}%
-                  </div>
-                  <div className="text-[10px] text-slate-500 mt-1">Verified satisfaction metric</div>
+              {analytics.totalReports === 0 ? (
+                <div className="py-16 text-center text-slate-500 space-y-3 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  <BarChart3 className="w-10 h-10 mx-auto text-slate-300" />
+                  <div className="text-base font-bold text-slate-700">No reports yet.</div>
+                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                    Analytics, resolution times, and department performance metrics will automatically populate once real problem reports are submitted.
+                  </p>
                 </div>
-
-                <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-                  <div className="text-slate-400 font-bold uppercase text-[10px]">
-                    Average Resolution Time
-                  </div>
-                  <div className="text-2xl font-black text-[#0B1B3D] mt-1 font-mono">
-                    {analytics.avgResolutionHours} hrs
-                  </div>
-                  <div className="text-[10px] text-slate-500 mt-1">From report to staff resolution</div>
-                </div>
-
-                <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-                  <div className="text-slate-400 font-bold uppercase text-[10px]">
-                    Reopened by Reporter
-                  </div>
-                  <div className="text-2xl font-black text-rose-700 mt-1 font-mono">
-                    {analytics.reopenedCount}
-                  </div>
-                  <div className="text-[10px] text-slate-500 mt-1">Marked Still Not Resolved</div>
-                </div>
-
-                <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-                  <div className="text-slate-400 font-bold uppercase text-[10px]">
-                    Critical Issues Handled
-                  </div>
-                  <div className="text-2xl font-black text-amber-700 mt-1 font-mono">
-                    {analytics.criticalIssues}
-                  </div>
-                  <div className="text-[10px] text-slate-500 mt-1">High-risk electrical/civil</div>
-                </div>
-              </div>
-
-              {/* Breakdown Distributions */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                {/* By Category */}
-                <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Problems by Category
-                  </h4>
-                  <div className="space-y-2">
-                    {analytics.byCategory.map((item) => (
-                      <div key={item.name} className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-medium text-slate-700">{item.name}</span>
-                          <span className="font-mono font-bold text-slate-800">{item.count}</span>
-                        </div>
-                        <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                          <div
-                            className="bg-[#A6192E] h-2 rounded-full"
-                            style={{
-                              width: `${(item.count / (analytics.totalReports || 1)) * 100}%`,
-                            }}
-                          ></div>
-                        </div>
+              ) : (
+                <>
+                  {/* Key Metrics Row */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                    <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
+                      <div className="text-slate-400 font-bold uppercase text-[10px]">
+                        Reporter Confirmation Rate
                       </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* By Location */}
-                <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Problems by Location
-                  </h4>
-                  <div className="space-y-2">
-                    {analytics.byLocation.map((item) => (
-                      <div key={item.name} className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-medium text-slate-700">{item.name}</span>
-                          <span className="font-mono font-bold text-slate-800">{item.count}</span>
-                        </div>
-                        <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                          <div
-                            className="bg-[#0B1B3D] h-2 rounded-full"
-                            style={{
-                              width: `${(item.count / (analytics.totalReports || 1)) * 100}%`,
-                            }}
-                          ></div>
-                        </div>
+                      <div className="text-2xl font-black text-emerald-700 mt-1 font-mono">
+                        {analytics.reporterConfirmationRate}%
                       </div>
-                    ))}
+                      <div className="text-[10px] text-slate-500 mt-1">Verified satisfaction metric</div>
+                    </div>
+
+                    <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
+                      <div className="text-slate-400 font-bold uppercase text-[10px]">
+                        Average Resolution Time
+                      </div>
+                      <div className="text-2xl font-black text-[#0B1B3D] mt-1 font-mono">
+                        {analytics.avgResolutionHours} hrs
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-1">From report to staff resolution</div>
+                    </div>
+
+                    <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
+                      <div className="text-slate-400 font-bold uppercase text-[10px]">
+                        Reopened by Reporter
+                      </div>
+                      <div className="text-2xl font-black text-rose-700 mt-1 font-mono">
+                        {analytics.reopenedCount}
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-1">Marked Still Not Resolved</div>
+                    </div>
+
+                    <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
+                      <div className="text-slate-400 font-bold uppercase text-[10px]">
+                        Critical Issues Handled
+                      </div>
+                      <div className="text-2xl font-black text-amber-700 mt-1 font-mono">
+                        {analytics.criticalIssues}
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-1">High-risk electrical/civil</div>
+                    </div>
                   </div>
-                </div>
-              </div>
+
+                  {/* Breakdown Distributions */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                    {/* By Category */}
+                    <div className="space-y-3">
+                      <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Problems by Category
+                      </h4>
+                      <div className="space-y-2">
+                        {analytics.byCategory.map((item) => (
+                          <div key={item.name} className="space-y-1">
+                            <div className="flex justify-between text-xs">
+                              <span className="font-medium text-slate-700">{item.name}</span>
+                              <span className="font-mono font-bold text-slate-800">{item.count}</span>
+                            </div>
+                            <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                              <div
+                                className="bg-[#A6192E] h-2 rounded-full"
+                                style={{
+                                  width: `${(item.count / (analytics.totalReports || 1)) * 100}%`,
+                                }}
+                              ></div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* By Location */}
+                    <div className="space-y-3">
+                      <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Problems by Location
+                      </h4>
+                      <div className="space-y-2">
+                        {analytics.byLocation.map((item) => (
+                          <div key={item.name} className="space-y-1">
+                            <div className="flex justify-between text-xs">
+                              <span className="font-medium text-slate-700">{item.name}</span>
+                              <span className="font-mono font-bold text-slate-800">{item.count}</span>
+                            </div>
+                            <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                              <div
+                                className="bg-[#0B1B3D] h-2 rounded-full"
+                                style={{
+                                  width: `${(item.count / (analytics.totalReports || 1)) * 100}%`,
+                                }}
+                              ></div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -920,16 +958,15 @@ export default function AdminControlCenterPage() {
                     className="w-full p-2.5 rounded-lg border border-slate-300"
                   >
                     <option value="">-- General Team Queue (Unassigned) --</option>
-                    {INITIAL_DEMO_USERS.filter(
-                      (u) =>
-                        u.role === 'TECHNICIAN' ||
-                        u.role === 'RESPONSIBLE_STAFF' ||
-                        u.role === 'IT_ADMIN'
-                    ).map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.fullName} ({u.role.replace('_', ' ')})
-                      </option>
-                    ))}
+                    {staffUsers.length === 0 ? (
+                      <option disabled value="">No staff accounts registered yet</option>
+                    ) : (
+                      staffUsers.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.fullName} ({u.role.replace('_', ' ')})
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 

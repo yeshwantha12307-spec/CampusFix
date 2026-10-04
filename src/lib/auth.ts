@@ -4,7 +4,7 @@
 // ==============================================================================
 
 import { User, UserRole, ProblemTicket } from '@/types';
-import { INSTITUTION, INITIAL_DEMO_USERS } from './constants';
+import { INSTITUTION } from './constants';
 
 export const MANDATORY_DOMAIN = INSTITUTION.domain; // 'mamcet.com'
 

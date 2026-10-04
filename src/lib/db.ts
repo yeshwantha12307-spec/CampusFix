@@ -1,6 +1,7 @@
 // ==============================================================================
 // CAMPUSFIX AI — DATABASE ACCESS & LIFECYCLE SERVICE LAYER
 // M.A.M. College of Engineering & Technology (MAMCET) - Department of IT
+// Real Data Only — No Automatic Test Data / No Mock Records Policy
 // ==============================================================================
 
 import {
@@ -22,7 +23,6 @@ import {
 } from '@/types';
 import {
   INITIAL_CATEGORIES,
-  INITIAL_DEMO_USERS,
   INITIAL_LOCATIONS,
   INITIAL_PROBLEM_TYPES,
   INITIAL_RESPONSIBLE_TEAMS,
@@ -30,266 +30,57 @@ import {
 } from './constants';
 
 const DB_KEYS = {
-  PROBLEMS: 'campusfix_db_problems_v1',
-  HISTORY: 'campusfix_db_history_v1',
-  COMMENTS: 'campusfix_db_comments_v1',
-  AUDIT: 'campusfix_db_audit_v1',
-  NOTIFICATIONS: 'campusfix_db_notifications_v1',
-  LOCATIONS: 'campusfix_db_locations_v1',
-  RULES: 'campusfix_db_rules_v1',
-  USERS: 'campusfix_db_users_v1',
+  PROBLEMS: 'campusfix_prod_problems_v2',
+  HISTORY: 'campusfix_prod_history_v2',
+  COMMENTS: 'campusfix_prod_comments_v2',
+  AUDIT: 'campusfix_prod_audit_v2',
+  NOTIFICATIONS: 'campusfix_prod_notifications_v2',
+  LOCATIONS: 'campusfix_prod_locations_v2',
+  RULES: 'campusfix_prod_rules_v2',
+  USERS: 'campusfix_prod_users_v2',
 };
-
-// Seed realistic initial tickets across various stages of lifecycle
-const INITIAL_PROBLEMS: ProblemTicket[] = [
-  {
-    id: 'prob-001',
-    ticketId: 'CF-2026-000001',
-    reporterId: 'user-student-demo',
-    reporterName: 'MAMCET IT Student',
-    reporterEmail: 'student.demo@mamcet.com',
-    reporterRole: 'STUDENT',
-    locationId: 'loc-g-lab-1',
-    locationName: 'Lab 1',
-    locationType: 'LAB',
-    floorName: 'Ground Floor',
-    buildingName: 'IT Block',
-    categoryId: 'cat-water',
-    categoryName: 'Water & Plumbing',
-    problemTypeId: 'type-pipe-burst',
-    problemTypeName: 'Water Leakage / Pipe Seepage',
-    title: 'Ceiling pipeline water seepage near workstation row 2',
-    description: 'Noticeable water dripping from the upper AC drain pipeline onto the floor between row 2 and 3 in IT Lab 1. Requires immediate plumbing inspection.',
-    severity: 'HIGH',
-    aiSuggestedSeverity: 'HIGH',
-    aiConfidence: 0.94,
-    aiAnalysisNotes: 'Classified under Water & Plumbing. High risk of workstation floor moisture. Routed to Maintenance & Plumbing Team via configured routing rule.',
-    responsibleTeamId: 'team-plumbing',
-    responsibleTeamName: 'Maintenance & Plumbing Team',
-    assignedStaffId: 'user-maint-staff',
-    assignedStaffName: 'MAMCET Facilities Maintenance Staff',
-    
-    // Crucial state: Resolved by staff, AWAITING REPORTER CONFIRMATION!
-    status: 'AWAITING_CONFIRMATION',
-    resolutionStatus: 'RESOLVED',
-    reporterConfirmation: 'PENDING',
-    resolutionNotes: 'Drain pipeline joint replaced with new PVC seal coupling. Tested water flow for 30 minutes with no residual leakage.',
-    resolutionProofUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=600&q=80',
-    resolvedAt: '2026-10-03T14:30:00Z',
-    resolvedByStaffName: 'MAMCET Facilities Maintenance Staff',
-    reopenedCount: 0,
-    createdAt: '2026-10-02T10:15:00Z',
-    updatedAt: '2026-10-03T14:30:00Z',
-  },
-  {
-    id: 'prob-002',
-    ticketId: 'CF-2026-000002',
-    reporterId: 'user-faculty-demo',
-    reporterName: 'MAMCET IT Faculty Member',
-    reporterEmail: 'faculty.demo@mamcet.com',
-    reporterRole: 'FACULTY',
-    locationId: 'loc-1-class-2',
-    locationName: 'Classroom 2',
-    locationType: 'CLASSROOM',
-    floorName: 'First Floor',
-    buildingName: 'IT Block',
-    categoryId: 'cat-teaching-equip',
-    categoryName: 'Teaching Equipment',
-    problemTypeId: 'type-proj-lamp',
-    problemTypeName: 'Projector Not Turning On / Lamp Off',
-    title: 'Ceiling projector lamp blinking red and failing to project',
-    description: 'During morning lecture, Classroom 2 ceiling projector shut down after 5 minutes with optical indicator lamp blinking red. Audio/HDMI connections checked.',
-    severity: 'HIGH',
-    aiSuggestedSeverity: 'HIGH',
-    aiConfidence: 0.91,
-    aiAnalysisNotes: 'Classified under Teaching Equipment. Affects ongoing classroom instruction. Routed to IT Technical Support.',
-    responsibleTeamId: 'team-it-tech',
-    responsibleTeamName: 'IT Technical Support',
-    assignedStaffId: 'user-technician-demo',
-    assignedStaffName: 'MAMCET Lab Hardware Technician',
-    status: 'IN_PROGRESS',
-    resolutionStatus: 'IN_PROGRESS',
-    reporterConfirmation: 'NOT_APPLICABLE',
-    reopenedCount: 0,
-    createdAt: '2026-10-03T09:00:00Z',
-    updatedAt: '2026-10-03T11:00:00Z',
-  },
-  {
-    id: 'prob-003',
-    ticketId: 'CF-2026-000003',
-    reporterId: 'user-student-demo',
-    reporterName: 'MAMCET IT Student',
-    reporterEmail: 'student.demo@mamcet.com',
-    reporterRole: 'STUDENT',
-    locationId: 'loc-g-restroom-boys',
-    locationName: 'Boys Restroom',
-    locationType: 'RESTROOM',
-    floorName: 'Ground Floor',
-    buildingName: 'IT Block',
-    categoryId: 'cat-water',
-    categoryName: 'Water & Plumbing',
-    problemTypeId: 'type-tap-leak',
-    problemTypeName: 'Continuous Tap Dripping / Gasket Loose',
-    title: 'Middle washbasin tap loose and dripping continuously',
-    description: 'The middle washbasin tap valve cannot be tightened fully and drips continuously, causing water wastage.',
-    severity: 'MEDIUM',
-    aiSuggestedSeverity: 'MEDIUM',
-    aiConfidence: 0.88,
-    aiAnalysisNotes: 'Classified under Water & Plumbing in Restroom. Routed to Maintenance & Plumbing Team.',
-    responsibleTeamId: 'team-plumbing',
-    responsibleTeamName: 'Maintenance & Plumbing Team',
-    status: 'UNDER_REVIEW',
-    resolutionStatus: 'UNRESOLVED',
-    reporterConfirmation: 'NOT_APPLICABLE',
-    reopenedCount: 0,
-    createdAt: '2026-10-03T11:30:00Z',
-    updatedAt: '2026-10-03T11:30:00Z',
-  },
-  {
-    id: 'prob-004',
-    ticketId: 'CF-2026-000004',
-    reporterId: 'user-faculty-demo',
-    reporterName: 'MAMCET IT Faculty Member',
-    reporterEmail: 'faculty.demo@mamcet.com',
-    reporterRole: 'FACULTY',
-    locationId: 'loc-1-staircase',
-    locationName: 'Staircase / Common Area',
-    locationType: 'STAIRCASE_COMMON',
-    floorName: 'First Floor',
-    buildingName: 'IT Block',
-    categoryId: 'cat-safety',
-    categoryName: 'Safety & Security',
-    problemTypeId: 'type-railing-loose',
-    problemTypeName: 'Staircase Handrail Loose / Shaky',
-    title: 'Loose metal handrail section on eastern staircase flight',
-    description: 'The handrail near the landing of the first-floor staircase wobbles noticeably when students lean or hold onto it. Safety risk.',
-    severity: 'CRITICAL',
-    aiSuggestedSeverity: 'CRITICAL',
-    aiConfidence: 0.95,
-    aiAnalysisNotes: 'Safety hazard in high-traffic student stairway. Escalated as Critical to Civil & Physical Infrastructure.',
-    responsibleTeamId: 'team-civil',
-    responsibleTeamName: 'Civil & Physical Infrastructure Team',
-    status: 'REPORTED',
-    resolutionStatus: 'UNRESOLVED',
-    reporterConfirmation: 'NOT_APPLICABLE',
-    reopenedCount: 0,
-    createdAt: '2026-10-03T16:00:00Z',
-    updatedAt: '2026-10-03T16:00:00Z',
-  },
-  {
-    id: 'prob-005',
-    ticketId: 'CF-2026-000005',
-    reporterId: 'user-student-demo',
-    reporterName: 'MAMCET IT Student',
-    reporterEmail: 'student.demo@mamcet.com',
-    reporterRole: 'STUDENT',
-    locationId: 'loc-g-lab-2',
-    locationName: 'Lab 2',
-    locationType: 'LAB',
-    floorName: 'Ground Floor',
-    buildingName: 'IT Block',
-    categoryId: 'cat-computer',
-    categoryName: 'Computer & Peripherals',
-    problemTypeId: 'type-monitor-blank',
-    problemTypeName: 'Monitor Display Blank / Glitching',
-    title: 'Workstation 18 monitor color band distortion',
-    description: 'VGA cable pin bent on PC 18 causing intermittent purple tinting on screen.',
-    severity: 'LOW',
-    aiSuggestedSeverity: 'LOW',
-    aiConfidence: 0.85,
-    aiAnalysisNotes: 'Hardware display peripheral issue. Routed to IT Technical Support.',
-    responsibleTeamId: 'team-it-tech',
-    responsibleTeamName: 'IT Technical Support',
-    assignedStaffId: 'user-technician-demo',
-    assignedStaffName: 'MAMCET Lab Hardware Technician',
-    status: 'CLOSED',
-    resolutionStatus: 'RESOLVED',
-    reporterConfirmation: 'CONFIRMED',
-    resolutionNotes: 'Replaced damaged VGA cable with new high-shielded video cable. Display verified at 1080p 60Hz.',
-    resolvedAt: '2026-10-01T15:00:00Z',
-    resolvedByStaffName: 'MAMCET Lab Hardware Technician',
-    confirmedAt: '2026-10-01T16:30:00Z',
-    confirmationFeedback: 'Checked PC 18 in Lab 2. The display works crystal clear now. Thank you!',
-    reopenedCount: 0,
-    createdAt: '2026-10-01T11:00:00Z',
-    updatedAt: '2026-10-01T16:30:00Z',
-  },
-];
-
-const INITIAL_STATUS_HISTORY: StatusHistoryItem[] = [
-  {
-    id: 'hist-001',
-    problemId: 'prob-001',
-    ticketId: 'CF-2026-000001',
-    previousStatus: null,
-    newStatus: 'REPORTED',
-    changedByUserId: 'user-student-demo',
-    changedByName: 'MAMCET IT Student',
-    changedByRole: 'STUDENT',
-    note: 'Initial problem reported via CampusFix portal.',
-    createdAt: '2026-10-02T10:15:00Z',
-  },
-  {
-    id: 'hist-002',
-    problemId: 'prob-001',
-    ticketId: 'CF-2026-000001',
-    previousStatus: 'REPORTED',
-    newStatus: 'ASSIGNED',
-    changedByUserId: 'user-it-admin',
-    changedByName: 'MAMCET IT Department Administrator',
-    changedByRole: 'IT_ADMIN',
-    note: 'Assigned to MAMCET Facilities Maintenance Staff (Plumbing).',
-    createdAt: '2026-10-02T11:00:00Z',
-  },
-  {
-    id: 'hist-003',
-    problemId: 'prob-001',
-    ticketId: 'CF-2026-000001',
-    previousStatus: 'ASSIGNED',
-    newStatus: 'IN_PROGRESS',
-    changedByUserId: 'user-maint-staff',
-    changedByName: 'MAMCET Facilities Maintenance Staff',
-    changedByRole: 'RESPONSIBLE_STAFF',
-    note: 'Inspection underway. AC drain line joint identified as source.',
-    createdAt: '2026-10-02T14:00:00Z',
-  },
-  {
-    id: 'hist-004',
-    problemId: 'prob-001',
-    ticketId: 'CF-2026-000001',
-    previousStatus: 'IN_PROGRESS',
-    newStatus: 'AWAITING_CONFIRMATION',
-    changedByUserId: 'user-maint-staff',
-    changedByName: 'MAMCET Facilities Maintenance Staff',
-    changedByRole: 'RESPONSIBLE_STAFF',
-    note: 'PVC drain joint replaced and sealed. Pending student reporter physical verification.',
-    createdAt: '2026-10-03T14:30:00Z',
-  },
-];
 
 class DatabaseService {
   private isBrowser(): boolean {
     return typeof window !== 'undefined';
   }
 
-  // --- Initializer ---
+  // --- Initializer (Clean Production State Only) ---
   public init(): void {
     if (!this.isBrowser()) return;
 
-    if (!localStorage.getItem(DB_KEYS.PROBLEMS)) {
-      localStorage.setItem(DB_KEYS.PROBLEMS, JSON.stringify(INITIAL_PROBLEMS));
+    // Purge any legacy demo or test data keys
+    const legacyKeys = [
+      'campusfix_db_problems_v1',
+      'campusfix_db_history_v1',
+      'campusfix_db_comments_v1',
+      'campusfix_db_audit_v1',
+      'campusfix_db_notifications_v1',
+      'campusfix_db_locations_v1',
+      'campusfix_db_rules_v1',
+      'campusfix_db_users_v1',
+    ];
+    for (const k of legacyKeys) {
+      localStorage.removeItem(k);
     }
-    if (!localStorage.getItem(DB_KEYS.HISTORY)) {
-      localStorage.setItem(DB_KEYS.HISTORY, JSON.stringify(INITIAL_STATUS_HISTORY));
-    }
+
+    // Required System Configuration only (Floors, Locations, Configured Routing Rules)
     if (!localStorage.getItem(DB_KEYS.LOCATIONS)) {
       localStorage.setItem(DB_KEYS.LOCATIONS, JSON.stringify(INITIAL_LOCATIONS));
     }
     if (!localStorage.getItem(DB_KEYS.RULES)) {
       localStorage.setItem(DB_KEYS.RULES, JSON.stringify(INITIAL_ROUTING_RULES));
     }
+
+    // Data tables start completely empty in production
+    if (!localStorage.getItem(DB_KEYS.PROBLEMS)) {
+      localStorage.setItem(DB_KEYS.PROBLEMS, JSON.stringify([]));
+    }
+    if (!localStorage.getItem(DB_KEYS.HISTORY)) {
+      localStorage.setItem(DB_KEYS.HISTORY, JSON.stringify([]));
+    }
     if (!localStorage.getItem(DB_KEYS.USERS)) {
-      localStorage.setItem(DB_KEYS.USERS, JSON.stringify(INITIAL_DEMO_USERS));
+      localStorage.setItem(DB_KEYS.USERS, JSON.stringify([]));
     }
     if (!localStorage.getItem(DB_KEYS.AUDIT)) {
       localStorage.setItem(DB_KEYS.AUDIT, JSON.stringify([]));
@@ -304,12 +95,12 @@ class DatabaseService {
 
   // --- Problems / Tickets ---
   public getProblems(): ProblemTicket[] {
-    if (!this.isBrowser()) return INITIAL_PROBLEMS;
+    if (!this.isBrowser()) return [];
     try {
       const raw = localStorage.getItem(DB_KEYS.PROBLEMS);
-      return raw ? JSON.parse(raw) : INITIAL_PROBLEMS;
+      return raw ? JSON.parse(raw) : [];
     } catch {
-      return INITIAL_PROBLEMS;
+      return [];
     }
   }
 
@@ -600,11 +391,13 @@ class DatabaseService {
 
   // --- Status History ---
   public getStatusHistory(problemId: string): StatusHistoryItem[] {
-    if (!this.isBrowser()) return INITIAL_STATUS_HISTORY.filter((h) => h.problemId === problemId);
+    if (!this.isBrowser()) return [];
     try {
       const raw = localStorage.getItem(DB_KEYS.HISTORY);
-      const list: StatusHistoryItem[] = raw ? JSON.parse(raw) : INITIAL_STATUS_HISTORY;
-      return list.filter((h) => h.problemId === problemId).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      const list: StatusHistoryItem[] = raw ? JSON.parse(raw) : [];
+      return list
+        .filter((h) => h.problemId === problemId)
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
     } catch {
       return [];
     }
@@ -614,7 +407,7 @@ class DatabaseService {
     if (!this.isBrowser()) return;
     try {
       const raw = localStorage.getItem(DB_KEYS.HISTORY);
-      const list: StatusHistoryItem[] = raw ? JSON.parse(raw) : INITIAL_STATUS_HISTORY;
+      const list: StatusHistoryItem[] = raw ? JSON.parse(raw) : [];
       const newItem: StatusHistoryItem = {
         ...item,
         id: `hist-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -723,7 +516,6 @@ class DatabaseService {
         id: `audit-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         createdAt: new Date().toISOString(),
       });
-      // Keep last 300 logs
       const trimmed = list.slice(0, 300);
       localStorage.setItem(DB_KEYS.AUDIT, JSON.stringify(trimmed));
     } catch (e) {
@@ -772,14 +564,14 @@ class DatabaseService {
     }
   }
 
-  // --- Users ---
+  // --- Users (Real Accounts Only) ---
   public getUsers(): User[] {
-    if (!this.isBrowser()) return INITIAL_DEMO_USERS;
+    if (!this.isBrowser()) return [];
     try {
       const raw = localStorage.getItem(DB_KEYS.USERS);
-      return raw ? JSON.parse(raw) : INITIAL_DEMO_USERS;
+      return raw ? JSON.parse(raw) : [];
     } catch {
-      return INITIAL_DEMO_USERS;
+      return [];
     }
   }
 
@@ -838,7 +630,6 @@ class DatabaseService {
     };
 
     for (const p of problems) {
-      // Status counting
       statusMap[p.status] = (statusMap[p.status] || 0) + 1;
       severityMap[p.severity] = (severityMap[p.severity] || 0) + 1;
 
@@ -877,7 +668,6 @@ class DatabaseService {
         confirmedCount++;
       }
 
-      // Resolution time
       if (p.resolvedAt) {
         const createdMs = new Date(p.createdAt).getTime();
         const resolvedMs = new Date(p.resolvedAt).getTime();
@@ -898,10 +688,11 @@ class DatabaseService {
       count: statusMap[status] || 0,
     }));
 
+    // If no reports have been resolved/closed yet, rate is 0 (neutral, no fake 100%)
     const reporterConfirmationRate =
       awaitingConfirmation + successfullyClosed > 0
         ? Math.round((confirmedCount / (awaitingConfirmation + successfullyClosed)) * 100)
-        : 100;
+        : 0;
 
     const avgResolutionHours = resolvedCount > 0 ? Number((totalResolvedHours / resolvedCount).toFixed(1)) : 0;
 
@@ -913,7 +704,7 @@ class DatabaseService {
       awaitingConfirmation,
       successfullyClosed,
       criticalIssues,
-      overdueCount: 0, // calculated from resolution hours
+      overdueCount: 0,
       reopenedCount,
       reporterConfirmationRate,
       avgResolutionHours,

@@ -16,7 +16,6 @@ import { analyzeProblemReport } from '@/lib/ai';
 import { getStoredUser, setStoredUser } from '@/lib/auth';
 import {
   INITIAL_CATEGORIES,
-  INITIAL_DEMO_USERS,
   INITIAL_FLOORS,
   INITIAL_LOCATIONS,
   INITIAL_PROBLEM_TYPES,
@@ -79,11 +78,6 @@ export default function ReportProblemPage() {
     const stored = getStoredUser();
     if (stored) {
       setCurrentUser(stored);
-    } else {
-      // Default to student demo user for smooth testing
-      const defaultUser = INITIAL_DEMO_USERS[0];
-      setStoredUser(defaultUser);
-      setCurrentUser(defaultUser);
     }
   }, []);
 

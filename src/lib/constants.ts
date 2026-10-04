@@ -1,5 +1,5 @@
 // ==============================================================================
-// CAMPUSFIX AI — INSTITUTIONAL CONSTANTS & SEED DATA
+// CAMPUSFIX AI — INSTITUTIONAL CONSTANTS & SYSTEM CONFIGURATION
 // M.A.M. College of Engineering & Technology (MAMCET) - Department of IT
 // ==============================================================================
 
@@ -13,7 +13,6 @@ import {
   ProblemType,
   ResponsibleTeam,
   RoutingRule,
-  User,
 } from '@/types';
 
 export const INSTITUTION = {
@@ -489,69 +488,5 @@ export const INITIAL_ROUTING_RULES: RoutingRule[] = [
     responsibleTeamId: 'team-civil',
     priority: 150,
     isActive: true,
-  },
-];
-
-// Pre-seeded Demo Accounts for immediate role testing (All strictly @mamcet.com)
-export const INITIAL_DEMO_USERS: User[] = [
-  {
-    id: 'user-student-demo',
-    email: 'student.demo@mamcet.com',
-    fullName: 'MAMCET IT Student',
-    role: 'STUDENT',
-    departmentId: 'dept-it',
-    departmentName: 'Department of Information Technology',
-    isEmailVerified: true,
-    createdAt: '2026-09-01T08:00:00Z',
-  },
-  {
-    id: 'user-faculty-demo',
-    email: 'faculty.demo@mamcet.com',
-    fullName: 'MAMCET IT Faculty Member',
-    role: 'FACULTY',
-    departmentId: 'dept-it',
-    departmentName: 'Department of Information Technology',
-    isEmailVerified: true,
-    createdAt: '2026-08-15T09:00:00Z',
-  },
-  {
-    id: 'user-it-admin',
-    email: 'itadmin@mamcet.com',
-    fullName: 'MAMCET IT Department Administrator',
-    role: 'IT_ADMIN',
-    departmentId: 'dept-it',
-    departmentName: 'Department of Information Technology',
-    isEmailVerified: true,
-    createdAt: '2026-08-01T09:00:00Z',
-  },
-  {
-    id: 'user-technician-demo',
-    email: 'technician.demo@mamcet.com',
-    fullName: 'MAMCET Lab Hardware Technician',
-    role: 'TECHNICIAN',
-    departmentId: 'dept-it',
-    departmentName: 'Department of Information Technology',
-    responsibleTeamId: 'team-it-tech',
-    isEmailVerified: true,
-    createdAt: '2026-08-01T09:00:00Z',
-  },
-  {
-    id: 'user-maint-staff',
-    email: 'maintenance.staff@mamcet.com',
-    fullName: 'MAMCET Facilities Maintenance Staff',
-    role: 'RESPONSIBLE_STAFF',
-    responsibleTeamId: 'team-plumbing',
-    isEmailVerified: true,
-    createdAt: '2026-08-01T09:00:00Z',
-  },
-  {
-    id: 'user-super-admin',
-    email: 'superadmin@mamcet.com',
-    fullName: 'MAMCET Institutional Super Admin',
-    role: 'SUPER_ADMIN',
-    departmentId: 'dept-it',
-    departmentName: 'Department of Information Technology',
-    isEmailVerified: true,
-    createdAt: '2026-07-01T09:00:00Z',
   },
 ];

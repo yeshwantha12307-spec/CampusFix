@@ -41,11 +41,17 @@ export default function UserDashboardPage() {
     }
     setCurrentUser(user);
 
-    // If user is Admin or Staff, provide banner redirect or show filtered tickets
     const all = db.getProblems();
-    // Filter to tickets reported by user (or show all for demo if needed)
-    const myTickets = all.filter((t) => t.reporterEmail === user.email || t.reporterId === user.id);
-    setTickets(myTickets.length > 0 ? myTickets : all); // fallback to all for easy evaluation
+    if (user.role === 'IT_ADMIN' || user.role === 'SUPER_ADMIN') {
+      setTickets(all);
+    } else {
+      const myTickets = all.filter(
+        (t) =>
+          t.reporterEmail.toLowerCase() === user.email.toLowerCase() ||
+          t.reporterId === user.id
+      );
+      setTickets(myTickets);
+    }
   }, [router]);
 
   if (!currentUser) return null;

@@ -86,25 +86,6 @@ export default function TrackReportPage() {
               Search
             </button>
           </form>
-
-          {/* Quick Demo Pill Chips */}
-          <div className="flex flex-wrap items-center justify-center gap-2 mt-3 text-xs text-slate-500">
-            <span className="text-[11px]">Quick Samples:</span>
-            {['CF-2026-000001', 'CF-2026-000002', 'CF-2026-000004'].map((sample) => (
-              <button
-                key={sample}
-                type="button"
-                onClick={() => {
-                  setQuery(sample);
-                  setSearched(true);
-                  setFilteredProblems(allProblems.filter((p) => p.ticketId === sample));
-                }}
-                className="bg-white px-2 py-0.5 rounded border border-slate-200 text-slate-700 hover:border-[#0B1B3D] text-[11px] font-mono font-semibold"
-              >
-                {sample}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* Results List */}
@@ -121,9 +102,13 @@ export default function TrackReportPage() {
           {filteredProblems.length === 0 ? (
             <div className="bg-white rounded-xl border border-slate-200 p-12 text-center text-slate-500 space-y-3">
               <Search className="w-10 h-10 mx-auto text-slate-300" />
-              <div className="font-bold text-slate-700">No records found matching your query</div>
+              <div className="font-bold text-slate-700">
+                {allProblems.length === 0 ? 'No reports yet.' : 'No records found matching your query'}
+              </div>
               <p className="text-xs text-slate-400">
-                Please verify the Ticket ID format or check with the IT Department Helpdesk.
+                {allProblems.length === 0
+                  ? 'No problems have been reported yet in the MAMCET IT Department pilot.'
+                  : 'Please verify the Ticket ID format or check with the IT Department Helpdesk.'}
               </p>
             </div>
           ) : (
