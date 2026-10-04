@@ -1,0 +1,285 @@
+// ==============================================================================
+// CAMPUSFIX AI — STAFF & TECHNICIAN OPERATIONAL WORKSPACE
+// ==============================================================================
+
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Header } from '@/components/common/Header';
+import { Footer } from '@/components/common/Footer';
+import { db } from '@/lib/db';
+import { getStoredUser } from '@/lib/auth';
+import { ProblemTicket, User } from '@/types';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { SeverityBadge } from '@/components/ui/SeverityBadge';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  FileCheck,
+  LayoutDashboard,
+  ShieldCheck,
+  UserCheck,
+  Wrench,
+} from 'lucide-react';
+
+export default function StaffWorkspacePage() {
+  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [tickets, setTickets] = useState<ProblemTicket[]>([]);
+  const [selectedTicket, setSelectedTicket] = useState<ProblemTicket | null>(null);
+  const [resolutionNotes, setResolutionNotes] = useState('');
+  const [resolutionProofUrl, setResolutionProofUrl] = useState('');
+  const [notification, setNotification] = useState<string | null>(null);
+
+  const loadData = () => {
+    db.init();
+    const user = getStoredUser();
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+    setCurrentUser(user);
+
+    const all = db.getProblems();
+    // Filter tickets assigned to staff or matching their responsible team
+    const relevant = all.filter(
+      (t) =>
+        t.assignedStaffId === user.id ||
+        (user.responsibleTeamId && t.responsibleTeamId === user.responsibleTeamId) ||
+        user.role === 'IT_ADMIN' ||
+        user.role === 'SUPER_ADMIN'
+    );
+    setTickets(relevant);
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [router]);
+
+  const handleStartWork = (ticketId: string) => {
+    if (!currentUser) return;
+    db.updateProblem(
+      ticketId,
+      {
+        status: 'IN_PROGRESS',
+        resolutionStatus: 'IN_PROGRESS',
+        assignedStaffId: currentUser.id,
+        assignedStaffName: currentUser.fullName,
+      },
+      currentUser
+    );
+    loadData();
+    setNotification('Work started! Ticket updated to In Progress.');
+  };
+
+  const handleMarkResolved = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicket || !currentUser || !resolutionNotes.trim()) return;
+
+    db.markResolvedByStaff(
+      selectedTicket.id,
+      resolutionNotes.trim(),
+      resolutionProofUrl.trim() || undefined,
+      currentUser
+    );
+
+    setSelectedTicket(null);
+    setResolutionNotes('');
+    setResolutionProofUrl('');
+    loadData();
+    setNotification(
+      'Work marked as resolved! Ticket is now AWAITING REPORTER CONFIRMATION (Not closed).'
+    );
+  };
+
+  if (!currentUser) return null;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+      <Header />
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6">
+        
+        {/* Header */}
+        <div className="bg-white rounded-xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center space-x-2">
+              <Wrench className="w-5 h-5 text-[#A6192E]" />
+              <h1 className="text-xl font-bold text-[#0B1B3D]">
+                Maintenance Staff & Technician Workspace
+              </h1>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              Logged in as <span className="font-semibold text-slate-800">{currentUser.fullName}</span> (
+              {currentUser.role.replace('_', ' ')}) • Assigned Team Queue
+            </p>
+          </div>
+
+          <div className="flex items-center space-x-3">
+            <Link href="/dashboard" className="btn-outline text-xs">
+              Personal View
+            </Link>
+            {(currentUser.role === 'IT_ADMIN' || currentUser.role === 'SUPER_ADMIN') && (
+              <Link href="/dashboard/admin" className="btn-secondary text-xs">
+                Admin Center
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Global Notice */}
+        {notification && (
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <span>{notification}</span>
+            </div>
+            <button onClick={() => setNotification(null)} className="font-bold text-slate-400">
+              ×
+            </button>
+          </div>
+        )}
+
+        {/* Operational Workflow Card Modal/Box */}
+        {selectedTicket && (
+          <div className="p-6 bg-slate-50 border-2 border-[#0B1B3D] rounded-xl space-y-4 animate-fade-in shadow-md">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Complete Repair & Upload Proof
+                </span>
+                <h3 className="text-sm font-bold text-[#0B1B3D]">
+                  {selectedTicket.ticketId} — {selectedTicket.title}
+                </h3>
+              </div>
+              <button
+                onClick={() => setSelectedTicket(null)}
+                className="text-xs text-slate-400 hover:text-slate-700"
+              >
+                Cancel
+              </button>
+            </div>
+
+            <form onSubmit={handleMarkResolved} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Resolution Notes <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  placeholder="Detail the work completed, components serviced, or tests executed..."
+                  value={resolutionNotes}
+                  onChange={(e) => setResolutionNotes(e.target.value)}
+                  className="w-full text-xs p-3 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                ></textarea>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Resolution Proof Photo URL (Optional)
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://..."
+                  value={resolutionProofUrl}
+                  onChange={(e) => setResolutionProofUrl(e.target.value)}
+                  className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 bg-white"
+                />
+              </div>
+
+              <div className="p-3 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-900">
+                <span className="font-bold">Important Institutional Governance: </span>
+                Clicking Mark Resolved will update the ticket to{' '}
+                <span className="font-bold text-amber-950">Awaiting Reporter Confirmation</span>. 
+                The ticket will only officially close when the reporter verifies the work.
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedTicket(null)}
+                  className="btn-outline text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs px-6 py-2.5 rounded-lg transition-colors flex items-center space-x-1.5"
+                >
+                  <FileCheck className="w-4 h-4" />
+                  <span>Submit Work & Await Reporter Verification</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Assigned Problems List */}
+        <div className="space-y-4">
+          <div className="text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2">
+            Active Maintenance & Support Queue ({tickets.length})
+          </div>
+
+          <div className="grid grid-cols-1 gap-3">
+            {tickets.map((t) => (
+              <div
+                key={t.id}
+                className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+              >
+                <div className="space-y-1.5 flex-1">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-mono text-xs font-bold text-[#0B1B3D]">{t.ticketId}</span>
+                    <StatusBadge status={t.status} size="sm" />
+                    <SeverityBadge severity={t.severity} size="sm" />
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900">{t.title}</h4>
+                  <div className="text-xs text-slate-500 flex flex-wrap items-center gap-3">
+                    <span>Location: <strong className="text-slate-700">{t.locationName}</strong></span>
+                    <span>•</span>
+                    <span>Category: <strong className="text-slate-700">{t.categoryName}</strong></span>
+                    <span>•</span>
+                    <span>Reporter: <strong className="text-slate-700">{t.reporterName}</strong></span>
+                  </div>
+                </div>
+
+                <div className="flex items-center space-x-2 shrink-0">
+                  {t.status === 'REPORTED' || t.status === 'ASSIGNED' ? (
+                    <button
+                      onClick={() => handleStartWork(t.id)}
+                      className="bg-[#0B1B3D] hover:bg-[#162B57] text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors"
+                    >
+                      Start Work
+                    </button>
+                  ) : t.status === 'IN_PROGRESS' || t.status === 'REOPENED' ? (
+                    <button
+                      onClick={() => setSelectedTicket(t)}
+                      className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors flex items-center space-x-1"
+                    >
+                      <FileCheck className="w-3.5 h-3.5" />
+                      <span>Complete & Resolve</span>
+                    </button>
+                  ) : null}
+
+                  <Link
+                    href={`/tickets/${t.ticketId}`}
+                    className="btn-outline text-xs px-3 py-2"
+                  >
+                    View Details
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+      </main>
+
+      <Footer />
+    </div>
+  );
+}

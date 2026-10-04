@@ -1,0 +1,141 @@
+// ==============================================================================
+// CAMPUSFIX AI — HOW IT WORKS SECTION
+// M.A.M. College of Engineering & Technology (MAMCET) - Department of IT
+// Workflow: Report -> Analyse -> Route -> Resolve -> Confirm
+// ==============================================================================
+
+import React from 'react';
+import {
+  FileText,
+  Cpu,
+  GitBranch,
+  Wrench,
+  CheckCircle2,
+  ShieldAlert,
+  ArrowRight,
+} from 'lucide-react';
+
+export const HowItWorksSection: React.FC = () => {
+  const steps = [
+    {
+      step: '01',
+      title: 'Report',
+      description: 'Select location in IT Block, pick relevant issue category, add details, and optionally attach a photo from your phone.',
+      icon: FileText,
+      badge: 'Student / Faculty',
+    },
+    {
+      step: '02',
+      title: 'Analyse',
+      description: 'CampusFix AI engine evaluates description keywords, confirms urgency level (Low to Critical), and checks for duplicates.',
+      icon: Cpu,
+      badge: 'CampusFix AI',
+    },
+    {
+      step: '03',
+      title: 'Route',
+      description: 'Applies institutional routing rules (e.g. IT Lab water seepage routes to Plumbing, PC issues route to IT Technicians).',
+      icon: GitBranch,
+      badge: 'Configured Rules',
+    },
+    {
+      step: '04',
+      title: 'Resolve',
+      description: 'Assigned maintenance or tech staff inspects the problem, completes repairs, and uploads resolution proof.',
+      icon: Wrench,
+      badge: 'Assigned Staff',
+    },
+    {
+      step: '05',
+      title: 'Confirm',
+      description: 'NON-NEGOTIABLE: Original reporter receives verification prompt. The ticket is only closed when reporter confirms satisfaction.',
+      icon: CheckCircle2,
+      badge: 'Original Reporter',
+      highlight: true,
+    },
+  ];
+
+  return (
+    <section id="how-it-works" className="py-16 bg-white border-b border-slate-200 scroll-mt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8">
+        
+        {/* Section Header */}
+        <div className="text-center max-w-3xl mx-auto mb-14">
+          <div className="inline-block text-xs font-bold text-[#A6192E] tracking-widest uppercase mb-1">
+            Standard Operating Protocol
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-black text-[#0B1B3D] uppercase font-serif tracking-tight">
+            How The Resolution Process Works
+          </h2>
+          <div className="w-16 h-1 bg-[#A6192E] mx-auto my-3"></div>
+          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+            A transparent 5-stage lifecycle ensuring every issue in the MAMCET IT Department is tracked, 
+            intelligently routed, and verified before official closure.
+          </p>
+        </div>
+
+        {/* 5-Step Process Timeline */}
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 relative">
+          {steps.map((s, idx) => {
+            const Icon = s.icon;
+            return (
+              <div
+                key={s.step}
+                className={`relative rounded-xl p-5 border flex flex-col justify-between transition-all ${
+                  s.highlight
+                    ? 'bg-amber-50/70 border-amber-300 ring-2 ring-amber-400/40 shadow-sm'
+                    : 'bg-slate-50/80 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xl font-black text-slate-300 font-mono">
+                      {s.step}
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
+                        s.highlight
+                          ? 'bg-amber-200 text-amber-900 font-bold'
+                          : 'bg-slate-200 text-slate-700'
+                      }`}
+                    >
+                      {s.badge}
+                    </span>
+                  </div>
+
+                  <div className="w-10 h-10 rounded-lg bg-white shadow-2xs border border-slate-200 flex items-center justify-center mb-3">
+                    <Icon
+                      className={`w-5 h-5 ${
+                        s.highlight ? 'text-amber-700' : 'text-[#A6192E]'
+                      }`}
+                    />
+                  </div>
+
+                  <h3
+                    className={`text-base font-bold mb-2 ${
+                      s.highlight ? 'text-amber-950' : 'text-[#0B1B3D]'
+                    }`}
+                  >
+                    {s.title}
+                  </h3>
+
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {s.description}
+                  </p>
+                </div>
+
+                {s.highlight && (
+                  <div className="mt-4 pt-3 border-t border-amber-200 text-[11px] font-bold text-amber-900 flex items-center">
+                    <ShieldAlert className="w-3.5 h-3.5 mr-1 text-amber-700 shrink-0" />
+                    <span>Non-Negotiable Verification</span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+      </div>
+    </section>
+  );
+};

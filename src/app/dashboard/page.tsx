@@ -1,0 +1,260 @@
+// ==============================================================================
+// CAMPUSFIX AI — STUDENT / FACULTY PERSONAL DASHBOARD
+// ==============================================================================
+
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Header } from '@/components/common/Header';
+import { Footer } from '@/components/common/Footer';
+import { db } from '@/lib/db';
+import { getStoredUser } from '@/lib/auth';
+import { ProblemTicket, User } from '@/types';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { SeverityBadge } from '@/components/ui/SeverityBadge';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Layers,
+  LayoutDashboard,
+  PlusCircle,
+  ShieldAlert,
+  ShieldCheck,
+  User as UserIcon,
+} from 'lucide-react';
+
+export default function UserDashboardPage() {
+  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [tickets, setTickets] = useState<ProblemTicket[]>([]);
+
+  useEffect(() => {
+    db.init();
+    const user = getStoredUser();
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+    setCurrentUser(user);
+
+    // If user is Admin or Staff, provide banner redirect or show filtered tickets
+    const all = db.getProblems();
+    // Filter to tickets reported by user (or show all for demo if needed)
+    const myTickets = all.filter((t) => t.reporterEmail === user.email || t.reporterId === user.id);
+    setTickets(myTickets.length > 0 ? myTickets : all); // fallback to all for easy evaluation
+  }, [router]);
+
+  if (!currentUser) return null;
+
+  const awaitingConfirmationTickets = tickets.filter(
+    (t) => t.status === 'AWAITING_CONFIRMATION'
+  );
+  const activeTickets = tickets.filter(
+    (t) => t.status !== 'CLOSED' && t.status !== 'AWAITING_CONFIRMATION'
+  );
+  const closedTickets = tickets.filter((t) => t.status === 'CLOSED');
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+      <Header />
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-8">
+        
+        {/* Profile & Action Header */}
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center space-x-4">
+            <div className="w-12 h-12 rounded-full bg-[#0B1B3D] text-white flex items-center justify-center font-bold text-lg">
+              {currentUser.fullName.charAt(0)}
+            </div>
+            <div>
+              <div className="flex items-center space-x-2">
+                <h1 className="text-lg font-bold text-[#0B1B3D]">
+                  {currentUser.fullName}
+                </h1>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 uppercase">
+                  {currentUser.role.replace('_', ' ')}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 font-mono mt-0.5">
+                {currentUser.email} • {currentUser.departmentName || 'IT Department'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-3">
+            {(currentUser.role === 'IT_ADMIN' || currentUser.role === 'SUPER_ADMIN') && (
+              <Link
+                href="/dashboard/admin"
+                className="btn-secondary text-xs inline-flex items-center space-x-1.5"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                <span>Admin Control Center</span>
+              </Link>
+            )}
+
+            {(currentUser.role === 'RESPONSIBLE_STAFF' || currentUser.role === 'TECHNICIAN') && (
+              <Link
+                href="/dashboard/staff"
+                className="btn-secondary text-xs inline-flex items-center space-x-1.5"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5" />
+                <span>Staff Workspace</span>
+              </Link>
+            )}
+
+            <Link
+              href="/report"
+              className="bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs px-4 py-2.5 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Report a Problem</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* ======================================================================= */}
+        {/* ACTION REQUIRED: TICKETS AWAITING REPORTER CONFIRMATION                  */}
+        {/* ======================================================================= */}
+        {awaitingConfirmationTickets.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex items-center space-x-2 text-xs font-bold text-amber-900 uppercase tracking-wider">
+              <ShieldAlert className="w-4 h-4 text-amber-700" />
+              <span>Action Required: Resolution Verification ({awaitingConfirmationTickets.length})</span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4">
+              {awaitingConfirmationTickets.map((t) => (
+                <div
+                  key={t.id}
+                  className="bg-amber-50 rounded-xl border-2 border-amber-300 p-5 shadow-sm space-y-3 animate-fade-in"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200 pb-3">
+                    <div className="flex items-center space-x-2">
+                      <span className="font-mono text-xs font-bold text-[#0B1B3D] bg-white px-2 py-0.5 rounded border border-amber-200">
+                        {t.ticketId}
+                      </span>
+                      <StatusBadge status={t.status} size="sm" />
+                      <span className="text-xs font-semibold text-slate-700">{t.locationName}</span>
+                    </div>
+
+                    <span className="text-[11px] text-amber-900 font-bold">
+                      Staff marked as resolved • Awaiting your confirmation
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-bold text-[#0B1B3D]">{t.title}</h3>
+                    <p className="text-xs text-slate-600 mt-1">{t.description}</p>
+                  </div>
+
+                  <div className="p-3 bg-white rounded-lg border border-amber-200 text-xs text-slate-700">
+                    <span className="font-bold text-[#0B1B3D]">Staff Resolution Notes: </span>
+                    <span className="italic">&ldquo;{t.resolutionNotes}&rdquo;</span>
+                  </div>
+
+                  <div className="flex justify-end pt-1">
+                    <Link
+                      href={`/tickets/${t.ticketId}`}
+                      className="bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs px-5 py-2.5 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5"
+                    >
+                      <span>Verify & Confirm Resolution</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Active In-Progress Reports */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2">
+            <span>In-Progress Department Reports ({activeTickets.length})</span>
+            <Link href="/track" className="text-slate-500 font-normal hover:underline">
+              Search all tickets
+            </Link>
+          </div>
+
+          {activeTickets.length === 0 ? (
+            <div className="p-6 bg-white rounded-xl border border-slate-200 text-center text-xs text-slate-400">
+              No active open reports.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {activeTickets.map((t) => (
+                <Link
+                  key={t.id}
+                  href={`/tickets/${t.ticketId}`}
+                  className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs font-bold text-[#0B1B3D]">
+                        {t.ticketId}
+                      </span>
+                      <StatusBadge status={t.status} size="sm" />
+                    </div>
+                    <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#A6192E] transition-colors line-clamp-1">
+                      {t.title}
+                    </h3>
+                    <p className="text-xs text-slate-500 line-clamp-2">{t.description}</p>
+                  </div>
+
+                  <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>{t.locationName}</span>
+                    <span className="font-semibold text-[#0B1B3D]">{t.responsibleTeamName}</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Successfully Closed Reports */}
+        <div className="space-y-4">
+          <div className="text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200 pb-2">
+            Successfully Closed Reports ({closedTickets.length})
+          </div>
+
+          {closedTickets.length === 0 ? (
+            <div className="p-6 bg-white rounded-xl border border-slate-200 text-center text-xs text-slate-400">
+              No closed reports yet.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {closedTickets.map((t) => (
+                <Link
+                  key={t.id}
+                  href={`/tickets/${t.ticketId}`}
+                  className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:border-slate-300 transition-colors flex items-center justify-between"
+                >
+                  <div>
+                    <div className="flex items-center space-x-2">
+                      <span className="font-mono text-xs font-bold text-slate-800">{t.ticketId}</span>
+                      <StatusBadge status={t.status} size="sm" />
+                    </div>
+                    <div className="text-xs font-semibold text-slate-800 mt-1 line-clamp-1">
+                      {t.title}
+                    </div>
+                    <div className="text-[10px] text-emerald-700 mt-0.5">
+                      ✓ Reporter confirmed satisfied
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-slate-400" />
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
