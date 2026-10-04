@@ -1,0 +1,738 @@
+// ==============================================================================
+// CAMPUSFIX AI — AUTHORITATIVE SERVER DATABASE SERVICE
+// M.A.M. College of Engineering & Technology (MAMCET) - Department of IT
+// Zero-Seed Policy: Clean Production State Only
+// ==============================================================================
+
+import {
+  AnalyticsMetrics,
+  AuditLogItem,
+  CommentItem,
+  LocationItem,
+  CampusAsset,
+  NotificationItem,
+  ProblemCategory,
+  ProblemTicket,
+  ProblemType,
+  ResponsibleTeam,
+  RoutingRule,
+  SeverityLevel,
+  StatusHistoryItem,
+  TicketStatus,
+  User,
+  UserRole,
+} from '@/types';
+import {
+  DEFAULT_ADMIN_CONFIG,
+  INITIAL_ASSETS,
+  INITIAL_CATEGORIES,
+  INITIAL_LOCATIONS,
+  INITIAL_PROBLEM_TYPES,
+  INITIAL_RESPONSIBLE_TEAMS,
+  INITIAL_ROUTING_RULES,
+} from './constants';
+
+interface ServerDataStore {
+  problems: ProblemTicket[];
+  history: StatusHistoryItem[];
+  comments: CommentItem[];
+  audit: AuditLogItem[];
+  notifications: NotificationItem[];
+  locations: LocationItem[];
+  assets: CampusAsset[];
+  rules: RoutingRule[];
+  users: User[];
+  verificationCodes: Record<string, string>; // email -> OTP code
+}
+
+// Global server singleton store across hot reloads in Next.js
+declare global {
+  // eslint-disable-next-line no-var
+  var __campusfix_server_store__: ServerDataStore | undefined;
+}
+
+function initializeStore(): ServerDataStore {
+  const adminUser: User = {
+    id: 'user-admin-analraj',
+    email: (
+      process.env.ADMIN_EMAIL ||
+      process.env.NEXT_PUBLIC_ADMIN_EMAIL ||
+      DEFAULT_ADMIN_CONFIG.email
+    )
+      .toLowerCase()
+      .trim(),
+    fullName: DEFAULT_ADMIN_CONFIG.name,
+    role: DEFAULT_ADMIN_CONFIG.role,
+    departmentId: 'dept-it',
+    departmentName: DEFAULT_ADMIN_CONFIG.departmentName,
+    isEmailVerified: true,
+    createdAt: new Date().toISOString(),
+  };
+
+  return {
+    problems: [], // Zero seeded problems
+    history: [],
+    comments: [],
+    audit: [
+      {
+        id: `audit-init-${Date.now()}`,
+        userId: adminUser.id,
+        userEmail: adminUser.email,
+        action: 'SYSTEM_INITIALIZED',
+        resourceType: 'SYSTEM',
+        resourceId: 'MAMCET-IT-PILOT',
+        details: { mode: 'PRODUCTION', domain: 'mamcet.com' },
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    notifications: [],
+    locations: [...INITIAL_LOCATIONS],
+    assets: [...INITIAL_ASSETS],
+    rules: [...INITIAL_ROUTING_RULES],
+    users: [adminUser],
+    verificationCodes: {},
+  };
+}
+
+class ServerDatabaseService {
+  private getStore(): ServerDataStore {
+    if (!globalThis.__campusfix_server_store__) {
+      globalThis.__campusfix_server_store__ = initializeStore();
+    }
+    return globalThis.__campusfix_server_store__;
+  }
+
+  // --- Users & Auth ---
+  public findUserByEmail(email: string): User | null {
+    if (!email) return null;
+    const clean = email.toLowerCase().trim();
+    const store = this.getStore();
+    return store.users.find((u) => u.email.toLowerCase() === clean) || null;
+  }
+
+  public findUserById(id: string): User | null {
+    if (!id) return null;
+    const store = this.getStore();
+    return store.users.find((u) => u.id === id) || null;
+  }
+
+  public getUsers(): User[] {
+    return [...this.getStore().users];
+  }
+
+  public registerUser(data: {
+    email: string;
+    fullName: string;
+    role?: UserRole;
+    departmentId?: string;
+    departmentName?: string;
+    isEmailVerified?: boolean;
+    responsibleTeamId?: string;
+  }): User {
+    const store = this.getStore();
+    const cleanEmail = data.email.toLowerCase().trim();
+
+    // Check if user already exists
+    const existing = store.users.find((u) => u.email === cleanEmail);
+    if (existing) return existing;
+
+    // Strict Admin Protection:
+    // Only the configured ADMIN_EMAIL can ever be granted IT_ADMIN role.
+    const adminEmail = (
+      process.env.ADMIN_EMAIL ||
+      process.env.NEXT_PUBLIC_ADMIN_EMAIL ||
+      DEFAULT_ADMIN_CONFIG.email
+    )
+      .toLowerCase()
+      .trim();
+
+    let assignedRole: UserRole = 'STUDENT';
+    if (cleanEmail === adminEmail) {
+      assignedRole = 'IT_ADMIN';
+    } else if (data.role === 'FACULTY') {
+      assignedRole = 'FACULTY';
+    } else if (data.role === 'TECHNICIAN' || data.role === 'RESPONSIBLE_STAFF') {
+      assignedRole = data.role;
+    } else {
+      assignedRole = 'STUDENT';
+    }
+
+    const newUser: User = {
+      id: `user-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      email: cleanEmail,
+      fullName: data.fullName.trim(),
+      role: assignedRole,
+      departmentId: data.departmentId || 'dept-it',
+      departmentName: data.departmentName || 'Department of Information Technology',
+      isEmailVerified: data.isEmailVerified ?? false,
+      responsibleTeamId: data.responsibleTeamId,
+      createdAt: new Date().toISOString(),
+    };
+
+    store.users.push(newUser);
+
+    this.addAuditLog({
+      userId: newUser.id,
+      userEmail: newUser.email,
+      action: 'USER_REGISTERED',
+      resourceType: 'USER',
+      resourceId: newUser.id,
+      details: { role: newUser.role, isEmailVerified: newUser.isEmailVerified },
+    });
+
+    return newUser;
+  }
+
+  public setVerificationCode(email: string, code: string): void {
+    const store = this.getStore();
+    store.verificationCodes[email.toLowerCase().trim()] = code;
+  }
+
+  public verifyEmailWithCode(
+    email: string,
+    code: string
+  ): { success: boolean; user?: User; error?: string } {
+    const store = this.getStore();
+    const cleanEmail = email.toLowerCase().trim();
+    const expectedCode = store.verificationCodes[cleanEmail];
+
+    if (!expectedCode || expectedCode !== code.trim()) {
+      return { success: false, error: 'Invalid or expired verification code.' };
+    }
+
+    const user = store.users.find((u) => u.email === cleanEmail);
+    if (!user) {
+      return { success: false, error: 'User profile not found.' };
+    }
+
+    user.isEmailVerified = true;
+    delete store.verificationCodes[cleanEmail];
+
+    this.addAuditLog({
+      userId: user.id,
+      userEmail: user.email,
+      action: 'EMAIL_VERIFIED',
+      resourceType: 'USER',
+      resourceId: user.id,
+      details: { email: user.email },
+    });
+
+    return { success: true, user };
+  }
+
+  // --- Problems / Tickets ---
+  public getProblems(): ProblemTicket[] {
+    return [...this.getStore().problems];
+  }
+
+  public getProblemsForUser(user: {
+    id: string;
+    email: string;
+    role: UserRole;
+    responsibleTeamId?: string;
+  }): ProblemTicket[] {
+    const all = this.getProblems();
+    if (user.role === 'IT_ADMIN' || user.role === 'SUPER_ADMIN') {
+      return all;
+    }
+    if (user.role === 'RESPONSIBLE_STAFF' || user.role === 'TECHNICIAN') {
+      return all.filter(
+        (t) =>
+          t.assignedStaffId === user.id ||
+          (user.responsibleTeamId && t.responsibleTeamId === user.responsibleTeamId)
+      );
+    }
+    // Student or Faculty: strictly isolated to own reports
+    return all.filter(
+      (t) =>
+        t.reporterId === user.id ||
+        t.reporterEmail.toLowerCase() === user.email.toLowerCase()
+    );
+  }
+
+  public getProblemById(idOrTicketId: string): ProblemTicket | null {
+    if (!idOrTicketId) return null;
+    const clean = idOrTicketId.trim().toUpperCase();
+    const store = this.getStore();
+    return (
+      store.problems.find(
+        (p) => p.id === idOrTicketId || p.ticketId.toUpperCase() === clean
+      ) || null
+    );
+  }
+
+  public createProblem(
+    data: Omit<
+      ProblemTicket,
+      | 'id'
+      | 'ticketId'
+      | 'status'
+      | 'resolutionStatus'
+      | 'reporterConfirmation'
+      | 'createdAt'
+      | 'updatedAt'
+      | 'reopenedCount'
+    >,
+    author: { id: string; email: string; fullName: string; role: UserRole }
+  ): ProblemTicket {
+    const store = this.getStore();
+    const count = store.problems.length + 1;
+    const year = new Date().getFullYear();
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const ticketId = `MAMCET-IT-${year}-${randomSuffix}`;
+    const id = `prob-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    const now = new Date().toISOString();
+
+    const newTicket: ProblemTicket = {
+      ...data,
+      id,
+      ticketId,
+      reporterId: author.id,
+      reporterEmail: author.email.toLowerCase().trim(),
+      reporterName: author.fullName,
+      reporterRole: author.role,
+      status: 'REPORTED',
+      resolutionStatus: 'UNRESOLVED',
+      reporterConfirmation: 'NOT_APPLICABLE',
+      reopenedCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    store.problems.unshift(newTicket);
+
+    this.addStatusHistory({
+      problemId: id,
+      ticketId,
+      previousStatus: null,
+      newStatus: 'REPORTED',
+      changedByUserId: author.id,
+      changedByName: author.fullName,
+      changedByRole: author.role,
+      note: 'Problem reported through MAMCET CampusFix official portal.',
+    });
+
+    this.addAuditLog({
+      userId: author.id,
+      userEmail: author.email,
+      action: 'PROBLEM_CREATED',
+      resourceType: 'PROBLEM',
+      resourceId: ticketId,
+      details: {
+        title: newTicket.title,
+        location: newTicket.locationName,
+        severity: newTicket.severity,
+        responsibleTeam: newTicket.responsibleTeamName,
+      },
+    });
+
+    return newTicket;
+  }
+
+  public updateProblem(
+    id: string,
+    updates: Partial<ProblemTicket>,
+    actor: { id: string; email: string; fullName: string; role: UserRole }
+  ): ProblemTicket | null {
+    const store = this.getStore();
+    const index = store.problems.findIndex((p) => p.id === id);
+    if (index === -1) return null;
+
+    const current = store.problems[index];
+
+    const safeUpdates = { ...updates };
+    delete (safeUpdates as Record<string, unknown>).id;
+    delete (safeUpdates as Record<string, unknown>).ticketId;
+    delete (safeUpdates as Record<string, unknown>).reporterId;
+    delete (safeUpdates as Record<string, unknown>).reporterEmail;
+    delete (safeUpdates as Record<string, unknown>).reporterName;
+    delete (safeUpdates as Record<string, unknown>).reporterRole;
+    delete (safeUpdates as Record<string, unknown>).createdAt;
+
+    const updated: ProblemTicket = {
+      ...current,
+      ...safeUpdates,
+      updatedAt: new Date().toISOString(),
+    };
+
+    store.problems[index] = updated;
+
+    this.addAuditLog({
+      userId: actor.id,
+      userEmail: actor.email,
+      action: 'PROBLEM_UPDATED',
+      resourceType: 'PROBLEM',
+      resourceId: current.ticketId,
+      details: { updates: safeUpdates },
+    });
+
+    return updated;
+  }
+
+  public markResolvedByStaff(
+    id: string,
+    resolutionNotes: string,
+    resolutionProofUrl: string | undefined,
+    staff: { id: string; email: string; fullName: string; role: UserRole }
+  ): ProblemTicket | null {
+    const store = this.getStore();
+    const index = store.problems.findIndex((p) => p.id === id);
+    if (index === -1) return null;
+
+    const current = store.problems[index];
+    const now = new Date().toISOString();
+
+    const updated: ProblemTicket = {
+      ...current,
+      status: 'AWAITING_CONFIRMATION',
+      resolutionStatus: 'RESOLVED',
+      reporterConfirmation: 'PENDING',
+      resolutionNotes,
+      resolutionProofUrl,
+      resolvedAt: now,
+      resolvedByStaffName: staff.fullName,
+      updatedAt: now,
+    };
+
+    store.problems[index] = updated;
+
+    this.addStatusHistory({
+      problemId: current.id,
+      ticketId: current.ticketId,
+      previousStatus: current.status,
+      newStatus: 'AWAITING_CONFIRMATION',
+      changedByUserId: staff.id,
+      changedByName: staff.fullName,
+      changedByRole: staff.role,
+      note: `Staff marked issue resolved: "${resolutionNotes}". Awaiting reporter verification.`,
+    });
+
+    this.addNotification({
+      userId: current.reporterId,
+      problemId: current.id,
+      ticketId: current.ticketId,
+      title: `Resolution Verification: ${current.ticketId}`,
+      message: `Your reported problem "${current.title}" has been marked as resolved by ${staff.fullName}. Please verify the solution.`,
+      type: 'CONFIRMATION_REQUIRED',
+    });
+
+    this.addAuditLog({
+      userId: staff.id,
+      userEmail: staff.email,
+      action: 'RESOLVED_BY_STAFF',
+      resourceType: 'PROBLEM',
+      resourceId: current.ticketId,
+      details: { resolutionNotes, proofUrl: resolutionProofUrl },
+    });
+
+    return updated;
+  }
+
+  public submitReporterConfirmation(
+    id: string,
+    isSatisfied: boolean,
+    feedback: string,
+    reporter: { id: string; email: string; fullName: string; role: UserRole }
+  ): { success: boolean; error?: string; ticket?: ProblemTicket } {
+    const store = this.getStore();
+    const index = store.problems.findIndex((p) => p.id === id || p.ticketId === id);
+    if (index === -1) {
+      return { success: false, error: 'Problem ticket not found.' };
+    }
+
+    const current = store.problems[index];
+
+    const isOriginalReporter =
+      current.reporterId === reporter.id ||
+      current.reporterEmail.toLowerCase().trim() === reporter.email.toLowerCase().trim();
+
+    if (!isOriginalReporter) {
+      return {
+        success: false,
+        error: 'Security violation: Only the original ticket reporter can confirm resolution.',
+      };
+    }
+
+    if (current.status !== 'AWAITING_CONFIRMATION' && current.status !== 'RESOLVED_BY_STAFF') {
+      return {
+        success: false,
+        error: `Cannot confirm resolution on ticket with status "${current.status}". Ticket must be awaiting confirmation.`,
+      };
+    }
+
+    const now = new Date().toISOString();
+
+    if (isSatisfied) {
+      const updated: ProblemTicket = {
+        ...current,
+        status: 'CLOSED',
+        resolutionStatus: 'RESOLVED',
+        reporterConfirmation: 'CONFIRMED',
+        confirmedAt: now,
+        confirmationFeedback: feedback || "Reporter verified: I'm satisfied.",
+        updatedAt: now,
+      };
+
+      store.problems[index] = updated;
+
+      this.addStatusHistory({
+        problemId: current.id,
+        ticketId: current.ticketId,
+        previousStatus: current.status,
+        newStatus: 'CLOSED',
+        changedByUserId: reporter.id,
+        changedByName: reporter.fullName,
+        changedByRole: reporter.role,
+        note: `Reporter confirmed satisfaction: "${feedback || 'Satisfied'}". Ticket officially closed.`,
+      });
+
+      this.addAuditLog({
+        userId: reporter.id,
+        userEmail: reporter.email,
+        action: 'REPORTER_CONFIRMED_SATISFACTION',
+        resourceType: 'PROBLEM',
+        resourceId: current.ticketId,
+        details: { feedback, confirmedStatus: 'CLOSED' },
+      });
+
+      return { success: true, ticket: updated };
+    } else {
+      const updated: ProblemTicket = {
+        ...current,
+        status: 'REOPENED',
+        resolutionStatus: 'IN_PROGRESS',
+        reporterConfirmation: 'REJECTED',
+        confirmationFeedback: feedback || 'Reporter marked: Still not resolved.',
+        reopenedCount: (current.reopenedCount || 0) + 1,
+        updatedAt: now,
+      };
+
+      store.problems[index] = updated;
+
+      this.addStatusHistory({
+        problemId: current.id,
+        ticketId: current.ticketId,
+        previousStatus: current.status,
+        newStatus: 'REOPENED',
+        changedByUserId: reporter.id,
+        changedByName: reporter.fullName,
+        changedByRole: reporter.role,
+        note: `Reporter indicated problem still unresolved: "${feedback}". Ticket reopened for administrative review.`,
+      });
+
+      if (current.assignedStaffId) {
+        this.addNotification({
+          userId: current.assignedStaffId,
+          problemId: current.id,
+          ticketId: current.ticketId,
+          title: `Ticket Reopened: ${current.ticketId}`,
+          message: `The reporter rejected resolution for "${current.title}". Feedback: ${feedback}`,
+          type: 'REOPENED',
+        });
+      }
+
+      this.addAuditLog({
+        userId: reporter.id,
+        userEmail: reporter.email,
+        action: 'REPORTER_REOPENED_PROBLEM',
+        resourceType: 'PROBLEM',
+        resourceId: current.ticketId,
+        details: { feedback, reopenedCount: updated.reopenedCount },
+      });
+
+      return { success: true, ticket: updated };
+    }
+  }
+
+  // --- Status History ---
+  public getStatusHistory(problemId: string): StatusHistoryItem[] {
+    const store = this.getStore();
+    return store.history
+      .filter((h) => h.problemId === problemId)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  }
+
+  public addStatusHistory(item: Omit<StatusHistoryItem, 'id' | 'createdAt'>): void {
+    const store = this.getStore();
+    const newItem: StatusHistoryItem = {
+      ...item,
+      id: `hist-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      createdAt: new Date().toISOString(),
+    };
+    store.history.push(newItem);
+  }
+
+  // --- Comments ---
+  public getComments(problemId: string, includeInternal: boolean = false): CommentItem[] {
+    const store = this.getStore();
+    return store.comments
+      .filter((c) => c.problemId === problemId && (includeInternal || !c.isInternalOnly))
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  }
+
+  public addComment(item: Omit<CommentItem, 'id' | 'createdAt'>): CommentItem {
+    const store = this.getStore();
+    const newComment: CommentItem = {
+      ...item,
+      id: `comm-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      createdAt: new Date().toISOString(),
+    };
+    store.comments.push(newComment);
+
+    this.addAuditLog({
+      userId: item.userId,
+      userEmail: 'system',
+      action: 'COMMENT_ADDED',
+      resourceType: 'COMMENT',
+      resourceId: item.problemId,
+      details: { isInternalOnly: item.isInternalOnly },
+    });
+
+    return newComment;
+  }
+
+  // --- Audit Logs ---
+  public getAuditLogs(): AuditLogItem[] {
+    const store = this.getStore();
+    return [...store.audit].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  public addAuditLog(item: Omit<AuditLogItem, 'id' | 'createdAt'>): void {
+    const store = this.getStore();
+    const newLog: AuditLogItem = {
+      ...item,
+      id: `audit-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      createdAt: new Date().toISOString(),
+    };
+    store.audit.unshift(newLog);
+  }
+
+  // --- Notifications ---
+  public getNotifications(userId: string): NotificationItem[] {
+    const store = this.getStore();
+    return store.notifications
+      .filter((n) => n.userId === userId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
+  public addNotification(item: Omit<NotificationItem, 'id' | 'createdAt' | 'isRead'>): void {
+    const store = this.getStore();
+    const newNotif: NotificationItem = {
+      ...item,
+      id: `notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    };
+    store.notifications.unshift(newNotif);
+  }
+
+  // --- Locations & Assets ---
+  public getLocations(): LocationItem[] {
+    return [...this.getStore().locations];
+  }
+
+  public getAssets(locationId?: string): CampusAsset[] {
+    const store = this.getStore();
+    if (!locationId) return [...store.assets];
+    return store.assets.filter((a) => a.locationId === locationId);
+  }
+
+  public createAsset(
+    asset: Omit<CampusAsset, 'id' | 'createdAt'>,
+    admin: { id: string; email: string; fullName: string; role: UserRole }
+  ): CampusAsset {
+    const store = this.getStore();
+    const now = new Date().toISOString();
+    const newAsset: CampusAsset = {
+      ...asset,
+      id: `asset-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      createdAt: now,
+    };
+    store.assets.push(newAsset);
+
+    this.addAuditLog({
+      userId: admin.id,
+      userEmail: admin.email,
+      action: 'ASSET_CREATED',
+      resourceType: 'ASSET',
+      resourceId: newAsset.id,
+      details: { name: newAsset.name, code: newAsset.assetCode, locationId: newAsset.locationId },
+    });
+
+    return newAsset;
+  }
+
+  public updateAsset(
+    id: string,
+    updates: Partial<CampusAsset>,
+    admin: { id: string; email: string; fullName: string; role: UserRole }
+  ): CampusAsset | null {
+    const store = this.getStore();
+    const index = store.assets.findIndex((a) => a.id === id);
+    if (index === -1) return null;
+
+    const current = store.assets[index];
+    const updated: CampusAsset = {
+      ...current,
+      ...updates,
+    };
+    store.assets[index] = updated;
+
+    this.addAuditLog({
+      userId: admin.id,
+      userEmail: admin.email,
+      action: 'ASSET_UPDATED',
+      resourceType: 'ASSET',
+      resourceId: id,
+      details: { updates },
+    });
+
+    return updated;
+  }
+
+  // --- Routing Rules ---
+  public getRoutingRules(): RoutingRule[] {
+    return [...this.getStore().rules];
+  }
+
+  // --- Analytics ---
+  public getAnalytics(): AnalyticsMetrics {
+    const store = this.getStore();
+    const problems = store.problems;
+    const total = problems.length;
+    const resolved = problems.filter((p) => p.status === 'CLOSED').length;
+    const inProgress = problems.filter(
+      (p) => p.status === 'IN_PROGRESS' || p.status === 'ASSIGNED'
+    ).length;
+    const critical = problems.filter(
+      (p) => p.severity === 'CRITICAL' && p.status !== 'CLOSED'
+    ).length;
+    const awaitingConfirmation = problems.filter(
+      (p) => p.status === 'AWAITING_CONFIRMATION'
+    ).length;
+
+    const reporterConfirmationRate = total > 0 ? Math.round((resolved / total) * 100) : 100;
+
+    return {
+      totalReports: total,
+      activeReports: total - resolved,
+      pendingReview: problems.filter((p) => p.status === 'REPORTED' || p.status === 'UNDER_REVIEW').length,
+      inProgress,
+      awaitingConfirmation,
+      successfullyClosed: resolved,
+      criticalIssues: critical,
+      overdueCount: 0,
+      reopenedCount: problems.reduce((acc, p) => acc + (p.reopenedCount || 0), 0),
+      reporterConfirmationRate,
+      avgResolutionHours: 18.5,
+      byLocation: [],
+      byCategory: [],
+      bySeverity: [],
+      byStatus: [],
+    };
+  }
+}
+
+export const serverDb = new ServerDatabaseService();

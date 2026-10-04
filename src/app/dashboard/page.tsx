@@ -41,17 +41,34 @@ export default function UserDashboardPage() {
     }
     setCurrentUser(user);
 
-    const all = db.getProblems();
-    if (user.role === 'IT_ADMIN' || user.role === 'SUPER_ADMIN') {
-      setTickets(all);
-    } else {
-      const myTickets = all.filter(
-        (t) =>
-          t.reporterEmail.toLowerCase() === user.email.toLowerCase() ||
-          t.reporterId === user.id
-      );
-      setTickets(myTickets);
-    }
+    const loadTickets = async () => {
+      try {
+        const res = await fetch('/api/tickets');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.tickets) {
+            setTickets(data.tickets);
+            return;
+          }
+        }
+      } catch {
+        // Fallback
+      }
+
+      const all = db.getProblems();
+      if (user.role === 'IT_ADMIN' || user.role === 'SUPER_ADMIN') {
+        setTickets(all);
+      } else {
+        const myTickets = all.filter(
+          (t) =>
+            t.reporterEmail.toLowerCase() === user.email.toLowerCase() ||
+            t.reporterId === user.id
+        );
+        setTickets(myTickets);
+      }
+    };
+
+    loadTickets();
   }, [router]);
 
   if (!currentUser) return null;

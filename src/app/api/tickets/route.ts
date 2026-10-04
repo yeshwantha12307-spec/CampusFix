@@ -1,23 +1,75 @@
 // ==============================================================================
 // CAMPUSFIX AI — SERVER-SIDE PROBLEM TICKET DISPATCH & INTAKE API
 // Enforces:
-// 1. Mandatory @mamcet.com email authentication & verification
-// 2. Identity bound to authenticated session (non-manipulable)
-// 3. Asset linkage & location hierarchy validation
+// 1. Mandatory authenticated session with verified @mamcet.com domain
+// 2. Data isolation (students only view own tickets; staff views assigned; admin views all)
+// 3. Immutable reporter identity derived solely from session (Requirement 7)
 // ==============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import { validateMamcetDomain } from '@/lib/auth';
+import { getSessionFromRequest } from '@/lib/session';
+import { serverDb } from '@/lib/server-db';
+import { SeverityLevel } from '@/types';
 
+// GET /api/tickets - List authorized tickets for current authenticated user
+export async function GET(req: NextRequest) {
+  try {
+    const session = await getSessionFromRequest(req);
+    if (!session) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Authentication session required.' },
+        { status: 401 }
+      );
+    }
+
+    const tickets = serverDb.getProblemsForUser({
+      id: session.userId,
+      email: session.email,
+      role: session.role,
+      responsibleTeamId: session.responsibleTeamId,
+    });
+
+    return NextResponse.json({
+      success: true,
+      tickets,
+      count: tickets.length,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { success: false, error: 'Failed to retrieve tickets.' },
+      { status: 500 }
+    );
+  }
+}
+
+// POST /api/tickets - Create a new problem ticket with session-bound reporter identity
 export async function POST(req: NextRequest) {
   try {
+    // 1. Verify Authenticated Session
+    const session = await getSessionFromRequest(req);
+    if (!session) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Please sign in with your verified @mamcet.com account.' },
+        { status: 401 }
+      );
+    }
+
+    if (!session.email.endsWith('@mamcet.com')) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden. Access restricted to verified @mamcet.com accounts.' },
+        { status: 403 }
+      );
+    }
+
+    if (!session.isEmailVerified) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden. Account email must be verified before submitting reports.' },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const {
-      reporterId,
-      reporterName,
-      reporterEmail,
-      reporterRole,
-      isEmailVerified,
       locationId,
       locationName,
       locationType,
@@ -42,40 +94,10 @@ export async function POST(req: NextRequest) {
       responsibleTeamName,
     } = body;
 
-    // 1. Server-side Domain Validation
-    if (!reporterEmail) {
-      return NextResponse.json(
-        { success: false, error: 'Authentication required. Reporter email missing.' },
-        { status: 401 }
-      );
-    }
-
-    const domainCheck = validateMamcetDomain(reporterEmail);
-    if (!domainCheck.isValid) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: domainCheck.error || 'Access restricted to official @mamcet.com accounts.',
-        },
-        { status: 403 }
-      );
-    }
-
-    // 2. Mandatory Email Verification Check
-    if (isEmailVerified === false) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Unverified account. Please verify your @mamcet.com email before logging reports.',
-        },
-        { status: 403 }
-      );
-    }
-
-    // 3. Required Fields Validation
+    // 2. Input Validations
     if (!locationId || !locationName) {
       return NextResponse.json(
-        { success: false, error: 'Location is required.' },
+        { success: false, error: 'Location selection is required.' },
         { status: 400 }
       );
     }
@@ -87,61 +109,68 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!description || description.trim().length < 10) {
+    if (!description || typeof description !== 'string' || description.trim().length < 10) {
       return NextResponse.json(
         { success: false, error: 'Detailed description (at least 10 characters) is required.' },
         { status: 400 }
       );
     }
 
-    // 4. Generate Official Ticket ID
-    const year = new Date().getFullYear();
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const ticketId = `MAMCET-IT-${year}-${randomSuffix}`;
-    const timestamp = new Date().toISOString();
+    // Sanitize severity
+    const validSeverities: SeverityLevel[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+    const safeSeverity: SeverityLevel = validSeverities.includes(severity) ? severity : 'MEDIUM';
 
-    const newTicket = {
-      id: `ticket_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      ticketId,
-      reporterId: reporterId || 'unknown_reporter',
-      reporterName: reporterName || 'MAMCET User',
-      reporterEmail: reporterEmail.toLowerCase().trim(),
-      reporterRole: reporterRole || 'STUDENT',
-      locationId,
-      locationName,
-      locationType,
-      floorName: floorName || 'Ground Floor',
-      buildingName: buildingName || 'IT Block',
-      assetId: assetId || undefined,
-      assetName: assetName || undefined,
-      assetCode: assetCode || undefined,
-      assetType: assetType || undefined,
-      categoryId,
-      categoryName,
-      problemTypeId: problemTypeId || undefined,
-      problemTypeName: problemTypeName || undefined,
-      title: title || `${categoryName} Issue`,
-      description: description.trim(),
-      photoUrl: photoUrl || undefined,
-      severity: severity || 'MEDIUM',
-      status: 'REPORTED',
-      resolutionStatus: 'PENDING',
-      reporterConfirmation: 'PENDING',
-      aiSuggestedSeverity: aiSuggestedSeverity || severity || 'MEDIUM',
-      aiConfidence: aiConfidence || 0.85,
-      aiAnalysisNotes: aiAnalysisNotes || 'Server validated institutional report.',
-      responsibleTeamId: responsibleTeamId || 'team_it_hardware',
-      responsibleTeamName: responsibleTeamName || 'IT Systems & Hardware Team',
-      reopenedCount: 0,
-      createdAt: timestamp,
-      updatedAt: timestamp,
+    // 3. MANDATORY SECURITY REQUIREMENT 7:
+    // Reporter identity is strictly derived from the authenticated session.
+    // Client-supplied reporter values are discarded and overwritten.
+    const author = {
+      id: session.userId,
+      email: session.email,
+      fullName: session.fullName,
+      role: session.role,
     };
 
-    return NextResponse.json({
-      success: true,
-      ticket: newTicket,
-      message: 'Official problem ticket registered successfully.',
-    });
+    // 4. Create problem ticket in authoritative server database
+    const newTicket = serverDb.createProblem(
+      {
+        reporterId: author.id,
+        reporterName: author.fullName,
+        reporterEmail: author.email,
+        reporterRole: author.role,
+        locationId,
+        locationName,
+        locationType: locationType || 'CLASSROOM',
+        floorName: floorName || 'Ground Floor',
+        buildingName: buildingName || 'IT Block',
+        assetId: assetId || undefined,
+        assetName: assetName || undefined,
+        assetCode: assetCode || undefined,
+        assetType: assetType || undefined,
+        categoryId,
+        categoryName,
+        problemTypeId: problemTypeId || undefined,
+        problemTypeName: problemTypeName || undefined,
+        title: (title || `${categoryName} Issue`).trim(),
+        description: description.trim(),
+        photoUrl: photoUrl || undefined,
+        severity: safeSeverity,
+        aiSuggestedSeverity: aiSuggestedSeverity || safeSeverity,
+        aiConfidence: typeof aiConfidence === 'number' ? aiConfidence : 0.85,
+        aiAnalysisNotes: aiAnalysisNotes || 'Institutional report registered via CampusFix AI.',
+        responsibleTeamId: responsibleTeamId || 'team_it_hardware',
+        responsibleTeamName: responsibleTeamName || 'IT Systems & Hardware Team',
+      },
+      author
+    );
+
+    return NextResponse.json(
+      {
+        success: true,
+        ticket: newTicket,
+        message: 'Official problem ticket registered successfully.',
+      },
+      { status: 201 }
+    );
   } catch (error) {
     return NextResponse.json(
       { success: false, error: 'Server error processing problem report.' },

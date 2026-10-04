@@ -150,20 +150,38 @@ export default function ReportProblemPage() {
     ? INITIAL_PROBLEM_TYPES.filter((t) => t.categoryId === selectedCategory.id)
     : [];
 
-  // Handle Photo upload with 5MB validation
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle Photo upload with server validation (Section 14 & 15)
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        setError('Photo size exceeds 5MB limit. Please upload a smaller image.');
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Photo size exceeds 5MB limit. Please upload a smaller image.');
+      return;
+    }
+
+    // Try server validation endpoint
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/storage/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.url) {
+        setPhotoPreview(data.url);
         return;
       }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPhotoPreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    } catch {
+      // Fallback to local FileReader
     }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setPhotoPreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
   };
 
   // Run AI Triage Engine
@@ -207,8 +225,8 @@ export default function ReportProblemPage() {
     }, 600);
   };
 
-  // Submit Ticket with Authenticated Session Identity
-  const handleSubmitTicket = () => {
+  // Submit Ticket with Authenticated Session Identity (Section 7)
+  const handleSubmitTicket = async () => {
     if (!currentUser) {
       setError('Authentication required. Please sign in with your verified @mamcet.com email.');
       return;
@@ -229,34 +247,66 @@ export default function ReportProblemPage() {
       INITIAL_RESPONSIBLE_TEAMS.find((t) => t.id === aiResult.recommendedTeamId) ||
       INITIAL_RESPONSIBLE_TEAMS[0];
 
+    const ticketPayload = {
+      locationId: selectedLocation.id,
+      locationName: selectedLocation.name,
+      locationType: selectedLocation.locationType,
+      floorName: selectedLocation.floorName,
+      buildingName: selectedLocation.buildingName,
+      assetId: selectedAsset?.id,
+      assetName: selectedAsset?.name,
+      assetCode: selectedAsset?.assetCode,
+      assetType: selectedAsset?.assetType,
+      categoryId: selectedCategory.id,
+      categoryName: selectedCategory.name,
+      problemTypeId: selectedProblemType?.id,
+      problemTypeName: selectedProblemType?.name,
+      title: titleToUse,
+      description: description.trim(),
+      photoUrl: photoPreview || undefined,
+      severity: finalSeverity,
+      aiSuggestedSeverity: aiResult.suggestedSeverity,
+      aiConfidence: aiResult.confidenceScore,
+      aiAnalysisNotes: aiResult.reasoning,
+      responsibleTeamId: responsibleTeam.id,
+      responsibleTeamName: responsibleTeam.name,
+    };
+
+    try {
+      const res = await fetch('/api/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ticketPayload),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success && data.ticket) {
+        setCreatedTicket(data.ticket);
+        // Sync local client DB
+        db.createProblem(
+          {
+            ...ticketPayload,
+            reporterId: currentUser.id,
+            reporterName: currentUser.fullName,
+            reporterEmail: currentUser.email,
+            reporterRole: currentUser.role,
+          },
+          currentUser
+        );
+        setStep(6);
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+
     const newTicket = db.createProblem(
       {
+        ...ticketPayload,
         reporterId: currentUser.id,
         reporterName: currentUser.fullName,
         reporterEmail: currentUser.email,
         reporterRole: currentUser.role,
-        locationId: selectedLocation.id,
-        locationName: selectedLocation.name,
-        locationType: selectedLocation.locationType,
-        floorName: selectedLocation.floorName,
-        buildingName: selectedLocation.buildingName,
-        assetId: selectedAsset?.id,
-        assetName: selectedAsset?.name,
-        assetCode: selectedAsset?.assetCode,
-        assetType: selectedAsset?.assetType,
-        categoryId: selectedCategory.id,
-        categoryName: selectedCategory.name,
-        problemTypeId: selectedProblemType?.id,
-        problemTypeName: selectedProblemType?.name,
-        title: titleToUse,
-        description: description.trim(),
-        photoUrl: photoPreview || undefined,
-        severity: finalSeverity,
-        aiSuggestedSeverity: aiResult.suggestedSeverity,
-        aiConfidence: aiResult.confidenceScore,
-        aiAnalysisNotes: aiResult.reasoning,
-        responsibleTeamId: responsibleTeam.id,
-        responsibleTeamName: responsibleTeam.name,
       },
       currentUser
     );

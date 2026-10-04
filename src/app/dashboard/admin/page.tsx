@@ -78,10 +78,18 @@ export default function AdminControlCenterPage() {
   // MAIN: 'dashboard' | 'problems' | 'assignments'
   // MANAGEMENT: 'locations' | 'assets' | 'staff'
   // INSIGHTS: 'analytics' | 'notifications'
-  // SYSTEM: 'audit' | 'settings'
-  const [activeTab, setActiveTab] = useState<
-    'dashboard' | 'problems' | 'assignments' | 'locations' | 'assets' | 'staff' | 'analytics' | 'notifications' | 'audit' | 'settings'
-  >('dashboard');
+  type AdminTab =
+    | 'dashboard'
+    | 'problems'
+    | 'assignments'
+    | 'locations'
+    | 'assets'
+    | 'staff'
+    | 'analytics'
+    | 'notifications'
+    | 'audit'
+    | 'settings';
+  const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
 
   // Mobile drawer open state
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -123,7 +131,7 @@ export default function AdminControlCenterPage() {
   const [newAssetStatus, setNewAssetStatus] = useState<CampusAsset['status']>('OPERATIONAL');
   const [newAssetNotes, setNewAssetNotes] = useState('');
 
-  const loadData = () => {
+  const loadData = async () => {
     db.init();
     const user = getStoredUser();
     if (!user) {
@@ -140,10 +148,39 @@ export default function AdminControlCenterPage() {
     setCurrentUser(user);
     setIsAuthChecking(false);
 
-    const prList = db.getProblems();
-    setProblems(prList);
-    setAnalytics(db.getAnalytics());
-    setAuditLogs(db.getAuditLogs());
+    try {
+      const [tRes, mRes, aRes] = await Promise.all([
+        fetch('/api/tickets'),
+        fetch('/api/admin/metrics'),
+        fetch('/api/admin/audit-logs'),
+      ]);
+
+      if (tRes.ok) {
+        const tData = await tRes.json();
+        if (tData.tickets) setProblems(tData.tickets);
+      } else {
+        setProblems(db.getProblems());
+      }
+
+      if (mRes.ok) {
+        const mData = await mRes.json();
+        if (mData.analytics) setAnalytics(mData.analytics);
+      } else {
+        setAnalytics(db.getAnalytics());
+      }
+
+      if (aRes.ok) {
+        const aData = await aRes.json();
+        if (aData.logs) setAuditLogs(aData.logs);
+      } else {
+        setAuditLogs(db.getAuditLogs());
+      }
+    } catch {
+      setProblems(db.getProblems());
+      setAnalytics(db.getAnalytics());
+      setAuditLogs(db.getAuditLogs());
+    }
+
     setLocations(db.getLocations());
     setAssets(db.getAssets());
     setRoutingRules(db.getRoutingRules());
@@ -163,13 +200,18 @@ export default function AdminControlCenterPage() {
     loadData();
   }, [router]);
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore network errors
+    }
     setStoredUser(null);
     router.push('/login');
   };
 
   // Quick Assignment Submission
-  const handleAssignSubmit = (e: React.FormEvent) => {
+  const handleAssignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTicketForAssign || !currentUser) return;
 
@@ -185,6 +227,16 @@ export default function AdminControlCenterPage() {
       severity: overrideSeverityVal,
     };
 
+    try {
+      await fetch(`/api/tickets/${selectedTicketForAssign.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      });
+    } catch {
+      // Fallback
+    }
+
     db.updateProblem(selectedTicketForAssign.id, updates, currentUser);
     setSelectedTicketForAssign(null);
     loadData();
@@ -192,23 +244,37 @@ export default function AdminControlCenterPage() {
   };
 
   // Add Asset Submission
-  const handleAddAssetSubmit = (e: React.FormEvent) => {
+  const handleAddAssetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser || !newAssetName.trim() || !newAssetLocationId) return;
 
     const loc = locations.find((l) => l.id === newAssetLocationId);
     if (!loc) return;
 
-    const newAsset = db.addAsset({
+    const assetPayload = {
       name: newAssetName.trim(),
       assetCode: newAssetCode.trim() || undefined,
       locationId: loc.id,
-      locationName: loc.name,
-      floorName: loc.floorName,
-      buildingName: loc.buildingName,
       assetType: newAssetType,
       status: newAssetStatus,
       notes: newAssetNotes.trim() || undefined,
+    };
+
+    try {
+      await fetch('/api/admin/assets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(assetPayload),
+      });
+    } catch {
+      // Fallback
+    }
+
+    const newAsset = db.addAsset({
+      ...assetPayload,
+      locationName: loc.name,
+      floorName: loc.floorName,
+      buildingName: loc.buildingName,
     });
 
     setIsAddAssetModalOpen(false);
@@ -345,7 +411,7 @@ export default function AdminControlCenterPage() {
                   return (
                     <button
                       key={item.id}
-                      onClick={() => setActiveTab(item.id as any)}
+                      onClick={() => setActiveTab(item.id as AdminTab)}
                       className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all group ${
                         isActive
                           ? 'bg-[#A6192E] text-white shadow-xs'
@@ -451,7 +517,7 @@ export default function AdminControlCenterPage() {
                         <button
                           key={item.id}
                           onClick={() => {
-                            setActiveTab(item.id as any);
+                            setActiveTab(item.id as AdminTab);
                             setMobileSidebarOpen(false);
                           }}
                           className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold ${

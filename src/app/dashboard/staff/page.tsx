@@ -44,24 +44,57 @@ export default function StaffWorkspacePage() {
     }
     setCurrentUser(user);
 
-    const all = db.getProblems();
-    // Filter tickets assigned to staff or matching their responsible team
-    const relevant = all.filter(
-      (t) =>
-        t.assignedStaffId === user.id ||
-        (user.responsibleTeamId && t.responsibleTeamId === user.responsibleTeamId) ||
-        user.role === 'IT_ADMIN' ||
-        user.role === 'SUPER_ADMIN'
-    );
-    setTickets(relevant);
+    const fetchTickets = async () => {
+      try {
+        const res = await fetch('/api/tickets');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.tickets) {
+            setTickets(data.tickets);
+            return;
+          }
+        }
+      } catch {
+        // Fallback
+      }
+
+      const all = db.getProblems();
+      const relevant = all.filter(
+        (t) =>
+          t.assignedStaffId === user.id ||
+          (user.responsibleTeamId && t.responsibleTeamId === user.responsibleTeamId) ||
+          user.role === 'IT_ADMIN' ||
+          user.role === 'SUPER_ADMIN'
+      );
+      setTickets(relevant);
+    };
+
+    fetchTickets();
   };
 
   useEffect(() => {
     loadData();
   }, [router]);
 
-  const handleStartWork = (ticketId: string) => {
+  const handleStartWork = async (ticketId: string) => {
     if (!currentUser) return;
+
+    try {
+      const res = await fetch(`/api/tickets/${ticketId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'START_WORK', status: 'IN_PROGRESS' }),
+      });
+      if (res.ok) {
+        loadData();
+        setNotification('Work started! Ticket updated to In Progress.');
+        db.updateProblem(ticketId, { status: 'IN_PROGRESS' }, currentUser);
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+
     db.updateProblem(
       ticketId,
       {
@@ -76,9 +109,39 @@ export default function StaffWorkspacePage() {
     setNotification('Work started! Ticket updated to In Progress.');
   };
 
-  const handleMarkResolved = (e: React.FormEvent) => {
+  const handleMarkResolved = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTicket || !currentUser || !resolutionNotes.trim()) return;
+
+    try {
+      const res = await fetch(`/api/tickets/${selectedTicket.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'MARK_RESOLVED',
+          resolutionNotes: resolutionNotes.trim(),
+          resolutionProofUrl: resolutionProofUrl.trim() || undefined,
+        }),
+      });
+      if (res.ok) {
+        db.markResolvedByStaff(
+          selectedTicket.id,
+          resolutionNotes.trim(),
+          resolutionProofUrl.trim() || undefined,
+          currentUser
+        );
+        setSelectedTicket(null);
+        setResolutionNotes('');
+        setResolutionProofUrl('');
+        loadData();
+        setNotification(
+          'Work marked as resolved! Ticket is now AWAITING REPORTER CONFIRMATION (Not closed).'
+        );
+        return;
+      }
+    } catch {
+      // Fallback
+    }
 
     db.markResolvedByStaff(
       selectedTicket.id,

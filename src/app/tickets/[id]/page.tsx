@@ -60,26 +60,82 @@ export default function TicketDetailPage() {
   const [commentText, setCommentText] = useState('');
   const [isInternalComment, setIsInternalComment] = useState(false);
 
+  const [accessDenied, setAccessDenied] = useState(false);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const loadData = () => {
+  const loadData = async () => {
     db.init();
     const user = getStoredUser();
     setCurrentUser(user);
 
-    if (idOrTicketId) {
-      const found = db.getProblemById(idOrTicketId);
-      if (found) {
-        setTicket(found);
-        setHistory(db.getStatusHistory(found.id));
-        setComments(db.getComments(found.id));
+    if (!idOrTicketId) return;
+
+    try {
+      const res = await fetch(`/api/tickets/${idOrTicketId}`);
+      if (res.status === 403) {
+        setAccessDenied(true);
+        return;
       }
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ticket) {
+          setTicket(data.ticket);
+          setHistory(data.history || []);
+          setComments(data.comments || []);
+          return;
+        }
+      }
+    } catch {
+      // Fallback to local DB with strict permission check
+    }
+
+    const found = db.getProblemById(idOrTicketId);
+    if (found) {
+      if (user) {
+        const isReporter =
+          found.reporterId === user.id ||
+          found.reporterEmail.toLowerCase() === user.email.toLowerCase();
+        const isAdmin = user.role === 'IT_ADMIN' || user.role === 'SUPER_ADMIN';
+        const isAssignedStaff =
+          found.assignedStaffId === user.id ||
+          (user.responsibleTeamId && found.responsibleTeamId === user.responsibleTeamId);
+
+        if (!isReporter && !isAdmin && !isAssignedStaff) {
+          setAccessDenied(true);
+          return;
+        }
+      } else {
+        setAccessDenied(true);
+        return;
+      }
+      setTicket(found);
+      setHistory(db.getStatusHistory(found.id));
+      setComments(db.getComments(found.id));
     }
   };
 
   useEffect(() => {
     loadData();
   }, [idOrTicketId]);
+
+  if (accessDenied) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+        <Header />
+        <main className="flex-1 max-w-4xl mx-auto px-4 py-16 text-center">
+          <ShieldAlert className="w-12 h-12 text-[#A6192E] mx-auto mb-3" />
+          <h2 className="text-xl font-bold text-[#0B1B3D]">Access Restricted</h2>
+          <p className="text-xs text-slate-500 mt-1 mb-6">
+            Institutional Data Isolation: You do not have permission to access another user&apos;s problem report.
+          </p>
+          <Link href="/dashboard" className="btn-secondary text-xs">
+            Return to Dashboard
+          </Link>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!ticket) {
     return (
@@ -103,7 +159,8 @@ export default function TicketDetailPage() {
   // Permission evaluations
   const isReporter =
     currentUser &&
-    (currentUser.id === ticket.reporterId || currentUser.email === ticket.reporterEmail);
+    (currentUser.id === ticket.reporterId ||
+      currentUser.email.toLowerCase() === ticket.reporterEmail.toLowerCase());
 
   const isAdmin =
     currentUser && (currentUser.role === 'IT_ADMIN' || currentUser.role === 'SUPER_ADMIN');
@@ -115,8 +172,43 @@ export default function TicketDetailPage() {
       currentUser.id === ticket.assignedStaffId);
 
   // 1. REPORTER CONFIRMATION ACTIONS (MANDATORY RULE)
-  const handleReporterConfirmation = (isSatisfied: boolean) => {
+  const handleReporterConfirmation = async (isSatisfied: boolean) => {
     if (!currentUser) return;
+
+    try {
+      const res = await fetch('/api/tickets/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ticketId: ticket.id,
+          isSatisfied,
+          feedback: confirmationFeedback,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success && data.ticket) {
+        setTicket(data.ticket);
+        setHistory(db.getStatusHistory(data.ticket.id));
+        setConfirmationFeedback('');
+        setNotification({
+          type: 'success',
+          message: isSatisfied
+            ? 'Thank you! You confirmed the resolution. Ticket has been officially closed.'
+            : 'Ticket marked as Still Not Resolved. It has been reopened for administrative review.',
+        });
+        db.submitReporterConfirmation(ticket.id, isSatisfied, confirmationFeedback, currentUser);
+        return;
+      } else if (!res.ok) {
+        setNotification({
+          type: 'error',
+          message: data.error || 'Failed to submit confirmation.',
+        });
+        return;
+      }
+    } catch {
+      // Fallback to local
+    }
 
     const result = db.submitReporterConfirmation(
       ticket.id,
@@ -144,11 +236,38 @@ export default function TicketDetailPage() {
   };
 
   // 2. STAFF WORKFLOW: MARK RESOLVED (DOES NOT CLOSE TICKET)
-  const handleStaffMarkResolved = (e: React.FormEvent) => {
+  const handleStaffMarkResolved = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser || !staffResolutionNotes.trim()) {
       setNotification({ type: 'error', message: 'Please provide resolution notes describing repairs.' });
       return;
+    }
+
+    try {
+      const res = await fetch(`/api/tickets/${ticket.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'MARK_RESOLVED',
+          resolutionNotes: staffResolutionNotes.trim(),
+          resolutionProofUrl: staffProofUrl.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.ticket) {
+        setTicket(data.ticket);
+        setHistory(db.getStatusHistory(data.ticket.id));
+        setStaffResolutionNotes('');
+        setStaffProofUrl('');
+        setNotification({
+          type: 'success',
+          message: 'Marked as resolved by staff! Ticket status is now AWAITING REPORTER CONFIRMATION.',
+        });
+        db.markResolvedByStaff(ticket.id, staffResolutionNotes.trim(), staffProofUrl.trim() || undefined, currentUser);
+        return;
+      }
+    } catch {
+      // Fallback
     }
 
     const updated = db.markResolvedByStaff(
@@ -171,8 +290,29 @@ export default function TicketDetailPage() {
   };
 
   // 3. STAFF WORKFLOW: START WORK
-  const handleStartWork = () => {
+  const handleStartWork = async () => {
     if (!currentUser) return;
+    try {
+      const res = await fetch(`/api/tickets/${ticket.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'START_WORK',
+          status: 'IN_PROGRESS',
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.ticket) {
+        setTicket(data.ticket);
+        setHistory(db.getStatusHistory(data.ticket.id));
+        setNotification({ type: 'success', message: 'Work started! Status updated to In Progress.' });
+        db.updateProblem(ticket.id, { status: 'IN_PROGRESS' }, currentUser);
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+
     const updated = db.updateProblem(
       ticket.id,
       {
@@ -191,9 +331,30 @@ export default function TicketDetailPage() {
   };
 
   // 4. ADD COMMENT
-  const handleAddComment = (e: React.FormEvent) => {
+  const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser || !commentText.trim()) return;
+
+    try {
+      const res = await fetch(`/api/tickets/${ticket.id}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          comment: commentText.trim(),
+          isInternalOnly: isInternalComment,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.comment) {
+        setComments((prev) => [...prev, data.comment]);
+        setCommentText('');
+        setNotification({ type: 'success', message: 'Note added to ticket history.' });
+        db.addComment(ticket.id, commentText.trim(), isInternalComment, currentUser);
+        return;
+      }
+    } catch {
+      // Fallback
+    }
 
     db.addComment(ticket.id, commentText.trim(), isInternalComment, currentUser);
     setComments(db.getComments(ticket.id));

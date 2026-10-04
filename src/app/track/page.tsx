@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
 import { db } from '@/lib/db';
+import { getStoredUser } from '@/lib/auth';
 import { ProblemTicket } from '@/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
@@ -22,29 +23,48 @@ export default function TrackReportPage() {
 
   useEffect(() => {
     db.init();
-    const list = db.getProblems();
-    setAllProblems(list);
-    setFilteredProblems(list.slice(0, 6)); // initial preview
+    const user = getStoredUser();
+    if (user) {
+      const list = db.getProblems();
+      const authorizedTickets = list.filter(
+        (p) =>
+          p.reporterId === user.id ||
+          p.reporterEmail.toLowerCase() === user.email.toLowerCase() ||
+          user.role === 'IT_ADMIN' ||
+          user.role === 'SUPER_ADMIN' ||
+          user.role === 'RESPONSIBLE_STAFF' ||
+          user.role === 'TECHNICIAN'
+      );
+      setAllProblems(authorizedTickets);
+      setFilteredProblems(authorizedTickets.slice(0, 6));
+    } else {
+      setAllProblems([]);
+      setFilteredProblems([]);
+    }
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     setSearched(true);
-    const q = query.trim().toLowerCase();
+    const q = query.trim().toUpperCase();
     if (!q) {
       setFilteredProblems(allProblems.slice(0, 6));
       return;
     }
 
-    const res = allProblems.filter(
-      (p) =>
-        p.ticketId.toLowerCase().includes(q) ||
-        p.title.toLowerCase().includes(q) ||
-        p.locationName.toLowerCase().includes(q) ||
-        p.categoryName.toLowerCase().includes(q) ||
-        p.reporterEmail.toLowerCase().includes(q)
-    );
-    setFilteredProblems(res);
+    // Lookup by exact Ticket ID
+    const found = db.getProblemById(q);
+    if (found) {
+      setFilteredProblems([found]);
+    } else {
+      const res = allProblems.filter(
+        (p) =>
+          p.ticketId.toUpperCase().includes(q) ||
+          p.locationName.toUpperCase().includes(q) ||
+          p.title.toUpperCase().includes(q)
+      );
+      setFilteredProblems(res);
+    }
   };
 
   return (

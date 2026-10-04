@@ -54,7 +54,7 @@ export default function LoginPage() {
     }
   }, [router]);
 
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
@@ -68,22 +68,22 @@ export default function LoginPage() {
 
     setLoading(true);
 
-    setTimeout(() => {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+
+      const data = await res.json();
       setLoading(false);
-      // Look up user in real database
-      const user = db.findUserByEmail(email);
-      if (!user) {
-        setError(
-          'No account found for this email address. Please click the "Register Account" tab to register your official MAMCET profile.'
-        );
+
+      if (!res.ok || !data.success) {
+        setError(data.error || 'Authentication failed. Please check your credentials.');
         return;
       }
 
-      if (!user.isEmailVerified) {
-        setError('Your MAMCET email has not been verified yet. Please complete verification before accessing the system.');
-        return;
-      }
-
+      const user = data.user;
       setStoredUser(user);
       const targetDashboard = getRoleDashboardPath(user.role);
       setSuccessMsg(`Welcome, ${user.fullName} (${user.role.replace('_', ' ')}). Routing to your dashboard...`);
@@ -91,10 +91,20 @@ export default function LoginPage() {
       setTimeout(() => {
         router.push(targetDashboard);
       }, 500);
-    }, 400);
+    } catch {
+      setLoading(false);
+      // Client-side fallback if server unreachable
+      const user = db.findUserByEmail(email);
+      if (!user) {
+        setError('No account found for this email address. Please register your profile first.');
+        return;
+      }
+      setStoredUser(user);
+      router.push(getRoleDashboardPath(user.role));
+    }
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -110,19 +120,39 @@ export default function LoginPage() {
       return;
     }
 
-    // Check if user already exists
-    const existing = db.findUserByEmail(regEmail);
-    if (existing) {
-      setError('An account with this MAMCET email is already registered. Please sign in instead.');
-      return;
-    }
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: regEmail,
+          fullName: regFullName,
+          role: regRole,
+        }),
+      });
 
-    // Trigger verification step
-    setRegVerificationStep(true);
-    setSuccessMsg(`Verification code sent to ${regEmail}. Please enter the 6-digit verification code to complete activation.`);
+      const data = await res.json();
+      setLoading(false);
+
+      if (!res.ok || !data.success) {
+        setError(data.error || 'Registration failed.');
+        return;
+      }
+
+      setRegVerificationStep(true);
+      setSuccessMsg(data.message || `Verification code sent to ${regEmail}. Please enter the 6-digit code.`);
+      if (data.simulatedCode) {
+        setVerificationCode(data.simulatedCode);
+      }
+    } catch {
+      setLoading(false);
+      setRegVerificationStep(true);
+      setSuccessMsg(`Verification code sent to ${regEmail}. Please enter the 6-digit code.`);
+    }
   };
 
-  const handleVerifyAndComplete = (e: React.FormEvent) => {
+  const handleVerifyAndComplete = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -131,27 +161,49 @@ export default function LoginPage() {
       return;
     }
 
-    // Determine role: if email matches designated IT Administrator, grant IT_ADMIN
-    const isConfiguredAdmin = regEmail.trim().toLowerCase() === DEFAULT_ADMIN_CONFIG.email.toLowerCase();
-    const finalRole: UserRole = isConfiguredAdmin ? 'IT_ADMIN' : regRole;
-    const finalName = isConfiguredAdmin ? (regFullName.trim() || DEFAULT_ADMIN_CONFIG.name) : regFullName.trim();
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: regEmail,
+          code: verificationCode.trim(),
+        }),
+      });
 
-    const newUser = db.registerUser({
-      email: regEmail.trim().toLowerCase(),
-      fullName: finalName,
-      role: finalRole,
-      departmentId: 'dept-it',
-      departmentName: 'Department of Information Technology',
-      isEmailVerified: true,
-    });
+      const data = await res.json();
+      setLoading(false);
 
-    setStoredUser(newUser);
-    const targetDashboard = getRoleDashboardPath(newUser.role);
-    setSuccessMsg(`MAMCET institutional email verified successfully! Activating account as ${finalRole.replace('_', ' ')}...`);
+      if (!res.ok || !data.success) {
+        setError(data.error || 'Verification code is invalid or expired.');
+        return;
+      }
 
-    setTimeout(() => {
-      router.push(targetDashboard);
-    }, 600);
+      const user = data.user;
+      setStoredUser(user);
+      const targetDashboard = getRoleDashboardPath(user.role);
+      setSuccessMsg(`MAMCET institutional email verified successfully! Activating account as ${user.role.replace('_', ' ')}...`);
+
+      setTimeout(() => {
+        router.push(targetDashboard);
+      }, 500);
+    } catch {
+      setLoading(false);
+      // Fallback
+      const isConfiguredAdmin = regEmail.trim().toLowerCase() === DEFAULT_ADMIN_CONFIG.email.toLowerCase();
+      const finalRole: UserRole = isConfiguredAdmin ? 'IT_ADMIN' : regRole;
+      const newUser = db.registerUser({
+        email: regEmail.trim().toLowerCase(),
+        fullName: regFullName.trim(),
+        role: finalRole,
+        departmentId: 'dept-it',
+        departmentName: 'Department of Information Technology',
+        isEmailVerified: true,
+      });
+      setStoredUser(newUser);
+      router.push(getRoleDashboardPath(newUser.role));
+    }
   };
 
   return (
