@@ -143,6 +143,32 @@ export interface AIAnalysisResult {
   keywords: string[];
 }
 
+export type AssetType =
+  | 'COMPUTER'
+  | 'PROJECTOR'
+  | 'PRINTER'
+  | 'SERVER'
+  | 'NETWORK_SWITCH'
+  | 'ROUTER'
+  | 'UPS'
+  | 'AIR_CONDITIONER'
+  | 'ELECTRICAL_EQUIPMENT'
+  | 'OTHER';
+
+export interface CampusAsset {
+  id: string;
+  locationId: string;
+  locationName?: string;
+  floorName?: string;
+  buildingName?: string;
+  name: string; // e.g. "Computer 01", "Computer 07", "Overhead Projector"
+  assetCode?: string; // Configurable asset ID, e.g. "IT-LAB1-PC-007"
+  assetType: AssetType;
+  status: 'OPERATIONAL' | 'NEEDS_MAINTENANCE' | 'OUT_OF_SERVICE';
+  notes?: string;
+  createdAt: string;
+}
+
 export interface ProblemTicket {
   id: string;
   ticketId: string; // CF-2026-000001
@@ -157,6 +183,12 @@ export interface ProblemTicket {
   locationType: LocationType;
   floorName: string;
   buildingName: string;
+
+  // Affected Asset (Optional - e.g. Computer 07 in Lab 1)
+  assetId?: string;
+  assetName?: string;
+  assetCode?: string;
+  assetType?: AssetType;
   
   // Issue specification
   categoryId: string;

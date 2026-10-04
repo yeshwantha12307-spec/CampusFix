@@ -37,6 +37,8 @@ import {
   ThumbsUp,
   User as UserIcon,
   Wrench,
+  MapPin,
+  Monitor,
 } from 'lucide-react';
 import { StatusBadge, DualStatusIndicator } from '@/components/ui/StatusBadge';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
@@ -262,6 +264,25 @@ export default function TicketDetailPage() {
               <h1 className="text-lg sm:text-xl font-bold text-slate-900 mt-1">
                 {ticket.title}
               </h1>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 mt-2">
+                <div className="flex items-center text-slate-700">
+                  <MapPin className="w-3.5 h-3.5 text-[#A6192E] mr-1 shrink-0" />
+                  <span className="font-semibold">
+                    {ticket.buildingName} → {ticket.floorName} → {ticket.locationName}
+                  </span>
+                </div>
+                {ticket.assetName && (
+                  <div className="inline-flex items-center text-[#0B1B3D] bg-red-50 px-2 py-0.5 rounded border border-red-200">
+                    <Monitor className="w-3.5 h-3.5 text-[#A6192E] mr-1 shrink-0" />
+                    <span className="font-bold">Affected Asset: {ticket.assetName}</span>
+                    {ticket.assetCode && (
+                      <span className="font-mono text-[10px] text-slate-500 ml-1">
+                        ({ticket.assetCode})
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="text-right text-xs text-slate-500">
@@ -667,6 +688,21 @@ export default function TicketDetailPage() {
                     {ticket.floorName}, {ticket.buildingName}
                   </span>
                 </div>
+
+                {ticket.assetName && (
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Affected Asset</span>
+                    <span className="font-bold text-[#0B1B3D] flex items-center gap-1.5 mt-0.5">
+                      <Monitor className="w-3.5 h-3.5 text-[#A6192E]" />
+                      {ticket.assetName}
+                    </span>
+                    {ticket.assetCode && (
+                      <span className="text-[10px] text-slate-500 font-mono block mt-0.5">
+                        Asset ID: {ticket.assetCode}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">Category</span>

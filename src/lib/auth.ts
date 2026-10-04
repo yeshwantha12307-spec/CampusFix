@@ -99,3 +99,29 @@ export function setStoredUser(user: User | null): void {
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
   }
 }
+
+/**
+ * Automatic role-based login routing (Section 4)
+ */
+export function getRoleDashboardPath(role: UserRole): string {
+  switch (role) {
+    case 'IT_ADMIN':
+    case 'SUPER_ADMIN':
+      return '/dashboard/admin';
+    case 'TECHNICIAN':
+    case 'RESPONSIBLE_STAFF':
+      return '/dashboard/staff';
+    case 'STUDENT':
+    case 'FACULTY':
+    default:
+      return '/dashboard';
+  }
+}
+
+/**
+ * Checks if user is active, verified, and strictly on @mamcet.com domain
+ */
+export function isUserVerified(user: User | null): boolean {
+  if (!user) return false;
+  return user.isEmailVerified === true && validateMamcetDomain(user.email).isValid;
+}

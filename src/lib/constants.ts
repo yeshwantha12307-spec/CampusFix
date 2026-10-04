@@ -9,11 +9,25 @@ import {
   Building,
   Floor,
   LocationItem,
+  CampusAsset,
+  AssetType,
   ProblemCategory,
   ProblemType,
   ResponsibleTeam,
   RoutingRule,
 } from '@/types';
+
+// ==============================================================================
+// 0. IT ADMINISTRATION CONFIGURATION (Analraj - IT_ADMIN)
+// Dedicated official MAMCET IT Administrator
+// ==============================================================================
+export const DEFAULT_ADMIN_CONFIG = {
+  name: 'Analraj',
+  role: 'IT_ADMIN' as const,
+  departmentName: 'Department of Information Technology',
+  // Official MAMCET email is configurable; uses secure environment setting or institutional placeholder
+  email: process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'analraj@mamcet.com',
+};
 
 export const INSTITUTION = {
   name: 'M.A.M. College of Engineering & Technology',
@@ -232,6 +246,90 @@ export const INITIAL_LOCATIONS: LocationItem[] = [
   },
 ];
 
+// ==============================================================================
+// 1.2 DATABASE-DRIVEN CAMPUS ASSETS (Section 6 & 8)
+// Database-driven assets for IT Labs and Academic Classrooms
+// Configurable asset names and codes; admin can add, edit, or configure.
+// ==============================================================================
+export const INITIAL_ASSETS: CampusAsset[] = [
+  // Lab 1 Workstations (Computer 01 - Computer 20)
+  ...Array.from({ length: 20 }, (_, i) => {
+    const num = String(i + 1).padStart(2, '0');
+    return {
+      id: `asset-lab1-pc-${num}`,
+      locationId: 'loc-g-lab-1',
+      locationName: 'Lab 1',
+      name: `Computer ${num}`,
+      assetCode: `IT-LAB1-PC-${num}`,
+      assetType: 'COMPUTER' as AssetType,
+      status: 'OPERATIONAL' as const,
+      createdAt: new Date().toISOString(),
+    };
+  }),
+
+  // Lab 2 Workstations (Computer 01 - Computer 20)
+  ...Array.from({ length: 20 }, (_, i) => {
+    const num = String(i + 1).padStart(2, '0');
+    return {
+      id: `asset-lab2-pc-${num}`,
+      locationId: 'loc-g-lab-2',
+      locationName: 'Lab 2',
+      name: `Computer ${num}`,
+      assetCode: `IT-LAB2-PC-${num}`,
+      assetType: 'COMPUTER' as AssetType,
+      status: 'OPERATIONAL' as const,
+      createdAt: new Date().toISOString(),
+    };
+  }),
+
+  // Lab 3 Workstations (Computer 01 - Computer 20)
+  ...Array.from({ length: 20 }, (_, i) => {
+    const num = String(i + 1).padStart(2, '0');
+    return {
+      id: `asset-lab3-pc-${num}`,
+      locationId: 'loc-g-lab-3',
+      locationName: 'Lab 3',
+      name: `Computer ${num}`,
+      assetCode: `IT-LAB3-PC-${num}`,
+      assetType: 'COMPUTER' as AssetType,
+      status: 'OPERATIONAL' as const,
+      createdAt: new Date().toISOString(),
+    };
+  }),
+
+  // Classroom Teaching Equipment Assets
+  {
+    id: 'asset-class1-proj',
+    locationId: 'loc-1-class-1',
+    locationName: 'Classroom 1',
+    name: 'Ceiling Projector & Screen',
+    assetCode: 'IT-CR1-AV-01',
+    assetType: 'PROJECTOR' as AssetType,
+    status: 'OPERATIONAL',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 'asset-class2-proj',
+    locationId: 'loc-1-class-2',
+    locationName: 'Classroom 2',
+    name: 'Ceiling Projector & Screen',
+    assetCode: 'IT-CR2-AV-01',
+    assetType: 'PROJECTOR' as AssetType,
+    status: 'OPERATIONAL',
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: 'asset-class3-proj',
+    locationId: 'loc-1-class-3',
+    locationName: 'Classroom 3',
+    name: 'Ceiling Projector & Screen',
+    assetCode: 'IT-CR3-AV-01',
+    assetType: 'PROJECTOR' as AssetType,
+    status: 'OPERATIONAL',
+    createdAt: new Date().toISOString(),
+  },
+];
+
 // Responsible Teams (Maintenance & Institutional departments)
 export const INITIAL_RESPONSIBLE_TEAMS: ResponsibleTeam[] = [
   {
@@ -349,11 +447,16 @@ export const INITIAL_CATEGORIES: ProblemCategory[] = [
 
 // Problem Types mapped to categories
 export const INITIAL_PROBLEM_TYPES: ProblemType[] = [
-  // Computer
-  { id: 'type-pc-boot', categoryId: 'cat-computer', name: 'PC Not Powering On / Boot Failure', defaultSeverity: 'MEDIUM', estimatedResolutionHours: 12 },
-  { id: 'type-monitor-blank', categoryId: 'cat-computer', name: 'Monitor Display Blank / Glitching', defaultSeverity: 'LOW', estimatedResolutionHours: 24 },
-  { id: 'type-peripheral-fault', categoryId: 'cat-computer', name: 'Keyboard / Mouse Not Responding', defaultSeverity: 'LOW', estimatedResolutionHours: 24 },
-  { id: 'type-os-crash', categoryId: 'cat-computer', name: 'OS Error / Software Freeze', defaultSeverity: 'MEDIUM', estimatedResolutionHours: 12 },
+  // Computer / Workstation (Section 7 Exact Requirements)
+  { id: 'type-pc-power', categoryId: 'cat-computer', name: 'Computer not powering on', defaultSeverity: 'MEDIUM', estimatedResolutionHours: 12 },
+  { id: 'type-pc-monitor', categoryId: 'cat-computer', name: 'Monitor issue', defaultSeverity: 'LOW', estimatedResolutionHours: 24 },
+  { id: 'type-pc-keyboard', categoryId: 'cat-computer', name: 'Keyboard issue', defaultSeverity: 'LOW', estimatedResolutionHours: 24 },
+  { id: 'type-pc-mouse', categoryId: 'cat-computer', name: 'Mouse issue', defaultSeverity: 'LOW', estimatedResolutionHours: 24 },
+  { id: 'type-pc-network-lan', categoryId: 'cat-computer', name: 'Network/LAN issue', defaultSeverity: 'MEDIUM', estimatedResolutionHours: 12 },
+  { id: 'type-pc-usb', categoryId: 'cat-computer', name: 'USB issue', defaultSeverity: 'LOW', estimatedResolutionHours: 24 },
+  { id: 'type-pc-os', categoryId: 'cat-computer', name: 'Operating system/software issue', defaultSeverity: 'MEDIUM', estimatedResolutionHours: 12 },
+  { id: 'type-pc-performance', categoryId: 'cat-computer', name: 'Slow performance', defaultSeverity: 'LOW', estimatedResolutionHours: 24 },
+  { id: 'type-pc-ups', categoryId: 'cat-computer', name: 'Power/UPS issue', defaultSeverity: 'HIGH', estimatedResolutionHours: 6 },
 
   // Network
   { id: 'type-lan-disconnect', categoryId: 'cat-network', name: 'LAN Cable Broken / No Connection', defaultSeverity: 'MEDIUM', estimatedResolutionHours: 12 },

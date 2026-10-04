@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { INSTITUTION } from '@/lib/constants';
-import { getStoredUser, setStoredUser } from '@/lib/auth';
+import { getStoredUser, setStoredUser, getRoleDashboardPath } from '@/lib/auth';
 import { User as UserType } from '@/types';
 
 export const Header: React.FC = () => {
@@ -174,13 +174,7 @@ export const Header: React.FC = () => {
 
                   <div className="py-1">
                     <Link
-                      href={
-                        currentUser.role === 'IT_ADMIN' || currentUser.role === 'SUPER_ADMIN'
-                          ? '/dashboard/admin'
-                          : currentUser.role === 'RESPONSIBLE_STAFF' || currentUser.role === 'TECHNICIAN'
-                          ? '/dashboard/staff'
-                          : '/dashboard'
-                      }
+                      href={getRoleDashboardPath(currentUser.role)}
                       onClick={() => setUserMenuOpen(false)}
                       className="flex items-center px-3 py-2 hover:bg-slate-100 text-slate-800 font-medium"
                     >
@@ -246,7 +240,7 @@ export const Header: React.FC = () => {
             ))}
             {currentUser && (
               <Link
-                href="/dashboard"
+                href={getRoleDashboardPath(currentUser.role)}
                 onClick={() => setMobileMenuOpen(false)}
                 className="py-1.5 text-[#0B1B3D] font-bold"
               >

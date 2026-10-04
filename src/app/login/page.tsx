@@ -11,8 +11,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
-import { INSTITUTION } from '@/lib/constants';
-import { validateMamcetDomain, setStoredUser, getStoredUser } from '@/lib/auth';
+import { INSTITUTION, DEFAULT_ADMIN_CONFIG } from '@/lib/constants';
+import { validateMamcetDomain, setStoredUser, getStoredUser, getRoleDashboardPath, isUserVerified } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { UserRole } from '@/types';
 import {
@@ -47,16 +47,10 @@ export default function LoginPage() {
 
   useEffect(() => {
     db.init();
-    // If already logged in, redirect to dashboard
+    // If already logged in, automatically route to the user's role dashboard
     const user = getStoredUser();
-    if (user) {
-      if (user.role === 'IT_ADMIN' || user.role === 'SUPER_ADMIN') {
-        router.push('/dashboard/admin');
-      } else if (user.role === 'RESPONSIBLE_STAFF' || user.role === 'TECHNICIAN') {
-        router.push('/dashboard/staff');
-      } else {
-        router.push('/dashboard');
-      }
+    if (user && isUserVerified(user)) {
+      router.push(getRoleDashboardPath(user.role));
     }
   }, [router]);
 
@@ -65,7 +59,7 @@ export default function LoginPage() {
     setError(null);
     setSuccessMsg(null);
 
-    // 1. Mandatory @mamcet.com domain check
+    // 1. Mandatory @mamcet.com domain check (frontend + backend pattern)
     const validation = validateMamcetDomain(email);
     if (!validation.isValid) {
       setError(validation.error || 'Please use your official MAMCET email address ending with @mamcet.com.');
@@ -76,7 +70,7 @@ export default function LoginPage() {
 
     setTimeout(() => {
       setLoading(false);
-      // Look up user in real db
+      // Look up user in real database
       const user = db.findUserByEmail(email);
       if (!user) {
         setError(
@@ -85,18 +79,18 @@ export default function LoginPage() {
         return;
       }
 
+      if (!user.isEmailVerified) {
+        setError('Your MAMCET email has not been verified yet. Please complete verification before accessing the system.');
+        return;
+      }
+
       setStoredUser(user);
-      setSuccessMsg(`Welcome, ${user.fullName}. Redirecting to dashboard...`);
+      const targetDashboard = getRoleDashboardPath(user.role);
+      setSuccessMsg(`Welcome, ${user.fullName} (${user.role.replace('_', ' ')}). Routing to your dashboard...`);
 
       setTimeout(() => {
-        if (user.role === 'IT_ADMIN' || user.role === 'SUPER_ADMIN') {
-          router.push('/dashboard/admin');
-        } else if (user.role === 'RESPONSIBLE_STAFF' || user.role === 'TECHNICIAN') {
-          router.push('/dashboard/staff');
-        } else {
-          router.push('/dashboard');
-        }
-      }, 700);
+        router.push(targetDashboard);
+      }, 500);
     }, 400);
   };
 
@@ -137,21 +131,27 @@ export default function LoginPage() {
       return;
     }
 
+    // Determine role: if email matches designated IT Administrator, grant IT_ADMIN
+    const isConfiguredAdmin = regEmail.trim().toLowerCase() === DEFAULT_ADMIN_CONFIG.email.toLowerCase();
+    const finalRole: UserRole = isConfiguredAdmin ? 'IT_ADMIN' : regRole;
+    const finalName = isConfiguredAdmin ? (regFullName.trim() || DEFAULT_ADMIN_CONFIG.name) : regFullName.trim();
+
     const newUser = db.registerUser({
       email: regEmail.trim().toLowerCase(),
-      fullName: regFullName.trim(),
-      role: regRole,
+      fullName: finalName,
+      role: finalRole,
       departmentId: 'dept-it',
       departmentName: 'Department of Information Technology',
       isEmailVerified: true,
     });
 
     setStoredUser(newUser);
-    setSuccessMsg('MAMCET institutional email verified successfully! Activating account...');
+    const targetDashboard = getRoleDashboardPath(newUser.role);
+    setSuccessMsg(`MAMCET institutional email verified successfully! Activating account as ${finalRole.replace('_', ' ')}...`);
 
     setTimeout(() => {
-      router.push('/dashboard');
-    }, 700);
+      router.push(targetDashboard);
+    }, 600);
   };
 
   return (

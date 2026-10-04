@@ -9,6 +9,7 @@ import {
   AuditLogItem,
   CommentItem,
   LocationItem,
+  CampusAsset,
   NotificationItem,
   ProblemCategory,
   ProblemTicket,
@@ -22,6 +23,8 @@ import {
   UserRole,
 } from '@/types';
 import {
+  DEFAULT_ADMIN_CONFIG,
+  INITIAL_ASSETS,
   INITIAL_CATEGORIES,
   INITIAL_LOCATIONS,
   INITIAL_PROBLEM_TYPES,
@@ -36,6 +39,7 @@ const DB_KEYS = {
   AUDIT: 'campusfix_prod_audit_v2',
   NOTIFICATIONS: 'campusfix_prod_notifications_v2',
   LOCATIONS: 'campusfix_prod_locations_v2',
+  ASSETS: 'campusfix_prod_assets_v2',
   RULES: 'campusfix_prod_rules_v2',
   USERS: 'campusfix_prod_users_v2',
 };
@@ -71,16 +75,16 @@ class DatabaseService {
     if (!localStorage.getItem(DB_KEYS.RULES)) {
       localStorage.setItem(DB_KEYS.RULES, JSON.stringify(INITIAL_ROUTING_RULES));
     }
+    if (!localStorage.getItem(DB_KEYS.ASSETS)) {
+      localStorage.setItem(DB_KEYS.ASSETS, JSON.stringify(INITIAL_ASSETS));
+    }
 
-    // Data tables start completely empty in production
+    // Operational tables start clean in production
     if (!localStorage.getItem(DB_KEYS.PROBLEMS)) {
       localStorage.setItem(DB_KEYS.PROBLEMS, JSON.stringify([]));
     }
     if (!localStorage.getItem(DB_KEYS.HISTORY)) {
       localStorage.setItem(DB_KEYS.HISTORY, JSON.stringify([]));
-    }
-    if (!localStorage.getItem(DB_KEYS.USERS)) {
-      localStorage.setItem(DB_KEYS.USERS, JSON.stringify([]));
     }
     if (!localStorage.getItem(DB_KEYS.AUDIT)) {
       localStorage.setItem(DB_KEYS.AUDIT, JSON.stringify([]));
@@ -90,6 +94,24 @@ class DatabaseService {
     }
     if (!localStorage.getItem(DB_KEYS.NOTIFICATIONS)) {
       localStorage.setItem(DB_KEYS.NOTIFICATIONS, JSON.stringify([]));
+    }
+
+    // Provision designated MAMCET IT Administrator (Analraj) if not present
+    const usersRaw = localStorage.getItem(DB_KEYS.USERS);
+    let usersList: User[] = usersRaw ? JSON.parse(usersRaw) : [];
+    if (!usersList.some((u) => u.role === 'IT_ADMIN')) {
+      const adminUser: User = {
+        id: 'user-admin-analraj',
+        email: DEFAULT_ADMIN_CONFIG.email,
+        fullName: DEFAULT_ADMIN_CONFIG.name,
+        role: DEFAULT_ADMIN_CONFIG.role,
+        departmentId: 'dept-it',
+        departmentName: DEFAULT_ADMIN_CONFIG.departmentName,
+        isEmailVerified: true,
+        createdAt: new Date().toISOString(),
+      };
+      usersList = [adminUser, ...usersList];
+      localStorage.setItem(DB_KEYS.USERS, JSON.stringify(usersList));
     }
   }
 
@@ -545,6 +567,62 @@ class DatabaseService {
       localStorage.setItem(DB_KEYS.LOCATIONS, JSON.stringify(updated));
     }
     return newItem;
+  }
+
+  // --- Campus Assets (Database-Driven Infrastructure) ---
+  public getAssets(locationId?: string): CampusAsset[] {
+    if (!this.isBrowser()) return locationId ? INITIAL_ASSETS.filter((a) => a.locationId === locationId) : INITIAL_ASSETS;
+    try {
+      const raw = localStorage.getItem(DB_KEYS.ASSETS);
+      const list: CampusAsset[] = raw ? JSON.parse(raw) : INITIAL_ASSETS;
+      if (locationId) {
+        return list.filter((a) => a.locationId === locationId);
+      }
+      return list;
+    } catch {
+      return locationId ? INITIAL_ASSETS.filter((a) => a.locationId === locationId) : INITIAL_ASSETS;
+    }
+  }
+
+  public getAssetById(id: string): CampusAsset | null {
+    const list = this.getAssets();
+    return list.find((a) => a.id === id) || null;
+  }
+
+  public addAsset(asset: Omit<CampusAsset, 'id' | 'createdAt'>): CampusAsset {
+    const list = this.getAssets();
+    const newAsset: CampusAsset = {
+      ...asset,
+      id: `asset-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [...list, newAsset];
+    if (this.isBrowser()) {
+      localStorage.setItem(DB_KEYS.ASSETS, JSON.stringify(updated));
+    }
+    return newAsset;
+  }
+
+  public updateAsset(id: string, updates: Partial<CampusAsset>): CampusAsset | null {
+    const list = this.getAssets();
+    const index = list.findIndex((a) => a.id === id);
+    if (index === -1) return null;
+    const updatedAsset = { ...list[index], ...updates };
+    list[index] = updatedAsset;
+    if (this.isBrowser()) {
+      localStorage.setItem(DB_KEYS.ASSETS, JSON.stringify(list));
+    }
+    return updatedAsset;
+  }
+
+  public deleteAsset(id: string): boolean {
+    const list = this.getAssets();
+    const filtered = list.filter((a) => a.id !== id);
+    if (filtered.length === list.length) return false;
+    if (this.isBrowser()) {
+      localStorage.setItem(DB_KEYS.ASSETS, JSON.stringify(filtered));
+    }
+    return true;
   }
 
   // --- Routing Rules ---

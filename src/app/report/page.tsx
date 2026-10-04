@@ -1,19 +1,18 @@
 // ==============================================================================
 // CAMPUSFIX AI — PROBLEM REPORTING WIZARD
-// Mobile-First, Location-Driven, AI-Assisted Campus Problem Reporting
+// Mobile-First, Location-Driven, Database-Backed Asset Selection & AI Triage
 // ==============================================================================
 
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
 import { db } from '@/lib/db';
 import { analyzeProblemReport } from '@/lib/ai';
-import { getStoredUser, setStoredUser } from '@/lib/auth';
+import { getStoredUser } from '@/lib/auth';
 import {
   INITIAL_CATEGORIES,
   INITIAL_FLOORS,
@@ -24,6 +23,7 @@ import {
 } from '@/lib/constants';
 import {
   AIAnalysisResult,
+  CampusAsset,
   LocationItem,
   LocationType,
   ProblemCategory,
@@ -39,13 +39,13 @@ import {
   ArrowRight,
   Camera,
   CheckCircle2,
-  Clock,
   Cpu,
   Layers,
+  LogIn,
   MapPin,
+  Monitor,
   ShieldCheck,
   Sparkles,
-  Upload,
   Wrench,
 } from 'lucide-react';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
@@ -53,13 +53,24 @@ import { SeverityBadge } from '@/components/ui/SeverityBadge';
 export default function ReportProblemPage() {
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
 
-  // Wizard Step: 1 = Location, 2 = Category & Issue, 3 = Description & Photo, 4 = AI Review, 5 = Confirmed
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  // Wizard Steps:
+  // 1 = Location
+  // 2 = Asset (if applicable)
+  // 3 = Category & Specific Issue
+  // 4 = Description & Photo
+  // 5 = AI Review & Triage
+  // 6 = Ticket Confirmed
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
 
   // Form State
   const [selectedFloorNumber, setSelectedFloorNumber] = useState<number>(0); // 0 = Ground, 1 = First
   const [selectedLocation, setSelectedLocation] = useState<LocationItem | null>(null);
+  const [availableAssets, setAvailableAssets] = useState<CampusAsset[]>([]);
+  const [selectedAsset, setSelectedAsset] = useState<CampusAsset | null>(null);
+  const [isGeneralAreaNoAsset, setIsGeneralAreaNoAsset] = useState(false);
+
   const [selectedCategory, setSelectedCategory] = useState<ProblemCategory | null>(null);
   const [selectedProblemType, setSelectedProblemType] = useState<ProblemType | null>(null);
   const [customTitle, setCustomTitle] = useState('');
@@ -77,16 +88,57 @@ export default function ReportProblemPage() {
     db.init();
     const stored = getStoredUser();
     if (stored) {
-      setCurrentUser(stored);
+      // Must be verified and have official @mamcet.com email
+      if (!stored.email.toLowerCase().endsWith('@mamcet.com')) {
+        setError('Access denied: CampusFix AI is restricted to verified @mamcet.com accounts.');
+      } else {
+        setCurrentUser(stored);
+      }
     }
+    setIsAuthLoading(false);
   }, []);
+
+  // When location changes, fetch available assets for that location
+  const handleLocationSelect = (loc: LocationItem) => {
+    setSelectedLocation(loc);
+    setSelectedCategory(null);
+    setSelectedProblemType(null);
+    setSelectedAsset(null);
+    setIsGeneralAreaNoAsset(false);
+
+    // Fetch database-driven assets for this location
+    const assets = db.getAssets(loc.id);
+    setAvailableAssets(assets);
+  };
+
+  // Move from Location to next step (Asset if available, otherwise Category)
+  const handleProceedFromLocation = () => {
+    if (!selectedLocation) return;
+    if (availableAssets.length > 0) {
+      setStep(2); // Has specific assets (e.g. Computers in Lab, Projectors in Classroom)
+    } else {
+      setStep(3); // No specific assets (e.g. Restroom, Handwash) -> Go direct to category
+    }
+  };
+
+  // Move from Asset to Category
+  const handleProceedFromAsset = () => {
+    // If a Computer asset is selected, automatically select "IT Hardware & Computers" category
+    if (selectedAsset?.assetType === 'COMPUTER') {
+      const itHardwareCategory = INITIAL_CATEGORIES.find((c) => c.id === 'cat_it_hardware');
+      if (itHardwareCategory) {
+        setSelectedCategory(itHardwareCategory);
+      }
+    }
+    setStep(3);
+  };
 
   // Filter locations by selected floor
   const floorLocations = INITIAL_LOCATIONS.filter(
     (loc) => loc.floorNumber === selectedFloorNumber
   );
 
-  // Filter categories relevant ONLY to the selected location type (Section 12 requirement)
+  // Filter categories relevant to selected location
   const availableCategories = selectedLocation
     ? INITIAL_CATEGORIES.filter((cat) =>
         cat.locationTypes.includes(selectedLocation.locationType)
@@ -98,12 +150,12 @@ export default function ReportProblemPage() {
     ? INITIAL_PROBLEM_TYPES.filter((t) => t.categoryId === selectedCategory.id)
     : [];
 
-  // Handle Photo upload simulation
+  // Handle Photo upload with 5MB validation
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
-        setError('Photo size must be less than 5MB.');
+        setError('Photo size exceeds 5MB limit. Please upload a smaller image.');
         return;
       }
       const reader = new FileReader();
@@ -131,9 +183,12 @@ export default function ReportProblemPage() {
     }
 
     setIsAnalyzing(true);
-    setStep(4);
+    setStep(5);
 
-    const titleToUse = customTitle.trim() || selectedProblemType?.name || `${selectedCategory.name} Problem`;
+    const assetInfo = selectedAsset ? ` (Asset: ${selectedAsset.name})` : '';
+    const titleToUse =
+      customTitle.trim() ||
+      (selectedProblemType ? `${selectedProblemType.name}${assetInfo}` : `${selectedCategory.name} Issue${assetInfo}`);
 
     setTimeout(() => {
       const existingTickets = db.getProblems();
@@ -149,20 +204,30 @@ export default function ReportProblemPage() {
       setAiResult(analysis);
       setOverrideSeverity(analysis.suggestedSeverity);
       setIsAnalyzing(false);
-    }, 700);
+    }, 600);
   };
 
-  // Submit Ticket
+  // Submit Ticket with Authenticated Session Identity
   const handleSubmitTicket = () => {
     if (!currentUser) {
-      setError('Please sign in with your official @mamcet.com email.');
+      setError('Authentication required. Please sign in with your verified @mamcet.com email.');
+      return;
+    }
+    if (!currentUser.email.toLowerCase().endsWith('@mamcet.com')) {
+      setError('Access restricted to official @mamcet.com emails.');
       return;
     }
     if (!selectedLocation || !selectedCategory || !aiResult) return;
 
     const finalSeverity = overrideSeverity || aiResult.suggestedSeverity;
-    const titleToUse = customTitle.trim() || selectedProblemType?.name || `${selectedCategory.name} Issue`;
-    const responsibleTeam = INITIAL_RESPONSIBLE_TEAMS.find((t) => t.id === aiResult.recommendedTeamId) || INITIAL_RESPONSIBLE_TEAMS[0];
+    const assetInfo = selectedAsset ? ` (${selectedAsset.name})` : '';
+    const titleToUse =
+      customTitle.trim() ||
+      (selectedProblemType ? `${selectedProblemType.name}${assetInfo}` : `${selectedCategory.name} Issue${assetInfo}`);
+
+    const responsibleTeam =
+      INITIAL_RESPONSIBLE_TEAMS.find((t) => t.id === aiResult.recommendedTeamId) ||
+      INITIAL_RESPONSIBLE_TEAMS[0];
 
     const newTicket = db.createProblem(
       {
@@ -175,12 +240,16 @@ export default function ReportProblemPage() {
         locationType: selectedLocation.locationType,
         floorName: selectedLocation.floorName,
         buildingName: selectedLocation.buildingName,
+        assetId: selectedAsset?.id,
+        assetName: selectedAsset?.name,
+        assetCode: selectedAsset?.assetCode,
+        assetType: selectedAsset?.assetType,
         categoryId: selectedCategory.id,
         categoryName: selectedCategory.name,
         problemTypeId: selectedProblemType?.id,
         problemTypeName: selectedProblemType?.name,
         title: titleToUse,
-        description,
+        description: description.trim(),
         photoUrl: photoPreview || undefined,
         severity: finalSeverity,
         aiSuggestedSeverity: aiResult.suggestedSeverity,
@@ -193,17 +262,64 @@ export default function ReportProblemPage() {
     );
 
     setCreatedTicket(newTicket);
-    setStep(5);
+    setStep(6);
   };
+
+  // If user is not authenticated, show institutional authentication required notice
+  if (!isAuthLoading && !currentUser) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+        <Header />
+        <main className="flex-1 max-w-lg w-full mx-auto px-4 py-16 text-center space-y-6 animate-fade-in">
+          <div className="w-16 h-16 rounded-full bg-red-50 text-[#A6192E] flex items-center justify-center mx-auto border border-red-200 shadow-sm">
+            <ShieldCheck className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <span className="text-xs font-bold text-[#A6192E] uppercase tracking-wider">
+              Official MAMCET Institutional Service
+            </span>
+            <h1 className="text-xl sm:text-2xl font-black text-[#0B1B3D] font-serif uppercase tracking-tight">
+              Authentication Required
+            </h1>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              To log a verified problem report, please sign in with your official <strong>@mamcet.com</strong> institutional email.
+              Your verified identity will be automatically attached to your submission.
+            </p>
+          </div>
+
+          <div className="p-4 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-900 text-left space-y-1.5">
+            <div className="font-bold flex items-center">
+              <AlertCircle className="w-4 h-4 mr-1.5 text-amber-700" />
+              MAMCET Security Policy:
+            </div>
+            <ul className="list-disc pl-5 space-y-1 text-[11px] text-amber-800">
+              <li>Personal email providers (@gmail.com, @yahoo.com) are strictly rejected.</li>
+              <li>Reports are cryptographically linked to your verified student/faculty profile.</li>
+              <li>Only you can confirm problem resolution to close the report.</li>
+            </ul>
+          </div>
+
+          <Link
+            href="/login?redirect=/report"
+            className="w-full inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs py-3.5 px-6 rounded-lg shadow-md transition-colors space-x-2"
+          >
+            <LogIn className="w-4 h-4" />
+            <span>Sign In with @mamcet.com Email</span>
+          </Link>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8">
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 sm:pb-8">
         
         {/* Wizard Header */}
-        <div className="mb-6">
+        <div className="mb-5">
           <div className="flex items-center space-x-2 text-xs text-slate-500 mb-1">
             <Link href="/" className="hover:text-[#0B1B3D]">
               Home
@@ -212,9 +328,9 @@ export default function ReportProblemPage() {
             <span className="font-semibold text-slate-800">Report a Problem</span>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
             <div>
-              <h1 className="text-xl sm:text-2xl font-black text-[#0B1B3D] uppercase font-serif tracking-tight">
+              <h1 className="text-lg sm:text-2xl font-black text-[#0B1B3D] uppercase font-serif tracking-tight">
                 IT Department Facility Problem Report
               </h1>
               <p className="text-xs text-slate-600 mt-0.5">
@@ -225,38 +341,68 @@ export default function ReportProblemPage() {
             {/* Step Progress Pill */}
             <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-600 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-2xs self-start">
               <span className="w-2 h-2 rounded-full bg-[#A6192E]"></span>
-              <span>Step {step} of 5:</span>
+              <span>Step {step} of {availableAssets.length > 0 ? 6 : 5}:</span>
               <span className="text-[#0B1B3D]">
                 {step === 1 && 'Select Location'}
-                {step === 2 && 'Pick Category'}
-                {step === 3 && 'Details & Photo'}
-                {step === 4 && 'AI Triage Review'}
-                {step === 5 && 'Ticket Created'}
+                {step === 2 && 'Select Asset'}
+                {step === 3 && 'Pick Issue'}
+                {step === 4 && 'Details & Photo'}
+                {step === 5 && 'AI Triage Review'}
+                {step === 6 && 'Ticket Created'}
               </span>
             </div>
           </div>
         </div>
 
+        {/* Mandatory Authenticated Reporter Banner (Automatic Session Binding) */}
+        {currentUser && step < 6 && (
+          <div className="mb-5 p-3 bg-white rounded-lg border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center space-x-2.5">
+              <div className="w-8 h-8 rounded-full bg-[#0B1B3D] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                {currentUser.fullName.charAt(0)}
+              </div>
+              <div className="text-xs">
+                <div className="font-bold text-[#0B1B3D] flex items-center gap-1.5">
+                  <span>Reporter: {currentUser.fullName}</span>
+                  <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded border border-emerald-300">
+                    Verified
+                  </span>
+                </div>
+                <div className="text-slate-500 font-mono text-[11px]">
+                  {currentUser.email} • {currentUser.role}
+                </div>
+              </div>
+            </div>
+
+            <div className="text-[11px] text-slate-500 italic">
+              Auto-attached to report • Non-editable
+            </div>
+          </div>
+        )}
+
         {/* Global Error Banner */}
         {error && (
-          <div className="mb-6 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 flex items-start space-x-2 animate-fade-in">
+          <div className="mb-5 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 flex items-start space-x-2 animate-fade-in">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            <span>{error}</span>
+            <div className="flex-1">{error}</div>
+            <button onClick={() => setError(null)} className="font-bold text-rose-400">
+              ×
+            </button>
           </div>
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 1: SELECT LOCATION (Database-Driven Hierarchy)                      */}
+        {/* STEP 1: SELECT LOCATION (College -> Building -> Floor -> Room)           */}
         {/* ========================================================================= */}
         {step === 1 && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6 animate-fade-in">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6 animate-fade-in">
             <div>
-              <h2 className="text-base font-bold text-[#0B1B3D] flex items-center">
+              <h2 className="text-sm sm:text-base font-bold text-[#0B1B3D] flex items-center">
                 <MapPin className="w-4 h-4 text-[#A6192E] mr-2" />
-                Select Problem Location (IT Block)
+                Select Problem Location (IT Building)
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                Choose the floor and the specific room or area where the defect is located.
+                Hierarchy: MAMCET → IT Building → Select Floor → Room/Facility
               </p>
             </div>
 
@@ -271,9 +417,10 @@ export default function ReportProblemPage() {
                   onClick={() => {
                     setSelectedFloorNumber(0);
                     setSelectedLocation(null);
-                    setSelectedCategory(null);
+                    setAvailableAssets([]);
+                    setSelectedAsset(null);
                   }}
-                  className={`p-3 rounded-lg border text-xs font-bold transition-all text-left flex items-center justify-between ${
+                  className={`p-3 rounded-lg border text-xs font-bold transition-all text-left flex items-center justify-between min-h-[48px] ${
                     selectedFloorNumber === 0
                       ? 'border-[#0B1B3D] bg-[#0B1B3D] text-white shadow-xs'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -291,9 +438,10 @@ export default function ReportProblemPage() {
                   onClick={() => {
                     setSelectedFloorNumber(1);
                     setSelectedLocation(null);
-                    setSelectedCategory(null);
+                    setAvailableAssets([]);
+                    setSelectedAsset(null);
                   }}
-                  className={`p-3 rounded-lg border text-xs font-bold transition-all text-left flex items-center justify-between ${
+                  className={`p-3 rounded-lg border text-xs font-bold transition-all text-left flex items-center justify-between min-h-[48px] ${
                     selectedFloorNumber === 1
                       ? 'border-[#0B1B3D] bg-[#0B1B3D] text-white shadow-xs'
                       : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -301,37 +449,38 @@ export default function ReportProblemPage() {
                 >
                   <div>
                     <div>First Floor</div>
-                    <div className="text-[10px] opacity-80 font-normal">Classrooms 1–3, Staff, Water Point</div>
+                    <div className="text-[10px] opacity-80 font-normal">Classrooms 1–3, HOD Office, Water Point</div>
                   </div>
                   {selectedFloorNumber === 1 && <CheckCircle2 className="w-4 h-4 text-red-300" />}
                 </button>
               </div>
             </div>
 
-            {/* Locations on this Floor (Section 11 Specifics) */}
+            {/* Location Cards */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                2. Select Specific Location
+                2. Select Room or Facility
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {floorLocations.map((loc) => {
                   const isSelected = selectedLocation?.id === loc.id;
+                  const assetsInLoc = db.getAssets(loc.id);
                   return (
                     <button
                       key={loc.id}
                       type="button"
-                      onClick={() => setSelectedLocation(loc)}
-                      className={`p-3.5 rounded-lg border text-left transition-all flex flex-col justify-between ${
+                      onClick={() => handleLocationSelect(loc)}
+                      className={`p-3.5 rounded-lg border text-left transition-all flex flex-col justify-between min-h-[64px] ${
                         isSelected
                           ? 'border-[#A6192E] bg-red-50/50 ring-2 ring-[#A6192E]/20 shadow-xs'
                           : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
                       }`}
                     >
-                      <div className="flex items-start justify-between">
+                      <div className="flex items-start justify-between w-full">
                         <div>
                           <div className="text-xs font-bold text-[#0B1B3D]">{loc.name}</div>
                           <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                            Type: {loc.locationType}
+                            {loc.locationType} • {assetsInLoc.length > 0 ? `${assetsInLoc.length} Assets Registered` : 'General Facility'}
                           </div>
                         </div>
                         {isSelected && <CheckCircle2 className="w-4 h-4 text-[#A6192E] shrink-0" />}
@@ -342,15 +491,17 @@ export default function ReportProblemPage() {
               </div>
             </div>
 
-            {/* Step 1 Actions */}
+            {/* Navigation */}
             <div className="pt-4 border-t border-slate-200 flex justify-end">
               <button
                 type="button"
                 disabled={!selectedLocation}
-                onClick={() => setStep(2)}
-                className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-6 py-2.5 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5"
+                onClick={handleProceedFromLocation}
+                className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-6 py-3 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5 min-h-[44px]"
               >
-                <span>Continue to Category</span>
+                <span>
+                  {availableAssets.length > 0 ? 'Continue to Asset Selection' : 'Continue to Category'}
+                </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -358,68 +509,190 @@ export default function ReportProblemPage() {
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 2: CATEGORY & SPECIFIC ISSUE (Dynamically Mapped to Location)         */}
+        {/* STEP 2: ASSET SELECTION (Database-Driven: Computer 01..20, Projectors)   */}
+        {/* Only shown when selected location has assets registered                   */}
         {/* ========================================================================= */}
-        {step === 2 && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6 animate-fade-in">
+        {step === 2 && selectedLocation && availableAssets.length > 0 && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6 animate-fade-in">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h2 className="text-base font-bold text-[#0B1B3D] flex items-center">
-                  <Layers className="w-4 h-4 text-[#A6192E] mr-2" />
-                  Select Problem Category
+                <h2 className="text-sm sm:text-base font-bold text-[#0B1B3D] flex items-center">
+                  <Monitor className="w-4 h-4 text-[#A6192E] mr-2" />
+                  Select Affected Computer or Asset
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Showing categories strictly valid for:{' '}
-                  <span className="font-bold text-[#0B1B3D]">
-                    {selectedLocation?.name} ({selectedLocation?.locationType})
-                  </span>
+                  Location: <span className="font-bold text-[#0B1B3D]">{selectedLocation.name}</span> ({availableAssets.length} registered assets)
                 </p>
               </div>
 
               <button
                 onClick={() => setStep(1)}
-                className="text-xs text-slate-500 hover:text-[#0B1B3D] font-medium flex items-center"
+                className="text-xs text-slate-500 hover:text-[#0B1B3D] font-medium flex items-center min-h-[36px]"
               >
                 <ArrowLeft className="w-3.5 h-3.5 mr-1" />
                 Change Location
               </button>
             </div>
 
-            {/* Location-Filtered Category Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {availableCategories.map((cat) => {
-                const isSelected = selectedCategory?.id === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory(cat);
-                      setSelectedProblemType(null);
-                    }}
-                    className={`p-3.5 rounded-lg border text-left transition-all ${
-                      isSelected
-                        ? 'border-[#A6192E] bg-red-50/50 ring-2 ring-[#A6192E]/20 shadow-xs'
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="font-bold text-xs text-[#0B1B3D]">{cat.name}</div>
-                      {isSelected && <CheckCircle2 className="w-4 h-4 text-[#A6192E] shrink-0" />}
-                    </div>
-                    <div className="text-[11px] text-slate-500 mt-1 leading-normal">
-                      {cat.description}
-                    </div>
-                  </button>
-                );
-              })}
+            {/* General Room Option */}
+            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between">
+              <div>
+                <div className="text-xs font-bold text-slate-800">
+                  Is this a room-wide issue (e.g. AC, lights, network switch)?
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  Select this if the defect is not isolated to an individual workstation.
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedAsset(null);
+                  setIsGeneralAreaNoAsset(true);
+                }}
+                className={`text-xs px-3.5 py-2 rounded-lg font-bold border transition-all ${
+                  isGeneralAreaNoAsset
+                    ? 'bg-[#0B1B3D] text-white border-[#0B1B3D]'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                }`}
+              >
+                {isGeneralAreaNoAsset ? '✓ Room-Wide Issue Selected' : 'General Room Defect'}
+              </button>
             </div>
 
-            {/* Specific Problem Type (if any mapped) */}
+            {/* Asset Grid (Computers) */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                Select Specific Workstation / Equipment
+              </label>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2.5 max-h-80 overflow-y-auto pr-1">
+                {availableAssets.map((asset) => {
+                  const isSelected = selectedAsset?.id === asset.id;
+                  return (
+                    <button
+                      key={asset.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAsset(asset);
+                        setIsGeneralAreaNoAsset(false);
+                      }}
+                      className={`p-2.5 rounded-lg border text-left transition-all flex flex-col justify-between min-h-[58px] ${
+                        isSelected
+                          ? 'border-[#A6192E] bg-red-50 text-[#0B1B3D] ring-2 ring-[#A6192E]/30 font-bold'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <div className="flex items-center space-x-1.5">
+                          <Monitor className="w-3.5 h-3.5 text-[#0B1B3D] shrink-0" />
+                          <span className="text-xs font-bold">{asset.name}</span>
+                        </div>
+                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-[#A6192E] shrink-0" />}
+                      </div>
+                      {asset.assetCode && (
+                        <div className="text-[10px] text-slate-400 font-mono mt-1">
+                          {asset.assetCode}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Navigation */}
+            <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="btn-outline text-xs min-h-[44px]"
+              >
+                Back to Location
+              </button>
+
+              <button
+                type="button"
+                disabled={!selectedAsset && !isGeneralAreaNoAsset}
+                onClick={handleProceedFromAsset}
+                className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-6 py-3 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5 min-h-[44px]"
+              >
+                <span>Continue to Issue Details</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* STEP 3: CATEGORY & SPECIFIC ISSUE (Dynamically Filtered)                  */}
+        {/* ========================================================================= */}
+        {step === 3 && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6 animate-fade-in">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-[#0B1B3D] flex items-center">
+                  <Layers className="w-4 h-4 text-[#A6192E] mr-2" />
+                  Select Problem Category & Specific Issue
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Location: <span className="font-bold text-[#0B1B3D]">{selectedLocation?.name}</span>
+                  {selectedAsset && (
+                    <span> • Asset: <span className="font-bold text-[#A6192E]">{selectedAsset.name}</span></span>
+                  )}
+                </p>
+              </div>
+
+              <button
+                onClick={() => (availableAssets.length > 0 ? setStep(2) : setStep(1))}
+                className="text-xs text-slate-500 hover:text-[#0B1B3D] font-medium flex items-center min-h-[36px]"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+                Change Selection
+              </button>
+            </div>
+
+            {/* Category Grid */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                1. Issue Category
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {availableCategories.map((cat) => {
+                  const isSelected = selectedCategory?.id === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory(cat);
+                        setSelectedProblemType(null);
+                      }}
+                      className={`p-3.5 rounded-lg border text-left transition-all min-h-[64px] ${
+                        isSelected
+                          ? 'border-[#A6192E] bg-red-50/50 ring-2 ring-[#A6192E]/20 shadow-xs'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="font-bold text-xs text-[#0B1B3D]">{cat.name}</div>
+                        {isSelected && <CheckCircle2 className="w-4 h-4 text-[#A6192E] shrink-0" />}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1 leading-normal">
+                        {cat.description}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Specific Problem Types (Section 7 Computer issues & Room specific defects) */}
             {selectedCategory && availableProblemTypes.length > 0 && (
               <div className="pt-4 border-t border-slate-100">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                  Specific Known Defect (Optional Shortcut)
+                  2. Select Specific Issue
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {availableProblemTypes.map((pt) => {
@@ -432,7 +705,7 @@ export default function ReportProblemPage() {
                           setSelectedProblemType(pt);
                           setCustomTitle(pt.name);
                         }}
-                        className={`p-2.5 rounded-md border text-left text-xs transition-all flex items-center justify-between ${
+                        className={`p-3 rounded-md border text-left text-xs transition-all flex items-center justify-between min-h-[44px] ${
                           isSelected
                             ? 'border-[#0B1B3D] bg-slate-100 font-bold text-[#0B1B3D]'
                             : 'border-slate-200 hover:bg-slate-50 text-slate-700'
@@ -447,12 +720,12 @@ export default function ReportProblemPage() {
               </div>
             )}
 
-            {/* Navigation buttons */}
+            {/* Navigation */}
             <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
               <button
                 type="button"
-                onClick={() => setStep(1)}
-                className="btn-outline text-xs"
+                onClick={() => (availableAssets.length > 0 ? setStep(2) : setStep(1))}
+                className="btn-outline text-xs min-h-[44px]"
               >
                 Back
               </button>
@@ -460,8 +733,8 @@ export default function ReportProblemPage() {
               <button
                 type="button"
                 disabled={!selectedCategory}
-                onClick={() => setStep(3)}
-                className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-6 py-2.5 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5"
+                onClick={() => setStep(4)}
+                className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs px-6 py-3 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5 min-h-[44px]"
               >
                 <span>Continue to Description</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -471,24 +744,27 @@ export default function ReportProblemPage() {
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 3: DESCRIPTION, PHOTO & ATTACHMENT                                   */}
+        {/* STEP 4: DESCRIPTION & PHOTO                                               */}
         {/* ========================================================================= */}
-        {step === 3 && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6 animate-fade-in">
+        {step === 4 && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6 animate-fade-in">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h2 className="text-base font-bold text-[#0B1B3D]">
+                <h2 className="text-sm sm:text-base font-bold text-[#0B1B3D]">
                   Problem Description & Evidence Photo
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Location: <span className="font-semibold text-slate-800">{selectedLocation?.name}</span> • Category:{' '}
-                  <span className="font-semibold text-slate-800">{selectedCategory?.name}</span>
+                  Location: <span className="font-semibold text-slate-800">{selectedLocation?.name}</span>
+                  {selectedAsset && (
+                    <span> • Asset: <span className="font-semibold text-slate-800">{selectedAsset.name}</span></span>
+                  )}
+                  <span> • Category: <span className="font-semibold text-slate-800">{selectedCategory?.name}</span></span>
                 </p>
               </div>
 
               <button
-                onClick={() => setStep(2)}
-                className="text-xs text-slate-500 hover:text-[#0B1B3D] font-medium flex items-center"
+                onClick={() => setStep(3)}
+                className="text-xs text-slate-500 hover:text-[#0B1B3D] font-medium flex items-center min-h-[36px]"
               >
                 <ArrowLeft className="w-3.5 h-3.5 mr-1" />
                 Change Category
@@ -503,10 +779,10 @@ export default function ReportProblemPage() {
               <input
                 type="text"
                 required
-                placeholder="e.g. Workstation PC 12 monitor blank and power light blinking red"
+                placeholder="e.g. Computer 07 not powering on; power LED unlit"
                 value={customTitle}
                 onChange={(e) => setCustomTitle(e.target.value)}
-                className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D] min-h-[44px]"
               />
             </div>
 
@@ -518,28 +794,28 @@ export default function ReportProblemPage() {
               <textarea
                 rows={4}
                 required
-                placeholder="Explain exactly what happened, specific workstation or fixture number, whether it is causing hazard or water leakage, and any symptoms noticed."
+                placeholder="Explain what symptoms were observed (e.g. system shut down mid-session, burning odor, network socket unplugged, etc.)."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full text-xs p-3 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
               ></textarea>
               <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1">
-                <span>Clear details help the AI engine classify urgency and assign the correct maintenance team.</span>
+                <span>Clear details help the AI engine classify urgency and dispatch the correct maintenance team.</span>
                 <span>{description.length} chars</span>
               </div>
             </div>
 
-            {/* Photo Attachment (Optional but highly recommended) */}
+            {/* Photo Attachment (Camera or File) */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
                 Upload Photo Evidence (Mobile Camera or File)
               </label>
               
               <div className="flex flex-col sm:flex-row items-center gap-4">
-                <label className="flex-1 w-full border-2 border-dashed border-slate-300 hover:border-slate-400 rounded-lg p-4 text-center cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
+                <label className="flex-1 w-full border-2 border-dashed border-slate-300 hover:border-slate-400 rounded-lg p-4 text-center cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors min-h-[90px] flex flex-col items-center justify-center">
                   <Camera className="w-6 h-6 text-slate-400 mx-auto mb-1.5" />
                   <span className="text-xs font-bold text-[#0B1B3D] block">
-                    Click to capture photo or upload
+                    Click to capture photo with camera or browse file
                   </span>
                   <span className="text-[10px] text-slate-500 block mt-0.5">
                     JPG, PNG or WEBP (Max 5MB)
@@ -572,12 +848,12 @@ export default function ReportProblemPage() {
               </div>
             </div>
 
-            {/* Navigation buttons */}
+            {/* Navigation */}
             <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
               <button
                 type="button"
-                onClick={() => setStep(2)}
-                className="btn-outline text-xs"
+                onClick={() => setStep(3)}
+                className="btn-outline text-xs min-h-[44px]"
               >
                 Back
               </button>
@@ -585,7 +861,7 @@ export default function ReportProblemPage() {
               <button
                 type="button"
                 onClick={handleProceedToAIReview}
-                className="bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs px-6 py-2.5 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5"
+                className="bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs px-6 py-3 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5 min-h-[44px]"
               >
                 <Sparkles className="w-3.5 h-3.5 text-red-300" />
                 <span>Run AI Analysis & Triage</span>
@@ -595,10 +871,10 @@ export default function ReportProblemPage() {
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 4: AI ANALYSIS & ROUTING CONFIRMATION                                */}
+        {/* STEP 5: AI ANALYSIS & ROUTING CONFIRMATION                                */}
         {/* ========================================================================= */}
-        {step === 4 && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6 animate-fade-in">
+        {step === 5 && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6 animate-fade-in">
             {isAnalyzing ? (
               <div className="py-12 text-center space-y-3">
                 <Cpu className="w-10 h-10 text-[#A6192E] mx-auto animate-pulse" />
@@ -617,7 +893,7 @@ export default function ReportProblemPage() {
                       <Sparkles className="w-3 h-3 text-[#A6192E] mr-1" />
                       Hybrid Triage Complete
                     </div>
-                    <h2 className="text-base font-bold text-[#0B1B3D]">
+                    <h2 className="text-sm sm:text-base font-bold text-[#0B1B3D]">
                       AI Analysis & Routing Recommendation
                     </h2>
                   </div>
@@ -638,22 +914,29 @@ export default function ReportProblemPage() {
                   </p>
                 </div>
 
-                {/* Intelligent Routing Verification (Problem Dept != Responsible Dept) */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                  <div className="p-3.5 rounded-lg border border-slate-200 bg-white">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                      Problem Location
+                {/* Hierarchy Summary (College -> Building -> Floor -> Room -> Asset -> Issue) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="p-3.5 rounded-lg border border-slate-200 bg-white space-y-1.5">
+                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Location & Asset Hierarchy
                     </div>
-                    <div className="font-bold text-[#0B1B3D] text-sm">
-                      {selectedLocation?.name}
+                    <div className="font-bold text-[#0B1B3D]">
+                      {INSTITUTION.name} → IT Building → {selectedLocation?.floorName} → {selectedLocation?.name}
                     </div>
-                    <div className="text-slate-500 text-[11px] mt-0.5">
-                      {selectedLocation?.floorName}, IT Block ({selectedLocation?.locationType})
-                    </div>
+                    {selectedAsset ? (
+                      <div className="text-[11px] text-[#A6192E] font-bold flex items-center gap-1">
+                        <Monitor className="w-3.5 h-3.5" />
+                        Affected Asset: {selectedAsset.name} {selectedAsset.assetCode ? `(${selectedAsset.assetCode})` : ''}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-slate-500">
+                        Affected Asset: General Facility
+                      </div>
+                    )}
                   </div>
 
-                  <div className="p-3.5 rounded-lg border border-slate-200 bg-white">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                  <div className="p-3.5 rounded-lg border border-slate-200 bg-white space-y-1.5">
+                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                       Responsible Resolution Team
                     </div>
                     <div className="font-bold text-[#A6192E] text-sm flex items-center">
@@ -662,32 +945,31 @@ export default function ReportProblemPage() {
                         INITIAL_RESPONSIBLE_TEAMS.find((t) => t.id === aiResult.recommendedTeamId)?.name
                       }
                     </div>
-                    <div className="text-slate-500 text-[11px] mt-0.5">
-                      Direct automated routing according to configured college rules
+                    <div className="text-slate-500 text-[11px]">
+                      Automated routing rule applied based on issue type
                     </div>
                   </div>
                 </div>
 
-                {/* Severity Review & Admin Override option */}
+                {/* Urgency Review */}
                 <div className="p-4 rounded-lg border border-slate-200 bg-white space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="text-xs font-bold text-slate-800">Assessed Urgency Level</div>
                       <div className="text-[11px] text-slate-500">
-                        Suggested by AI analysis. You can adjust if immediate physical danger exists.
+                        Suggested by AI analysis. Adjust if physical danger or exam disruption exists.
                       </div>
                     </div>
                     <SeverityBadge severity={overrideSeverity || aiResult.suggestedSeverity} />
                   </div>
 
-                  {/* Severity Selector */}
                   <div className="grid grid-cols-4 gap-2 pt-1 text-xs">
                     {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as SeverityLevel[]).map((sev) => (
                       <button
                         key={sev}
                         type="button"
                         onClick={() => setOverrideSeverity(sev)}
-                        className={`py-2 px-2 rounded border text-center font-bold transition-colors ${
+                        className={`py-2 px-2 rounded border text-center font-bold transition-colors min-h-[40px] ${
                           overrideSeverity === sev
                             ? 'bg-[#0B1B3D] text-white border-[#0B1B3D]'
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -699,33 +981,34 @@ export default function ReportProblemPage() {
                   </div>
                 </div>
 
-                {/* Duplicate Detection Alert (if found) */}
+                {/* Duplicate Alert (if any) */}
                 {aiResult.potentialDuplicates && aiResult.potentialDuplicates.length > 0 && (
                   <div className="p-3 bg-amber-50 border border-amber-300 rounded-lg text-xs text-amber-900 flex items-start space-x-2">
                     <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                     <div>
                       <span className="font-bold">Similar Active Report Detected: </span>
                       An issue with matching characteristics is already logged at this location (
-                      {aiResult.potentialDuplicates.join(', ')}). Your report will be linked to prevent duplicate dispatch.
+                      {aiResult.potentialDuplicates.join(', ')}). Your report will be linked.
                     </div>
                   </div>
                 )}
 
-                {/* Non-Negotiable Business Rule Notice */}
+                {/* Non-Negotiable Reporter Verification Guarantee */}
                 <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900 flex items-start space-x-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                   <div>
                     <span className="font-bold">Reporter Verification Guarantee: </span>
-                    When maintenance marks this issue resolved, you will receive a verification prompt. The ticket cannot be closed without your explicit confirmation.
+                    When maintenance marks this issue resolved, you will receive an institutional verification prompt.
+                    The ticket cannot be closed without your explicit confirmation.
                   </div>
                 </div>
 
-                {/* Navigation Buttons */}
+                {/* Navigation */}
                 <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
                   <button
                     type="button"
-                    onClick={() => setStep(3)}
-                    className="btn-outline text-xs"
+                    onClick={() => setStep(4)}
+                    className="btn-outline text-xs min-h-[44px]"
                   >
                     Edit Details
                   </button>
@@ -733,7 +1016,7 @@ export default function ReportProblemPage() {
                   <button
                     type="button"
                     onClick={handleSubmitTicket}
-                    className="bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs px-8 py-3 rounded-lg shadow-md transition-all inline-flex items-center space-x-2"
+                    className="bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs px-8 py-3 rounded-lg shadow-md transition-all inline-flex items-center space-x-2 min-h-[44px]"
                   >
                     <span>SUBMIT OFFICIAL REPORT</span>
                     <ArrowRight className="w-4 h-4" />
@@ -745,10 +1028,10 @@ export default function ReportProblemPage() {
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 5: TICKET CREATED & CONFIRMATION                                      */}
+        {/* STEP 6: TICKET CREATED & CONFIRMATION                                      */}
         {/* ========================================================================= */}
-        {step === 5 && createdTicket && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-md p-8 text-center space-y-6 animate-fade-in max-w-xl mx-auto">
+        {step === 6 && createdTicket && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-md p-6 sm:p-8 text-center space-y-6 animate-fade-in max-w-xl mx-auto">
             <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto shadow-inner">
               <CheckCircle2 className="w-10 h-10" />
             </div>
@@ -768,11 +1051,21 @@ export default function ReportProblemPage() {
             <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-xs text-left space-y-2">
               <div className="flex justify-between border-b border-slate-200 pb-1.5">
                 <span className="text-slate-500">Location:</span>
-                <span className="font-bold text-slate-800">{createdTicket.locationName}</span>
+                <span className="font-bold text-slate-800">
+                  {createdTicket.buildingName} → {createdTicket.floorName} → {createdTicket.locationName}
+                </span>
               </div>
+              {createdTicket.assetName && (
+                <div className="flex justify-between border-b border-slate-200 pb-1.5">
+                  <span className="text-slate-500">Affected Asset:</span>
+                  <span className="font-bold text-[#0B1B3D]">
+                    {createdTicket.assetName} {createdTicket.assetCode ? `(${createdTicket.assetCode})` : ''}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between border-b border-slate-200 pb-1.5">
-                <span className="text-slate-500">Category:</span>
-                <span className="font-bold text-slate-800">{createdTicket.categoryName}</span>
+                <span className="text-slate-500">Issue:</span>
+                <span className="font-bold text-slate-800">{createdTicket.title}</span>
               </div>
               <div className="flex justify-between border-b border-slate-200 pb-1.5">
                 <span className="text-slate-500">Assigned Team:</span>
@@ -784,17 +1077,17 @@ export default function ReportProblemPage() {
               </div>
             </div>
 
-            <div className="text-xs text-slate-600 bg-amber-50 p-3 rounded-lg border border-amber-200">
-              <span className="font-bold text-amber-900">What happens next?</span>
-              <p className="mt-1 text-[11px] text-amber-800">
-                The {createdTicket.responsibleTeamName} has been alerted. Once repairs are completed, you will be asked to confirm that you are satisfied before this ticket is closed.
+            <div className="text-xs text-slate-600 bg-amber-50 p-3 rounded-lg border border-amber-200 text-left">
+              <span className="font-bold text-amber-900 block mb-0.5">What happens next?</span>
+              <p className="text-[11px] text-amber-800">
+                The {createdTicket.responsibleTeamName} has received this dispatch. When repairs are finished, you will receive a verification request. The ticket will remain open until you confirm satisfaction.
               </p>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <Link
                 href={`/tickets/${createdTicket.ticketId}`}
-                className="flex-1 bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs py-3 rounded-lg transition-colors inline-flex items-center justify-center space-x-1.5"
+                className="flex-1 bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs py-3.5 rounded-lg transition-colors inline-flex items-center justify-center space-x-1.5 min-h-[44px]"
               >
                 <span>VIEW TICKET & TIMELINE</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -805,6 +1098,8 @@ export default function ReportProblemPage() {
                 onClick={() => {
                   setStep(1);
                   setSelectedLocation(null);
+                  setSelectedAsset(null);
+                  setAvailableAssets([]);
                   setSelectedCategory(null);
                   setSelectedProblemType(null);
                   setCustomTitle('');
@@ -812,7 +1107,7 @@ export default function ReportProblemPage() {
                   setPhotoPreview(null);
                   setCreatedTicket(null);
                 }}
-                className="btn-outline text-xs"
+                className="btn-outline text-xs min-h-[44px]"
               >
                 Report Another Issue
               </button>

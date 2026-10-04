@@ -62,6 +62,21 @@ CREATE TABLE locations (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 1.1 ASSETS TABLE (Generic Campus Infrastructure Assets: Computers, Projectors, Switches, etc.)
+CREATE TABLE assets (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    location_id UUID NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL, -- e.g. 'Computer 01', 'Overhead Projector'
+    asset_code VARCHAR(100),    -- e.g. 'IT-LAB1-PC-007' (configurable)
+    asset_type VARCHAR(100) NOT NULL DEFAULT 'COMPUTER', -- 'COMPUTER', 'PROJECTOR', 'PRINTER', 'SERVER', 'NETWORK_SWITCH', 'ROUTER', 'UPS', 'AIR_CONDITIONER', 'OTHER'
+    status VARCHAR(50) DEFAULT 'OPERATIONAL', -- 'OPERATIONAL', 'NEEDS_MAINTENANCE', 'OUT_OF_SERVICE'
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX idx_assets_location ON assets(location_id);
+
 -- 2. PROBLEM CATEGORIES AND TYPES (LOCATION MAPPED)
 CREATE TABLE problem_categories (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -136,6 +151,7 @@ CREATE TABLE problems (
     ticket_id VARCHAR(50) UNIQUE NOT NULL, -- e.g. CF-2026-000001
     reporter_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     location_id UUID NOT NULL REFERENCES locations(id) ON DELETE RESTRICT,
+    asset_id UUID REFERENCES assets(id) ON DELETE SET NULL, -- Affected computer or equipment (if applicable)
     category_id UUID NOT NULL REFERENCES problem_categories(id) ON DELETE RESTRICT,
     problem_type_id UUID REFERENCES problem_types(id) ON DELETE RESTRICT,
     title VARCHAR(255) NOT NULL,

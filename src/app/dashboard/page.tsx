@@ -212,7 +212,12 @@ export default function UserDashboardPage() {
                   </div>
 
                   <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                    <span>{t.locationName}</span>
+                    <span>
+                      {t.locationName}
+                      {t.assetName && (
+                        <span className="font-bold text-[#A6192E] ml-1.5">• {t.assetName}</span>
+                      )}
+                    </span>
                     <span className="font-semibold text-[#0B1B3D]">{t.responsibleTeamName}</span>
                   </div>
                 </Link>
