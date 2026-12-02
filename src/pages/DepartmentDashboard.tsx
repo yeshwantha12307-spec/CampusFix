@@ -39,6 +39,7 @@ import {
   FileCheck2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { PriorityBadge, StatusBadge, DemoDataBadge } from '../components/complaints/StatusBadge';
 import { timeAgo, getCategoryBadge, compressImageFile, formatDate } from '../utils/formatters';
 import { Department, Status, Complaint, ITStaffName } from '../types';
@@ -61,7 +62,11 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
     addStaffNote,
     currentTenant,
     switchStaffUser,
+    isDataLoading,
+    dataError,
   } = useApp();
+  const { isSupabaseMode, canonicalRole, responsibleTeamId } = useAuth();
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Active staff selection or currently authenticated staff
   // Default to currentUser's staff identity or Mathumitha Mam (HOD)
@@ -84,8 +89,21 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
   const [completeSummary, setCompleteSummary] = useState<string>('');
   const [isCameraActive, setIsCameraActive] = useState<'before' | 'after' | null>(null);
 
-  // MAMCET IT Department: Filter all complaints to Information Technology
+  // In Supabase mode, RLS already scopes visible complaints to the authenticated user's college/role;
+  // staff/technicians additionally default to their own / team queue while HOD/Coordinator/Admin see all.
   const itComplaints = useMemo(() => {
+    if (isSupabaseMode) {
+      if (canonicalRole === 'RESPONSIBLE_STAFF' || canonicalRole === 'TECHNICIAN') {
+        return complaints.filter(
+          (c) =>
+            c.assigned_staff_id === currentUser?.id ||
+            c.assignedTo?.staffId === currentUser?.id ||
+            (Boolean(responsibleTeamId) && c.responsible_team_id === responsibleTeamId)
+        );
+      }
+      return complaints;
+    }
+
     return complaints.filter(
       (c) =>
         c.reported_department === 'IT' ||
@@ -96,12 +114,17 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
         c.department === 'IT Infrastructure' ||
         (c.responsibleStaffName && ['Analraj Sir', 'Mathumitha Mam', 'Lillypet Mam', 'Revathy Mam', 'Priyanka Mam'].includes(c.responsibleStaffName))
     );
-  }, [complaints]);
+  }, [isSupabaseMode, canonicalRole, complaints, currentUser?.id, responsibleTeamId]);
 
-  // Section 7: Staff-specific visibility
-  // Each staff member sees only issues relevant to their responsibilities, while HOD has full department visibility
-  const currentStaffRole = currentUser?.itStaffRole;
-  const isHod = currentUser?.itStaffName === 'Mathumitha Mam' || currentUser?.role === 'coordinator' || currentUser?.role === 'admin';
+  const currentStaffRole = currentUser?.itStaffRole || currentUser?.designation;
+  const isHod = isSupabaseMode
+    ? canonicalRole === 'HOD' ||
+      canonicalRole === 'COORDINATOR' ||
+      canonicalRole === 'IT_ADMIN' ||
+      canonicalRole === 'SUPER_ADMIN'
+    : currentUser?.itStaffName === 'Mathumitha Mam' ||
+      currentUser?.role === 'coordinator' ||
+      currentUser?.role === 'admin';
 
   // Section 6: Comprehensive Real-Time IT Metrics
   const metrics = useMemo(() => {
@@ -209,50 +232,91 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
       list = list.filter(isSlaBreached);
     } else if (activeTab === 'completed') {
       list = list.filter((c) => c.status === 'Work Completed' || c.status === 'Resolved');
-    } else if (activeTab === 'my-assigned' && currentUser?.itStaffName) {
-      list = list.filter((c) => c.responsibleStaffName === currentUser.itStaffName && c.status !== 'Resolved');
+    } else if (activeTab === 'my-assigned') {
+      if (isSupabaseMode) {
+        list = list.filter(
+          (c) =>
+            (c.assigned_staff_id === currentUser?.id || c.assignedTo?.staffId === currentUser?.id) &&
+            c.status !== 'Resolved'
+        );
+      } else if (currentUser?.itStaffName) {
+        list = list.filter((c) => c.responsibleStaffName === currentUser.itStaffName && c.status !== 'Resolved');
+      }
     }
 
     return list;
-  }, [itComplaints, selectedStaffFilter, isHod, currentUser, activeTab]);
+  }, [itComplaints, selectedStaffFilter, isHod, currentUser, activeTab, isSupabaseMode]);
 
-  const handleStartWorkSubmit = (e: React.FormEvent) => {
+  const handleStartWorkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!startWorkModalTicket) return;
-    startWork(startWorkModalTicket.id, beforePhoto || undefined, startWorkNote.trim() || undefined);
-    setStartWorkModalTicket(null);
-    setBeforePhoto('');
-    setStartWorkNote('');
+    setActionError(null);
+    try {
+      await startWork(startWorkModalTicket.id, beforePhoto || undefined, startWorkNote.trim() || undefined);
+      setStartWorkModalTicket(null);
+      setBeforePhoto('');
+      setStartWorkNote('');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to start work on ticket.');
+    }
   };
 
-  const handleCompleteWorkSubmit = (e: React.FormEvent) => {
+  const handleCompleteWorkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!completeWorkModalTicket) return;
     if (!afterPhoto) {
-      alert('A post-repair verification photo proof is required.');
+      setActionError('A post-repair verification photo proof is required.');
       return;
     }
-    completeWork(
-      completeWorkModalTicket.id,
-      afterPhoto,
-      completeSummary.trim() || 'Work completed and verified on-site'
-    );
-    setCompleteWorkModalTicket(null);
-    setAfterPhoto('');
-    setCompleteSummary('');
+    setActionError(null);
+    try {
+      await completeWork(
+        completeWorkModalTicket.id,
+        afterPhoto,
+        completeSummary.trim() || 'Work completed and verified on-site'
+      );
+      setCompleteWorkModalTicket(null);
+      setAfterPhoto('');
+      setCompleteSummary('');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to mark work completed.');
+    }
   };
 
-  const handleSendQuickNote = (e: React.FormEvent, complaintId: string) => {
+  const handleSendQuickNote = async (e: React.FormEvent, complaintId: string) => {
     e.preventDefault();
     const note = quickNoteMap[complaintId];
     if (!note || !note.trim()) return;
-
-    addStaffNote(complaintId, note.trim(), true);
-    setQuickNoteMap((prev) => ({ ...prev, [complaintId]: '' }));
+    setActionError(null);
+    try {
+      await addStaffNote(complaintId, note.trim(), true);
+      setQuickNoteMap((prev) => ({ ...prev, [complaintId]: '' }));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to post note.');
+    }
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {(dataError || actionError) && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-center justify-between gap-3">
+          <span>{dataError || actionError}</span>
+          {actionError && (
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-red-600 underline font-bold cursor-pointer"
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
+      {isSupabaseMode && isDataLoading && (
+        <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-700 font-semibold">
+          Syncing assigned complaints from Supabase...
+        </div>
+      )}
       {/* Top Header with Institutional Brand */}
       <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-blue-900/50">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
@@ -273,7 +337,8 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
             </p>
           </div>
 
-          {/* Quick Staff Persona Switcher */}
+          {/* Quick Staff Persona Switcher (Local Demo Mode Only) */}
+          {!isSupabaseMode && (
           <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/15">
             <span className="text-[10px] font-black uppercase tracking-wider text-blue-300 block mb-2">
               Switch IT Staff Persona:
@@ -310,6 +375,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
               })}
             </div>
           </div>
+          )}
         </div>
       </div>
 
@@ -393,7 +459,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
             return (
               <div
                 key={issue.id}
-                onClick={() => onNavigate('ticket-detail', issue.id)}
+                onClick={() => onNavigate('complaint-detail', issue.id)}
                 className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/30 hover:border-blue-300 transition-all cursor-pointer space-y-2 group"
               >
                 <div className="flex items-center justify-between text-xs">
@@ -692,7 +758,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
                     {/* Left: Problem Details & Location */}
                     <div className="space-y-2">
                       <h3
-                        onClick={() => onNavigate('ticket-detail', c.id)}
+                        onClick={() => onNavigate('complaint-detail', c.id)}
                         className="text-base font-extrabold text-slate-900 hover:text-blue-600 cursor-pointer transition-colors"
                       >
                         {c.title}
@@ -789,7 +855,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
                   {/* Workflow Actions */}
                   <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      {c.status === 'Assigned' && (
+                      {(c.status === 'Submitted' || c.status === 'Assigned' || c.status === 'Reopened') && (
                         <button
                           type="button"
                           onClick={() => acceptWork(c.id)}
@@ -800,7 +866,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
                         </button>
                       )}
 
-                      {(c.status === 'Assigned' || c.status === 'Accepted') && (
+                      {(c.status === 'Submitted' || c.status === 'Assigned' || c.status === 'Accepted' || c.status === 'Reopened') && (
                         <button
                           type="button"
                           onClick={() => setStartWorkModalTicket(c)}
@@ -834,7 +900,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
 
                     <button
                       type="button"
-                      onClick={() => onNavigate('ticket-detail', c.id)}
+                      onClick={() => onNavigate('complaint-detail', c.id)}
                       className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
                     >
                       <span>Full Audit Trail</span>

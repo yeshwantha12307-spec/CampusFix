@@ -17,6 +17,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { CampusLocationConfig } from '../types';
 
 interface AdminLocationsPageProps {
@@ -24,7 +25,15 @@ interface AdminLocationsPageProps {
 }
 
 export const AdminLocationsPage: React.FC<AdminLocationsPageProps> = ({ onNavigate }) => {
-  const { currentTenant, campusLocations, addCampusLocation, deleteCampusLocation } = useApp();
+  const {
+    currentTenant,
+    campusLocations,
+    addCampusLocation,
+    deleteCampusLocation,
+    supabaseRefs,
+    dataError,
+  } = useApp();
+  const { isSupabaseMode } = useAuth();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBuildingFilter, setSelectedBuildingFilter] = useState<string>('all');
@@ -34,10 +43,37 @@ export const AdminLocationsPage: React.FC<AdminLocationsPageProps> = ({ onNaviga
   // Form states for adding new location
   const [newBuilding, setNewBuilding] = useState('');
   const [newFloor, setNewFloor] = useState('1st Floor');
+  const [selectedFloorId, setSelectedFloorId] = useState('');
   const [newRoom, setNewRoom] = useState('');
   const [newType, setNewType] = useState<CampusLocationConfig['type']>('Classroom');
   const [newDescription, setNewDescription] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const dbFloorsWithBuilding = React.useMemo(() => {
+    if (!isSupabaseMode || !supabaseRefs) return [];
+    return supabaseRefs.floors
+      .map((f) => {
+        const bld = supabaseRefs.buildings.find((b) => b.id === f.building_id);
+        return {
+          floorId: f.id,
+          floorName: f.name || `Floor ${f.floor_number}`,
+          buildingName: bld?.name || 'Campus Block',
+          collegeId: bld?.college_id || '',
+        };
+      })
+      .filter((item) => !currentTenant.id || item.collegeId === currentTenant.id);
+  }, [isSupabaseMode, supabaseRefs, currentTenant.id]);
+
+  React.useEffect(() => {
+    if (isSupabaseMode && dbFloorsWithBuilding.length > 0 && !selectedFloorId) {
+      const first = dbFloorsWithBuilding[0];
+      setSelectedFloorId(first.floorId);
+      setNewBuilding(first.buildingName);
+      setNewFloor(first.floorName);
+    }
+  }, [isSupabaseMode, dbFloorsWithBuilding, selectedFloorId]);
 
   // Extract unique buildings
   const buildings = Array.from(new Set(campusLocations.map((l) => l.building)));
@@ -56,30 +92,44 @@ export const AdminLocationsPage: React.FC<AdminLocationsPageProps> = ({ onNaviga
     return matchesSearch && matchesBuilding;
   });
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newBuilding.trim() || !newRoom.trim()) return;
+    if ((!isSupabaseMode && !newBuilding.trim()) || !newRoom.trim()) return;
 
-    const created = addCampusLocation({
-      building: newBuilding.trim(),
-      floor: newFloor.trim(),
-      room: newRoom.trim(),
-      type: newType,
-      description: newDescription.trim() || undefined,
-    });
+    setFormError(null);
+    setIsSubmitting(true);
+    try {
+      const selectedDbFloor = dbFloorsWithBuilding.find((f) => f.floorId === selectedFloorId);
+      const created = await addCampusLocation({
+        building: selectedDbFloor?.buildingName || newBuilding.trim(),
+        floor: selectedDbFloor?.floorName || newFloor.trim(),
+        floorId: isSupabaseMode ? selectedFloorId || undefined : undefined,
+        room: newRoom.trim(),
+        type: newType,
+        description: newDescription.trim() || undefined,
+      });
 
-    setFormSuccess(`Location "${created.room}" in ${created.building} added with QR code!`);
-    setTimeout(() => {
-      setFormSuccess('');
-      setShowAddModal(false);
-      setNewBuilding('');
-      setNewRoom('');
-      setNewDescription('');
-    }, 1200);
+      setFormSuccess(`Location "${created.room}" in ${created.building} added with QR code!`);
+      setTimeout(() => {
+        setFormSuccess('');
+        setShowAddModal(false);
+        setNewRoom('');
+        setNewDescription('');
+      }, 1200);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to create campus location.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className="py-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+      {dataError && (
+        <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+          {dataError}
+        </div>
+      )}
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
@@ -282,25 +332,60 @@ export const AdminLocationsPage: React.FC<AdminLocationsPageProps> = ({ onNaviga
                 </div>
               ) : (
                 <form onSubmit={handleAddSubmit} className="space-y-3.5">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Building / Block Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={newBuilding}
-                      onChange={(e) => setNewBuilding(e.target.value)}
-                      placeholder="e.g. Information Technology Block"
-                      list="existing-buildings"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-600 focus:outline-none"
-                    />
-                    <datalist id="existing-buildings">
-                      {buildings.map((b) => (
-                        <option key={b} value={b} />
-                      ))}
-                    </datalist>
-                  </div>
+                  {formError && (
+                    <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+                      {formError}
+                    </div>
+                  )}
+                  {isSupabaseMode && dbFloorsWithBuilding.length > 0 ? (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Building &amp; Floor (Database)
+                      </label>
+                      <select
+                        required
+                        value={selectedFloorId}
+                        onChange={(e) => {
+                          setSelectedFloorId(e.target.value);
+                          const match = dbFloorsWithBuilding.find((f) => f.floorId === e.target.value);
+                          if (match) {
+                            setNewBuilding(match.buildingName);
+                            setNewFloor(match.floorName);
+                          }
+                        }}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                      >
+                        {dbFloorsWithBuilding.map((item) => (
+                          <option key={item.floorId} value={item.floorId}>
+                            {item.buildingName} — {item.floorName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">Building / Block Name</label>
+                        <input
+                          type="text"
+                          required
+                          value={newBuilding}
+                          onChange={(e) => setNewBuilding(e.target.value)}
+                          placeholder="e.g. Information Technology Block"
+                          list="existing-buildings"
+                          className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                        />
+                        <datalist id="existing-buildings">
+                          {buildings.map((b) => (
+                            <option key={b} value={b} />
+                          ))}
+                        </datalist>
+                      </div>
+                    </>
+                  )}
 
                   <div className="grid grid-cols-2 gap-3">
+                    {!isSupabaseMode && (
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">Floor</label>
                       <select
@@ -315,8 +400,9 @@ export const AdminLocationsPage: React.FC<AdminLocationsPageProps> = ({ onNaviga
                         <option value="Basement">Basement</option>
                       </select>
                     </div>
+                    )}
 
-                    <div>
+                    <div className={isSupabaseMode ? 'col-span-2' : ''}>
                       <label className="block text-xs font-bold text-slate-700 mb-1">Room / Space Type</label>
                       <select
                         value={newType}
@@ -360,10 +446,13 @@ export const AdminLocationsPage: React.FC<AdminLocationsPageProps> = ({ onNaviga
                   <div className="pt-2">
                     <button
                       type="submit"
-                      className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer"
+                      disabled={isSubmitting}
+                      className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer disabled:opacity-50"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>Save &amp; Generate CampusFix QR Plaque</span>
+                      <span>
+                        {isSubmitting ? 'Saving to Supabase...' : 'Save & Generate CampusFix QR Plaque'}
+                      </span>
                     </button>
                   </div>
                 </form>

@@ -20,7 +20,7 @@ interface StudentProfilePageProps {
 }
 
 export const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ onNavigate }) => {
-  const { currentUser, complaints, resetDemoData } = useApp();
+  const { currentUser, complaints, currentTenant } = useApp();
 
   const userComplaints = complaints.filter(
     (c) => c.reportedBy.id === currentUser?.id || c.reportedBy.email === currentUser?.email
@@ -62,7 +62,7 @@ export const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ onNaviga
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3 text-xs text-slate-600">
               <div className="flex items-center justify-center sm:justify-start gap-2">
                 <GraduationCap className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>Information Technology (IT)</span>
+                <span>{currentUser?.department || currentTenant.shortName || 'Institutional Account'}</span>
               </div>
               <div className="flex items-center justify-center sm:justify-start gap-2">
                 <Calendar className="w-4 h-4 text-blue-600 shrink-0" />

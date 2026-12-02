@@ -13,6 +13,7 @@ import {
   Inbox,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { PriorityBadge, StatusBadge, DemoDataBadge } from '../components/complaints/StatusBadge';
 import { formatDate, timeAgo, getCategoryBadge } from '../utils/formatters';
 import { Category, Status } from '../types';
@@ -22,7 +23,8 @@ interface StudentDashboardProps {
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }) => {
-  const { currentUser, complaints, activeRole, currentTenant } = useApp();
+  const { currentUser, complaints, activeRole, currentTenant, isDataLoading, dataError } = useApp();
+  const { isSupabaseMode } = useAuth();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Open' | 'In Progress' | 'Awaiting Verification' | 'Resolved' | 'Reopened'>('All');
@@ -94,6 +96,16 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {dataError && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+          {dataError}
+        </div>
+      )}
+      {isSupabaseMode && isDataLoading && (
+        <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-700 font-semibold">
+          Loading your complaints from Supabase...
+        </div>
+      )}
       {/* Welcome Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

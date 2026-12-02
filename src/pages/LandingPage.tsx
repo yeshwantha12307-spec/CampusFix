@@ -15,6 +15,8 @@ import {
   QrCode,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
+import { getDefaultDashboardForRole } from '../lib/permissions';
 
 interface LandingPageProps {
   onNavigate: (view: string) => void;
@@ -22,8 +24,17 @@ interface LandingPageProps {
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
   const { switchTenant, switchRole } = useApp();
+  const { isSupabaseMode, isAuthenticated, canonicalRole } = useAuth();
 
   const handleOpenMamDemo = () => {
+    if (isSupabaseMode) {
+      if (isAuthenticated) {
+        onNavigate(getDefaultDashboardForRole(canonicalRole));
+      } else {
+        onNavigate('login');
+      }
+      return;
+    }
     switchTenant('mam-cet-demo');
     switchRole('student');
     onNavigate('dashboard');

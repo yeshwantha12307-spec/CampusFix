@@ -24,10 +24,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ onNavigate
     markNotificationAsRead,
     markAllNotificationsAsRead,
     unreadNotificationCount,
+    dataError,
   } = useApp();
 
   const roleFilteredNotifs = notifications.filter(
-    (n) => n.targetRole === 'all' || n.targetRole === activeRole || !n.targetRole
+    (n) => !n.targetRole || n.targetRole === 'all' || n.targetRole === activeRole
   );
 
   const getNotifIcon = (type: string) => {
@@ -74,6 +75,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ onNavigate
       </div>
 
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden divide-y divide-slate-100">
+        {dataError && (
+          <div className="p-4 bg-red-50 border-b border-red-200 text-xs text-red-700 font-semibold">
+            {dataError}
+          </div>
+        )}
         {roleFilteredNotifs.length === 0 ? (
           <div className="py-16 text-center text-xs text-slate-400">
             No notifications available for this profile.
@@ -83,8 +89,10 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ onNavigate
             <div
               key={item.id}
               onClick={() => {
-                markNotificationAsRead(item.id);
-                onNavigate('complaint-detail', item.complaintId);
+                void markNotificationAsRead(item.id);
+                if (item.complaintId) {
+                  onNavigate('complaint-detail', item.complaintId);
+                }
               }}
               className={`p-4 sm:p-5 flex items-start gap-4 transition-colors cursor-pointer hover:bg-blue-50/40 ${
                 !item.read ? 'bg-blue-50/20' : ''

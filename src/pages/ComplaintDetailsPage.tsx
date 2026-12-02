@@ -25,6 +25,8 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
+import { CameraCapture } from '../components/CameraCapture';
 import { PriorityBadge, StatusBadge, DemoDataBadge } from '../components/complaints/StatusBadge';
 import { CrossDepartmentCard, CrossDepartmentTag } from '../components/complaints/CrossDepartmentBadge';
 import { ReassignmentModal } from '../components/admin/ReassignmentModal';
@@ -60,7 +62,9 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
     currentTenant,
     complaints,
     auditLogs,
+    collegeUsers,
   } = useApp();
+  const { isSupabaseMode } = useAuth();
 
   const complaint = getComplaintById(complaintId);
 
@@ -86,6 +90,7 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
 
   // Reassignment Modal
   const [reassignDept, setReassignDept] = useState<Department>('IT Support');
+  const [reassignStaffId, setReassignStaffId] = useState<string>('');
   const [reassignStaffName, setReassignStaffName] = useState<string>('');
   const [showReassignModal, setShowReassignModal] = useState(false);
   const [showCrossDeptReassignModal, setShowCrossDeptReassignModal] = useState(false);
@@ -103,6 +108,9 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
   const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [completeProofUrl, setCompleteProofUrl] = useState('');
   const [completeSummaryNote, setCompleteSummaryNote] = useState('');
+  const [isCompleteCameraOpen, setIsCompleteCameraOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isActionSubmitting, setIsActionSubmitting] = useState(false);
 
   if (!complaint) {
     return (
@@ -121,24 +129,56 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
     );
   }
 
-  const handleAddNote = (e: React.FormEvent) => {
+  const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!staffNoteInput.trim()) return;
-    addStaffNote(complaint.id, staffNoteInput, isInternalNote);
-    setStaffNoteInput('');
+    setActionError(null);
+    setIsActionSubmitting(true);
+    try {
+      await addStaffNote(complaint.id, staffNoteInput, isInternalNote);
+      setStaffNoteInput('');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to post note.');
+    } finally {
+      setIsActionSubmitting(false);
+    }
   };
 
-  const handleUpdateStatusSubmit = (e: React.FormEvent) => {
+  const handleUpdateStatusSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateComplaintStatus(complaint.id, selectedStatus, statusNote);
-    setShowStatusModal(false);
-    setStatusNote('');
+    setActionError(null);
+    setIsActionSubmitting(true);
+    try {
+      await updateComplaintStatus(complaint.id, selectedStatus, statusNote);
+      setShowStatusModal(false);
+      setStatusNote('');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update complaint status.');
+    } finally {
+      setIsActionSubmitting(false);
+    }
   };
 
-  const handleReassignSubmit = (e: React.FormEvent) => {
+  const handleReassignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    assignComplaint(complaint.id, reassignDept, reassignStaffName || undefined);
-    setShowReassignModal(false);
+    setActionError(null);
+    setIsActionSubmitting(true);
+    try {
+      const selectedStaff = collegeUsers.find((u) => u.id === reassignStaffId);
+      await assignComplaint(
+        complaint.id,
+        reassignDept,
+        selectedStaff?.full_name || reassignStaffName || undefined,
+        selectedStaff?.id || undefined,
+        undefined,
+        selectedStaff?.responsible_team_id || undefined
+      );
+      setShowReassignModal(false);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to assign complaint.');
+    } finally {
+      setIsActionSubmitting(false);
+    }
   };
 
   const handlePriorityOverrideSubmit = (e: React.FormEvent) => {
@@ -158,10 +198,13 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
   const canOverridePriority =
     activeRole === 'admin' || activeRole === 'superadmin' || activeRole === 'coordinator';
 
-  const isReporter =
-    currentUser?.id === complaint.reportedBy.id ||
-    currentUser?.email === complaint.reportedBy.email ||
-    activeRole === 'student';
+  const isReporter = Boolean(
+    currentUser &&
+      (currentUser.id === complaint.reportedBy.id ||
+        (currentUser.email &&
+          complaint.reportedBy.email &&
+          currentUser.email.toLowerCase() === complaint.reportedBy.email.toLowerCase()))
+  );
 
   const canSeeInternalNotes =
     activeRole === 'staff' ||
@@ -176,6 +219,18 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {actionError && (
+        <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-center justify-between gap-3">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="text-red-500 hover:text-red-700 font-bold cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Top Breadcrumb & Actions Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button
@@ -232,7 +287,10 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
             </button>
           )}
 
-          {canManageStatus && complaint.status === 'Assigned' && (
+          {canManageStatus &&
+            (complaint.status === 'Submitted' ||
+              complaint.status === 'Assigned' ||
+              complaint.status === 'Reopened') && (
             <button
               onClick={() => acceptWork(complaint.id)}
               className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer flex items-center gap-1.5"
@@ -799,15 +857,37 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Technician Staff Name (Optional)
+                  {isSupabaseMode ? 'Assign Registered Staff Member' : 'Technician Staff Name (Optional)'}
                 </label>
-                <input
-                  type="text"
-                  value={reassignStaffName}
-                  onChange={(e) => setReassignStaffName(e.target.value)}
-                  placeholder="e.g. Analraj Sir or Mathumitha Mam"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 outline-none focus:border-blue-500"
-                />
+                {isSupabaseMode && collegeUsers.length > 0 ? (
+                  <select
+                    required
+                    value={reassignStaffId}
+                    onChange={(e) => {
+                      setReassignStaffId(e.target.value);
+                      const matched = collegeUsers.find((u) => u.id === e.target.value);
+                      setReassignStaffName(matched?.full_name || '');
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 outline-none focus:border-blue-500 bg-white"
+                  >
+                    <option value="">Select staff member...</option>
+                    {collegeUsers
+                      .filter((u) => u.role.toUpperCase() !== 'STUDENT')
+                      .map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.full_name} ({u.role})
+                        </option>
+                      ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={reassignStaffName}
+                    onChange={(e) => setReassignStaffName(e.target.value)}
+                    placeholder="e.g. Analraj Sir or Mathumitha Mam"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 outline-none focus:border-blue-500"
+                  />
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">
@@ -930,33 +1010,81 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
             </div>
 
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                completeWork(
-                  complaint.id,
-                  completeProofUrl.trim() || 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=800&auto=format&fit=crop&q=80',
-                  completeSummaryNote.trim() || 'Work completed and verified on-site by assigned staff'
-                );
-                setShowCompleteModal(false);
-                setCompleteProofUrl('');
-                setCompleteSummaryNote('');
+                setActionError(null);
+                setIsActionSubmitting(true);
+                try {
+                  const fallbackDemoUrl = isSupabaseMode
+                    ? ''
+                    : 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=800&auto=format&fit=crop&q=80';
+                  await completeWork(
+                    complaint.id,
+                    completeProofUrl.trim() || fallbackDemoUrl,
+                    completeSummaryNote.trim() ||
+                      'Work completed and verified on-site by assigned staff'
+                  );
+                  setShowCompleteModal(false);
+                  setCompleteProofUrl('');
+                  setCompleteSummaryNote('');
+                } catch (err) {
+                  setActionError(
+                    err instanceof Error ? err.message : 'Failed to save resolution.'
+                  );
+                } finally {
+                  setIsActionSubmitting(false);
+                }
               }}
               className="space-y-4"
             >
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Resolution Proof Photo (Required Evidence)
+              {actionError && (
+                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+                  {actionError}
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-700 block">
+                  Resolution Proof Photo ({isSupabaseMode ? 'JPEG/PNG/WEBP ≤ 5 MB' : 'Evidence'})
                 </label>
-                <input
-                  type="url"
-                  placeholder="https://... or photo URL"
-                  value={completeProofUrl}
-                  onChange={(e) => setCompleteProofUrl(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"
-                />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Upload or enter proof image URL showing the resolved issue condition.
-                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsCompleteCameraOpen(true)}
+                    className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Capture Camera</span>
+                  </button>
+                  <label className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold cursor-pointer">
+                    <span>Upload Image</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setCompleteProofUrl(reader.result);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </div>
+                {completeProofUrl && (
+                  <div className="relative rounded-xl overflow-hidden border border-slate-200 h-28 bg-slate-950">
+                    <img
+                      src={completeProofUrl}
+                      alt="Resolution proof preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
               </div>
 
               <div>
@@ -982,9 +1110,10 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm shadow-emerald-600/20 cursor-pointer"
+                  disabled={isActionSubmitting}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm shadow-emerald-600/20 cursor-pointer disabled:opacity-50"
                 >
-                  Save &amp; Mark Resolved
+                  {isActionSubmitting ? 'Saving...' : 'Save & Mark Resolved'}
                 </button>
               </div>
             </form>
@@ -998,6 +1127,16 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
         isOpen={showCrossDeptReassignModal}
         onClose={() => setShowCrossDeptReassignModal(false)}
       />
+
+      {isCompleteCameraOpen && (
+        <CameraCapture
+          onCapture={(dataUrl: string) => {
+            setCompleteProofUrl(dataUrl);
+            setIsCompleteCameraOpen(false);
+          }}
+          onClose={() => setIsCompleteCameraOpen(false)}
+        />
+      )}
     </div>
   );
 };

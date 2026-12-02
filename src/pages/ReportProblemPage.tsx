@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { MAM_CAMPUS_BUILDINGS } from '../data/mockData';
 import { analyzeComplaint } from '../services/aiAnalyzer';
 import { AIProcessAnimation } from '../components/complaints/AIProcessAnimation';
@@ -60,8 +61,10 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
     mergeToExistingComplaint,
     currentTenant,
     campusLocations,
+    supabaseRefs,
     switchRole,
   } = useApp();
+  const { isSupabaseMode } = useAuth();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -75,6 +78,10 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
   const [building, setBuilding] = useState('Information Technology Block');
   const [floor, setFloor] = useState('2nd Floor');
   const [room, setRoom] = useState('IT Lab 3 (Room 204)');
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string>('');
+  const [selectedFloorId, setSelectedFloorId] = useState<string>('');
+  const [selectedLocationId, setSelectedLocationId] = useState<string>('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [scannedQrCode, setScannedQrCode] = useState<string | undefined>(undefined);
 
   // Photos: Real-time Camera capture + File Upload
@@ -87,8 +94,65 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
 
   // Multi-step submission states
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [pendingAnalysis, setPendingAnalysis] = useState<AIAnalysisResult | null>(null);
   const [submittedComplaint, setSubmittedComplaint] = useState<Complaint | null>(null);
+
+  const dbBuildings = useMemo(() => {
+    if (!isSupabaseMode || !supabaseRefs) return [];
+    return currentTenant.id
+      ? supabaseRefs.buildings.filter((b) => b.college_id === currentTenant.id)
+      : supabaseRefs.buildings;
+  }, [isSupabaseMode, supabaseRefs, currentTenant.id]);
+
+  const dbFloors = useMemo(() => {
+    if (!isSupabaseMode || !supabaseRefs || !selectedBuildingId) return [];
+    return supabaseRefs.floors.filter((f) => f.building_id === selectedBuildingId);
+  }, [isSupabaseMode, supabaseRefs, selectedBuildingId]);
+
+  const dbLocations = useMemo(() => {
+    if (!isSupabaseMode || !supabaseRefs || !selectedFloorId) return [];
+    return supabaseRefs.locations.filter((l) => l.floor_id === selectedFloorId);
+  }, [isSupabaseMode, supabaseRefs, selectedFloorId]);
+
+  React.useEffect(() => {
+    if (!isSupabaseMode || !supabaseRefs) return;
+    if (dbBuildings.length > 0 && !dbBuildings.some((b) => b.id === selectedBuildingId)) {
+      const b = dbBuildings[0];
+      setSelectedBuildingId(b.id);
+      setBuilding(b.name);
+    }
+  }, [isSupabaseMode, supabaseRefs, dbBuildings, selectedBuildingId]);
+
+  React.useEffect(() => {
+    if (!isSupabaseMode || !supabaseRefs) return;
+    if (dbFloors.length > 0 && !dbFloors.some((f) => f.id === selectedFloorId)) {
+      const f = dbFloors[0];
+      setSelectedFloorId(f.id);
+      setFloor(f.name || `Floor ${f.floor_number}`);
+    } else if (dbFloors.length === 0) {
+      setSelectedFloorId('');
+    }
+  }, [isSupabaseMode, supabaseRefs, dbFloors, selectedFloorId]);
+
+  React.useEffect(() => {
+    if (!isSupabaseMode || !supabaseRefs) return;
+    if (dbLocations.length > 0 && !dbLocations.some((l) => l.id === selectedLocationId)) {
+      const l = dbLocations[0];
+      setSelectedLocationId(l.id);
+      setRoom(l.room_number ? `${l.name} (${l.room_number})` : l.name);
+    } else if (dbLocations.length === 0) {
+      setSelectedLocationId('');
+    }
+  }, [isSupabaseMode, supabaseRefs, dbLocations, selectedLocationId]);
+
+  React.useEffect(() => {
+    if (!isSupabaseMode || !supabaseRefs) return;
+    if (supabaseRefs.categories.length > 0 && !selectedCategoryId) {
+      setSelectedCategoryId(supabaseRefs.categories[0].id);
+    }
+  }, [isSupabaseMode, supabaseRefs, selectedCategoryId]);
 
   // MAMCET IT Department Responsibility Test Case Presets
   const demoPresets = [
@@ -259,6 +323,7 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
     e.preventDefault();
     if (!title.trim() || !description.trim()) return;
 
+    setSubmitError(null);
     setIsAnalyzing(true);
     setSubmittedComplaint(null);
 
@@ -278,11 +343,14 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
     setPendingAnalysis(analysis);
   };
 
-  // When AI Analysis Animation Finishes -> Registers Real Ticket (Section 11)
-  const handleAIAnimationFinished = () => {
+  // When AI Analysis Animation Finishes -> Registers Real Ticket
+  const handleAIAnimationFinished = async () => {
     setIsAnalyzing(false);
+    if (!pendingAnalysis) return;
 
-    if (pendingAnalysis) {
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
       const formattedImages: ComplaintImage[] = photos.map((p) => ({
         id: p.id,
         url: p.url,
@@ -292,9 +360,17 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
       }));
 
       const originDept = 'IT';
+      const resolvedCategory = categoryChoice === 'auto' ? pendingAnalysis.category : categoryChoice;
+      const matchedDbCatId =
+        isSupabaseMode && supabaseRefs
+          ? selectedCategoryId ||
+            supabaseRefs.categories.find((c) =>
+              c.name.toLowerCase().includes(resolvedCategory.toLowerCase())
+            )?.id ||
+            supabaseRefs.categories[0]?.id
+          : undefined;
 
-      // Submit to multi-tenant store with Cross-Department Routing metadata
-      const newTicket = submitComplaint({
+      const newTicket = await submitComplaint({
         title,
         description,
         location: {
@@ -304,12 +380,17 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
           room,
           qrCodeScanned: scannedQrCode,
         },
-        category: categoryChoice === 'auto' ? pendingAnalysis.category : categoryChoice,
+        locationId: isSupabaseMode ? selectedLocationId || undefined : undefined,
+        categoryId: isSupabaseMode ? matchedDbCatId : undefined,
+        category: resolvedCategory,
         subCategory: pendingAnalysis.subCategory,
         department: 'IT',
         reportedDepartment: originDept,
         responsibleDepartment: 'IT',
-        responsibleTeam: pendingAnalysis.responsibleStaffRole || pendingAnalysis.responsibleTeam || 'Network / IT Infrastructure',
+        responsibleTeam:
+          pendingAnalysis.responsibleStaffRole ||
+          pendingAnalysis.responsibleTeam ||
+          'Network / IT Infrastructure',
         responsibleStaffName: pendingAnalysis.responsibleStaffName,
         responsibleStaffRole: pendingAnalysis.responsibleStaffRole,
         reporterYear: reporterYear,
@@ -328,7 +409,6 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
 
       setSubmittedComplaint(newTicket);
 
-      // Confetti celebration
       try {
         confetti({
           particleCount: 75,
@@ -338,6 +418,14 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
       } catch {
         // Fallback
       }
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to save your complaint to Supabase. Please check your selection and try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -410,7 +498,8 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
         </p>
       </div>
 
-      {/* Live Demo Presets Drawer (Sections 28, 29, 30, 36) */}
+      {/* Live Demo Presets Drawer (Demo mode only) */}
+      {!isSupabaseMode && (
       <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
           <div className="flex items-center gap-2">
@@ -454,6 +543,7 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
           ))}
         </div>
       </div>
+      )}
 
       {/* Originating Student Academic Department & Year Context (Section 2, 3 & 8) */}
       <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-50 via-blue-50/40 to-slate-50 border border-blue-200/80 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
@@ -636,6 +726,85 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
               </div>
             )}
 
+            {isSupabaseMode && supabaseRefs ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Building / Block
+                  </label>
+                  <select
+                    value={selectedBuildingId}
+                    onChange={(e) => {
+                      const bId = e.target.value;
+                      setSelectedBuildingId(bId);
+                      const b = dbBuildings.find((x) => x.id === bId);
+                      if (b) setBuilding(b.name);
+                    }}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-600 focus:outline-none cursor-pointer"
+                  >
+                    {dbBuildings.length === 0 ? (
+                      <option value="">No buildings found</option>
+                    ) : (
+                      dbBuildings.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Floor</label>
+                  <select
+                    value={selectedFloorId}
+                    onChange={(e) => {
+                      const fId = e.target.value;
+                      setSelectedFloorId(fId);
+                      const f = dbFloors.find((x) => x.id === fId);
+                      if (f) setFloor(f.name || `Floor ${f.floor_number}`);
+                    }}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-600 focus:outline-none cursor-pointer"
+                  >
+                    {dbFloors.length === 0 ? (
+                      <option value="">No floors configured</option>
+                    ) : (
+                      dbFloors.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name || `Floor ${f.floor_number}`}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Room / Registered Location
+                  </label>
+                  <select
+                    value={selectedLocationId}
+                    onChange={(e) => {
+                      const locId = e.target.value;
+                      setSelectedLocationId(locId);
+                      const l = dbLocations.find((x) => x.id === locId);
+                      if (l) setRoom(l.room_number ? `${l.name} (${l.room_number})` : l.name);
+                    }}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-600 focus:outline-none cursor-pointer"
+                  >
+                    {dbLocations.length === 0 ? (
+                      <option value="">No active locations on floor</option>
+                    ) : (
+                      dbLocations.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.room_number ? `${l.name} (${l.room_number})` : l.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -681,6 +850,7 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
                 />
               </div>
             </div>
+            )}
           </div>
 
           {/* Card: Real-Time Camera Evidence (Section 7) */}
@@ -756,15 +926,27 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
             </p>
           </div>
 
+          {/* Submission Error Banner */}
+          {submitError && (
+            <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+              <div>{submitError}</div>
+            </div>
+          )}
+
           {/* Submit Button */}
           <div className="pt-2">
             <button
               type="submit"
-              disabled={isAnalyzing}
+              disabled={isAnalyzing || isSubmitting}
               className="w-full py-4 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black text-sm flex items-center justify-center gap-2.5 shadow-xl shadow-blue-500/25 transition-all cursor-pointer hover:scale-[1.01] active:scale-95 disabled:opacity-50"
             >
               <Sparkles className="w-5 h-5" />
-              <span>Analyze with CampusFix AI &amp; Generate Ticket</span>
+              <span>
+                {isSubmitting
+                  ? 'Saving Complaint & Uploading Evidence...'
+                  : 'Analyze with CampusFix AI & Generate Ticket'}
+              </span>
               <ArrowRight className="w-5 h-5" />
             </button>
           </div>
@@ -874,44 +1056,54 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
                 <ArrowRight className="w-3.5 h-3.5 text-blue-600" />
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  // Switch to Responsible Department Admin
-                  const respDept = submittedComplaint.responsibleDepartment || submittedComplaint.department;
-                  const isMaintenance = respDept === 'Maintenance';
-                  switchRole('admin');
-                  onNavigate('department-dashboard');
-                }}
-                className="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-              >
-                <Building2 className="w-3.5 h-3.5" />
-                <span>Responsible Dept Admin</span>
-              </button>
+              {!isSupabaseMode ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      switchRole('admin');
+                      onNavigate('staff-dashboard');
+                    }}
+                    className="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                  >
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>Responsible Dept Admin</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  switchRole('admin');
-                  onNavigate('admin-dashboard');
-                }}
-                className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-              >
-                <Shield className="w-3.5 h-3.5" />
-                <span>College Admin</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      switchRole('admin');
+                      onNavigate('admin-dashboard');
+                    }}
+                    className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                  >
+                    <Shield className="w-3.5 h-3.5" />
+                    <span>College Admin</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  switchRole('staff');
-                  onNavigate('staff-dashboard');
-                }}
-                className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>Technician Staff</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      switchRole('staff');
+                      onNavigate('staff-dashboard');
+                    }}
+                    className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Technician Staff</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('dashboard')}
+                  className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                >
+                  <span>Back to Dashboard</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
 

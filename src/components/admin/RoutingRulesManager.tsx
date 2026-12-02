@@ -33,6 +33,7 @@ export const RoutingRulesManager: React.FC = () => {
   const { routingRules, addRoutingRule, updateRoutingRule, toggleRoutingRule, deleteRoutingRule } =
     useApp();
 
+  const [ruleError, setRuleError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [activeTab, setActiveTab] = useState<'rules' | 'test'>('rules');
@@ -114,47 +115,52 @@ export const RoutingRulesManager: React.FC = () => {
     setFormResponsibleTeam(teams[0] || 'General Service Team');
   };
 
-  const handleSaveRule = (e: React.FormEvent) => {
+  const handleSaveRule = async (e: React.FormEvent) => {
     e.preventDefault();
+    setRuleError(null);
     const keywordsArray = formKeywords
       .split(',')
       .map((k) => k.trim().toLowerCase())
       .filter((k) => k.length > 0);
 
-    if (editingRule) {
-      updateRoutingRule(editingRule.id, {
-        category: formCategory,
-        subCategory: formSubCategory || undefined,
-        keywords: keywordsArray,
-        responsible_department_id: formResponsibleDept,
-        responsibleDepartment: formResponsibleDept,
-        responsible_team_id: formResponsibleTeam,
-        responsibleTeam: formResponsibleTeam,
-        priority: formPriority,
-        sla_hours: Number(formSlaHours),
-        slaHours: Number(formSlaHours),
-        description: formDescription,
-        is_active: formIsActive,
-        isActive: formIsActive,
-      });
-    } else {
-      addRoutingRule({
-        category: formCategory,
-        subCategory: formSubCategory || undefined,
-        keywords: keywordsArray,
-        responsible_department_id: formResponsibleDept,
-        responsibleDepartment: formResponsibleDept,
-        responsible_team_id: formResponsibleTeam,
-        responsibleTeam: formResponsibleTeam,
-        priority: formPriority,
-        sla_hours: Number(formSlaHours),
-        slaHours: Number(formSlaHours),
-        description: formDescription,
-        is_active: formIsActive,
-        isActive: formIsActive,
-      });
+    try {
+      if (editingRule) {
+        updateRoutingRule(editingRule.id, {
+          category: formCategory,
+          subCategory: formSubCategory || undefined,
+          keywords: keywordsArray,
+          responsible_department_id: formResponsibleDept,
+          responsibleDepartment: formResponsibleDept,
+          responsible_team_id: formResponsibleTeam,
+          responsibleTeam: formResponsibleTeam,
+          priority: formPriority,
+          sla_hours: Number(formSlaHours),
+          slaHours: Number(formSlaHours),
+          description: formDescription,
+          is_active: formIsActive,
+          isActive: formIsActive,
+        });
+      } else {
+        await addRoutingRule({
+          category: formCategory,
+          subCategory: formSubCategory || undefined,
+          keywords: keywordsArray,
+          responsible_department_id: formResponsibleDept,
+          responsibleDepartment: formResponsibleDept,
+          responsible_team_id: formResponsibleTeam,
+          responsibleTeam: formResponsibleTeam,
+          priority: formPriority,
+          sla_hours: Number(formSlaHours),
+          slaHours: Number(formSlaHours),
+          description: formDescription,
+          is_active: formIsActive,
+          isActive: formIsActive,
+        });
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      setRuleError(err instanceof Error ? err.message : 'Failed to save routing rule.');
     }
-    setIsModalOpen(false);
   };
 
   // Filtered Rules
@@ -239,6 +245,11 @@ export const RoutingRulesManager: React.FC = () => {
       </div>
 
       {/* Metrics Row */}
+      {ruleError && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+          {ruleError}
+        </div>
+      )}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Rules</div>

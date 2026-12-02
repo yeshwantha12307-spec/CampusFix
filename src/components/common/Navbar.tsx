@@ -24,6 +24,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { UserRole } from '../../types';
 
 interface NavbarProps {
@@ -46,6 +47,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
     isAudioMuted,
     toggleAudioMute,
   } = useApp();
+
+  const { isSupabaseMode, isAuthenticated, canonicalRole } = useAuth();
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -101,13 +104,19 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
           </div>
 
           <div className="flex items-center gap-2 text-[11px] shrink-0">
-            <button
-              onClick={() => setShowStaffModal(true)}
-              className="px-2.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-blue-200 hover:text-white transition-colors text-[10px] font-bold cursor-pointer flex items-center gap-1"
-            >
-              <span>Switch IT Staff</span>
-              <span>↗</span>
-            </button>
+            {!isSupabaseMode ? (
+              <button
+                onClick={() => setShowStaffModal(true)}
+                className="px-2.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-blue-200 hover:text-white transition-colors text-[10px] font-bold cursor-pointer flex items-center gap-1"
+              >
+                <span>Switch IT Staff</span>
+                <span>↗</span>
+              </button>
+            ) : (
+              <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-[10px] font-bold">
+                Verified Auth: {canonicalRole}
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -150,12 +159,16 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
               </div>
             </div>
 
-            {/* Tenant Badge (Always visible in app - Section 4 Requirement) */}
+            {/* Tenant Badge */}
             {currentView !== 'landing' && (
               <div
-                onClick={() => setShowStaffModal(true)}
-                title="Click to view MAMCET IT Staff Directory & Persona Switcher"
-                className="hidden md:flex items-center gap-2 pl-3 border-l border-slate-200 cursor-pointer group hover:opacity-90 transition-opacity"
+                onClick={() => {
+                  if (!isSupabaseMode) setShowStaffModal(true);
+                }}
+                title={isSupabaseMode ? currentTenant.name : 'Click to view MAMCET IT Staff Directory & Persona Switcher'}
+                className={`hidden md:flex items-center gap-2 pl-3 border-l border-slate-200 ${
+                  !isSupabaseMode ? 'cursor-pointer group hover:opacity-90 transition-opacity' : ''
+                }`}
               >
                 <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 font-extrabold text-[11px] flex items-center justify-center">
                   {currentTenant.code}
@@ -197,12 +210,18 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
               </button>
               <button
                 onClick={() => {
-                  switchRole('student');
+                  if (isSupabaseMode && !isAuthenticated) {
+                    onNavigate('login');
+                    return;
+                  }
+                  if (!isSupabaseMode) {
+                    switchRole('student');
+                  }
                   onNavigate('dashboard');
                 }}
                 className="px-3 py-2 rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold transition-colors cursor-pointer"
               >
-                M.A.M. CET Demo
+                {isSupabaseMode ? 'Open Portal' : 'M.A.M. CET Demo'}
               </button>
               <button
                 onClick={() => onNavigate('login')}
@@ -211,8 +230,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                 Sign In
               </button>
             </nav>
-          ) : (
-            /* Live Demo Role Switcher in Navigation for all 6 roles */
+          ) : !isSupabaseMode ? (
+            /* Live Demo Role Switcher (strictly disabled in Supabase authenticated mode) */
             <div className="hidden lg:flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200 overflow-x-auto max-w-xl">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-2 shrink-0">
                 Role:
@@ -238,6 +257,11 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                 })}
               </div>
             </div>
+          ) : (
+            <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700">
+              <Shield className="w-3.5 h-3.5 text-blue-600" />
+              <span>Role: {canonicalRole}</span>
+            </div>
           )}
 
           {/* Right Header Controls */}
@@ -255,20 +279,22 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
               {isAudioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
 
-            {/* Quick Demo Reset Pill Button */}
-            <button
-              onClick={() => {
-                if (window.confirm('Reset demo data to initial pristine campus state?')) {
-                  resetDemoData();
-                  onNavigate('dashboard');
-                }
-              }}
-              title="Reset Demo Data"
-              className="hidden lg:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset</span>
-            </button>
+            {/* Quick Demo Reset Pill Button (Local Demo Mode Only) */}
+            {!isSupabaseMode && (
+              <button
+                onClick={() => {
+                  if (window.confirm('Reset demo data to initial pristine campus state?')) {
+                    resetDemoData();
+                    onNavigate('dashboard');
+                  }
+                }}
+                title="Reset Demo Data"
+                className="hidden lg:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            )}
 
             {currentUser ? (
               <>
@@ -395,16 +421,18 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                           <UserIcon className="w-3.5 h-3.5" />
                           <span>My Profile</span>
                         </button>
-                        <button
-                          onClick={() => {
-                            setShowUserMenu(false);
-                            setShowStaffModal(true);
-                          }}
-                          className="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
-                        >
-                          <Users className="w-3.5 h-3.5 text-blue-600" />
-                          <span>Switch Staff Persona</span>
-                        </button>
+                        {!isSupabaseMode && (
+                          <button
+                            onClick={() => {
+                              setShowUserMenu(false);
+                              setShowStaffModal(true);
+                            }}
+                            className="w-full text-left px-4 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
+                          >
+                            <Users className="w-3.5 h-3.5 text-blue-600" />
+                            <span>Switch Staff Persona</span>
+                          </button>
+                        )}
                       </div>
 
                       <div className="border-t border-slate-100 pt-1">
@@ -436,8 +464,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
         </div>
       </div>
 
-      {/* IT Staff & Persona Switcher Modal */}
-      {showStaffModal && (
+      {/* IT Staff & Persona Switcher Modal (Local Demo Mode Only) */}
+      {!isSupabaseMode && showStaffModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 animate-in zoom-in-95 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">

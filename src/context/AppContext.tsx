@@ -42,6 +42,137 @@ import {
   resolveReporterDepartment,
 } from '../services/routing/departmentResolver';
 import { matchITStaffResponsibility, IT_STAFF_RECORDS } from '../data/mamcetItDepartment';
+import { useAuth } from './AuthContext';
+import { canAccessView, hasPermission } from '../lib/permissions';
+import { DbUser } from '../types/database';
+import { fetchReferenceData, SupabaseReferenceBundle } from '../services/supabase/referenceService';
+import {
+  addSupabaseComment,
+  assignSupabaseProblem,
+  createSupabaseComplaint,
+  fetchAllAuthorizedComplaints,
+  mapDbSeverityToUiPriority,
+  transitionSupabaseProblemStatus,
+  verifySupabaseProblemResolution,
+} from '../services/supabase/complaintService';
+import {
+  fetchUserNotifications,
+  markAllSupabaseNotificationsRead,
+  markSupabaseNotificationRead,
+} from '../services/supabase/notificationService';
+import { fetchAuditLogs } from '../services/supabase/auditService';
+import {
+  createLocationRecord,
+  createRoutingRuleRecord,
+  deactivateLocationRecord,
+  deleteRoutingRuleRecord,
+  fetchCollegeUsers,
+  toggleRoutingRuleRecord,
+  updateCollegeUserAccount,
+} from '../services/supabase/adminService';
+
+const EMPTY_SUPABASE_TENANT: Tenant = {
+  id: '',
+  name: 'Institutional Workspace',
+  shortName: 'CampusFix',
+  code: 'CAMPUS',
+  status: 'active',
+  environment: 'Production',
+  isDemoWorkspace: false,
+  domain: 'mamcet.com',
+  city: '',
+  state: '',
+  adminName: 'College Administrator',
+  adminEmail: '',
+  phone: '',
+  description: 'Verified Supabase College Workspace',
+  buildingsCount: 0,
+  departmentsCount: 0,
+  activeUsersCount: 0,
+  createdAt: '',
+};
+
+function mapDbCollegesToTenants(refs: SupabaseReferenceBundle): Tenant[] {
+  return refs.colleges.map((c) => ({
+    id: c.id,
+    name: c.name,
+    shortName: c.short_code || c.name.slice(0, 8),
+    code: c.short_code || 'MAM',
+    status: 'active',
+    environment: 'Production',
+    isDemoWorkspace: false,
+    domain: 'mamcet.com',
+    city: '',
+    state: '',
+    adminName: 'College Administrator',
+    adminEmail: '',
+    phone: '',
+    logoUrl: c.logo_url || undefined,
+    description: c.tagline || `${c.name} CampusFix Workspace`,
+    buildingsCount: refs.buildings.filter((b) => b.college_id === c.id).length,
+    departmentsCount: refs.departments.filter((d) => d.college_id === c.id).length,
+    activeUsersCount: 0,
+    createdAt: c.created_at || new Date().toISOString(),
+  }));
+}
+
+function mapDbLocationsToUiLocations(refs: SupabaseReferenceBundle): CampusLocationConfig[] {
+  const validTypes: CampusLocationConfig['type'][] = [
+    'Classroom',
+    'Lab',
+    'Office',
+    'Hostel',
+    'Common Area',
+    'Washroom',
+    'Cafeteria',
+  ];
+
+  return refs.locations.map((loc) => {
+    const floor = refs.floors.find((f) => f.id === loc.floor_id);
+    const building = refs.buildings.find((b) => b.id === floor?.building_id);
+    const college = refs.colleges.find((c) => c.id === building?.college_id);
+    const matchedType: CampusLocationConfig['type'] =
+      validTypes.find((t) => t.toLowerCase() === loc.location_type.toLowerCase()) || 'Common Area';
+
+    return {
+      id: loc.id,
+      tenantId: building?.college_id || refs.colleges[0]?.id || '',
+      building: building?.name || 'Campus Block',
+      floor: floor?.name || (floor ? `Floor ${floor.floor_number}` : 'Ground Floor'),
+      room: loc.room_number ? `${loc.name} (${loc.room_number})` : loc.name,
+      type: matchedType,
+      qrCode: `CF:${college?.short_code || 'MAM'}:${building?.code || 'BLD'}:${loc.id.slice(0, 8).toUpperCase()}`,
+      description: loc.location_type,
+    };
+  });
+}
+
+function mapDbRoutingRulesToUi(refs: SupabaseReferenceBundle): RoutingRule[] {
+  return refs.routingRules.map((r) => {
+    const category = refs.categories.find((c) => c.id === r.category_id);
+    const team = refs.responsibleTeams.find((t) => t.id === r.responsible_team_id);
+    const priority = r.severity ? mapDbSeverityToUiPriority(r.severity) : 'Medium';
+    const slaHours = priority === 'Critical' ? 2 : priority === 'High' ? 8 : priority === 'Low' ? 48 : 24;
+    return {
+      id: r.id,
+      tenant_id: r.college_id,
+      tenantId: r.college_id,
+      category: (category?.name as Category) || 'Infrastructure',
+      subCategory: r.name,
+      issue_category_id: r.category_id || undefined,
+      responsible_department_id: 'IT',
+      responsible_team_id: r.responsible_team_id,
+      responsibleDepartment: 'IT',
+      responsibleTeam: team?.name || 'Campus Maintenance Team',
+      priority,
+      sla_hours: slaHours,
+      slaHours,
+      is_active: r.is_active !== false,
+      isActive: r.is_active !== false,
+      description: r.name,
+    };
+  });
+}
 
 interface AppContextType {
   // Multi-Tenant Platform State
@@ -67,8 +198,23 @@ interface AppContextType {
     room: string;
     type: CampusLocationConfig['type'];
     description?: string;
-  }) => CampusLocationConfig;
-  deleteCampusLocation: (locationId: string) => void;
+    floorId?: string;
+    departmentId?: string | null;
+  }) => Promise<CampusLocationConfig>;
+  deleteCampusLocation: (locationId: string) => Promise<void>;
+
+  // Live Supabase Reference & Operational State
+  supabaseRefs: SupabaseReferenceBundle | null;
+  collegeUsers: DbUser[];
+  isDataLoading: boolean;
+  dataError: string | null;
+  refreshData: () => Promise<void>;
+  updateUserRole: (
+    targetUserId: string,
+    role: string,
+    departmentId?: string | null,
+    responsibleTeamId?: string | null
+  ) => Promise<void>;
 
   // Active User & Role
   currentUser: User | null;
@@ -91,10 +237,16 @@ interface AppContextType {
 
   // Intelligent Cross-Department Routing Rules
   routingRules: RoutingRule[];
-  addRoutingRule: (data: Omit<RoutingRule, 'id'>) => RoutingRule;
+  addRoutingRule: (
+    data: Omit<RoutingRule, 'id'> & {
+      categoryId?: string | null;
+      responsibleTeamId?: string;
+      severity?: string | null;
+    }
+  ) => Promise<RoutingRule>;
   updateRoutingRule: (id: string, updates: Partial<RoutingRule>) => void;
-  toggleRoutingRule: (id: string) => void;
-  deleteRoutingRule: (id: string) => void;
+  toggleRoutingRule: (id: string) => Promise<void>;
+  deleteRoutingRule: (id: string) => Promise<void>;
 
   // Manual Reassignments & Approvals
   reassignmentRequests: ReassignmentRequest[];
@@ -122,6 +274,11 @@ interface AppContextType {
     title: string;
     description: string;
     location: { campus?: string; building: string; floor: string; room: string; qrCodeScanned?: string };
+    locationId?: string;
+    categoryId?: string;
+    problemTypeId?: string | null;
+    assetId?: string | null;
+    responsibleTeamId?: string | null;
     category: Category;
     subCategory?: string;
     department?: Department;
@@ -142,23 +299,30 @@ interface AppContextType {
     images?: ComplaintImage[];
     aiReasoningSummary?: string;
     collaboratingDepartments?: { department: string; team?: string; role: string }[];
-  }) => Complaint;
+  }) => Promise<Complaint>;
 
-  acceptWork: (complaintId: string) => void;
-  startWork: (complaintId: string, beforePhotoUrl?: string, note?: string) => void;
-  completeWork: (complaintId: string, afterPhotoUrl: string, summaryNote?: string) => void;
+  acceptWork: (complaintId: string) => Promise<void>;
+  startWork: (complaintId: string, beforePhotoUrl?: string, note?: string) => Promise<void>;
+  completeWork: (complaintId: string, afterPhotoUrl: string, summaryNote?: string) => Promise<void>;
   verifyStudentResolution: (
     complaintId: string,
     isFixed: boolean,
     feedback?: StudentFeedback,
     reopenData?: { reason: string; photoUrl?: string }
-  ) => void;
-  confirmStudentResolution: (complaintId: string) => void;
+  ) => Promise<void>;
+  confirmStudentResolution: (complaintId: string) => Promise<void>;
 
-  updateComplaintStatus: (complaintId: string, newStatus: Status, note?: string) => void;
-  assignComplaint: (complaintId: string, department: Department, staffName?: string, staffId?: string, team?: string) => void;
+  updateComplaintStatus: (complaintId: string, newStatus: Status, note?: string) => Promise<void>;
+  assignComplaint: (
+    complaintId: string,
+    department: Department,
+    staffName?: string,
+    staffId?: string,
+    team?: string,
+    teamId?: string | null
+  ) => Promise<void>;
   overridePriority: (complaintId: string, newPriority: Priority, reason: string) => void;
-  addStaffNote: (complaintId: string, noteText: string, isInternal?: boolean) => void;
+  addStaffNote: (complaintId: string, noteText: string, isInternal?: boolean) => Promise<void>;
   mergeToExistingComplaint: (existingTicketId: string, studentId: string, studentName: string) => void;
 
   // Incidents & SLA
@@ -173,8 +337,8 @@ interface AppContextType {
   updateSlaRule: (priority: Priority, maxHours: number, warnHours: number) => void;
 
   // Notifications
-  markNotificationAsRead: (notificationId: string) => void;
-  markAllNotificationsAsRead: () => void;
+  markNotificationAsRead: (notificationId: string) => Promise<void>;
+  markAllNotificationsAsRead: () => Promise<void>;
 
   // Utils
   resetDemoData: () => void;
@@ -278,8 +442,11 @@ const broadcastChannel =
     : null;
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const auth = useAuth();
+
   // 1. Tenants List
   const [tenants, setTenants] = useState<Tenant[]>(() => {
+    if (auth.isSupabaseMode) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.TENANTS);
       if (saved) return JSON.parse(saved);
@@ -289,15 +456,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return SYSTEM_TENANTS;
   });
 
-  // 2. Currently Selected Tenant (Defaults to M.A.M. CET demo)
+  // 2. Currently Selected Tenant (Defaults to M.A.M. CET demo; in Supabase mode driven by user's college)
   const [currentTenantId, setCurrentTenantId] = useState<string>(() => {
+    if (auth.isSupabaseMode) return auth.collegeId || '';
     const saved = localStorage.getItem(STORAGE_KEYS.CURRENT_TENANT);
     return saved || DEFAULT_TENANT_ID;
   });
 
   const currentTenant = useMemo(() => {
+    if (auth.isSupabaseMode) {
+      return (
+        tenants.find((t) => t.id === currentTenantId) ||
+        tenants.find((t) => t.id === auth.collegeId) ||
+        tenants[0] ||
+        EMPTY_SUPABASE_TENANT
+      );
+    }
     return tenants.find((t) => t.id === currentTenantId) || tenants[0] || SYSTEM_TENANTS[0];
-  }, [tenants, currentTenantId]);
+  }, [auth.isSupabaseMode, auth.collegeId, tenants, currentTenantId]);
 
   // 3. Audio Chime Mute Setting
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(() => {
@@ -322,12 +498,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   // 4. Role and Current User
+  // In Supabase authenticated mode, identity and role come strictly from verified database profile.
   const [activeRole, setActiveRole] = useState<UserRole>(() => {
+    if (auth.isSupabaseMode) return auth.uiRole;
     const saved = localStorage.getItem(STORAGE_KEYS.ACTIVE_ROLE);
     return (saved as UserRole) || 'student';
   });
 
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
+    if (auth.isSupabaseMode) return auth.profile;
     const baseUser = DEMO_USERS[activeRole] || DEMO_USERS.student;
     return {
       ...baseUser,
@@ -335,8 +514,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   });
 
+  useEffect(() => {
+    if (!auth.isSupabaseMode) return;
+    if (auth.isAuthenticated && auth.profile) {
+      setActiveRole(auth.uiRole);
+      setCurrentUser(auth.profile);
+    } else {
+      setCurrentUser(null);
+      setActiveRole('student');
+    }
+  }, [auth.isSupabaseMode, auth.isAuthenticated, auth.profile, auth.uiRole]);
+
   // 5. Configurable Campus Locations (Admin -> Locations)
   const [campusLocations, setCampusLocations] = useState<CampusLocationConfig[]>(() => {
+    if (auth.isSupabaseMode) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.LOCATIONS);
       if (saved) return JSON.parse(saved);
@@ -348,6 +539,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 6. Master Complaints Dataset
   const [allComplaints, setAllComplaints] = useState<Complaint[]>(() => {
+    if (auth.isSupabaseMode) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.COMPLAINTS);
       if (saved) return JSON.parse(saved);
@@ -359,6 +551,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 7. Master Notifications
   const [allNotifications, setAllNotifications] = useState<NotificationItem[]>(() => {
+    if (auth.isSupabaseMode) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.NOTIFICATIONS);
       if (saved) return JSON.parse(saved);
@@ -370,6 +563,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 8. Master Audit Logs
   const [allAuditLogs, setAllAuditLogs] = useState<AuditLogEntry[]>(() => {
+    if (auth.isSupabaseMode) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.AUDIT_LOGS);
       if (saved) return JSON.parse(saved);
@@ -381,6 +575,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 9. Master Incidents
   const [allIncidents, setAllIncidents] = useState<CampusIncident[]>(() => {
+    if (auth.isSupabaseMode) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.INCIDENTS);
       if (saved) return JSON.parse(saved);
@@ -392,6 +587,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 10. SLA Rules
   const [slaRules, setSlaRules] = useState<Record<Priority, SLARule>>(() => {
+    if (auth.isSupabaseMode) return INITIAL_SLA_RULES;
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.SLA_RULES);
       if (saved) return JSON.parse(saved);
@@ -403,6 +599,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 11. Intelligent Cross-Department Routing Rules
   const [routingRules, setRoutingRules] = useState<RoutingRule[]>(() => {
+    if (auth.isSupabaseMode) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.ROUTING_RULES);
       if (saved) return JSON.parse(saved);
@@ -414,6 +611,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 12. Manual Reassignment Requests
   const [reassignmentRequests, setReassignmentRequests] = useState<ReassignmentRequest[]>(() => {
+    if (auth.isSupabaseMode) return [];
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.REASSIGNMENTS);
       if (saved) return JSON.parse(saved);
@@ -423,8 +621,96 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return INITIAL_REASSIGNMENT_REQUESTS;
   });
 
-  const [isRealtimeConnected, setIsRealtimeConnected] = useState<boolean>(true);
+  const [supabaseRefs, setSupabaseRefs] = useState<SupabaseReferenceBundle | null>(null);
+  const [collegeUsers, setCollegeUsers] = useState<DbUser[]>([]);
+  const [isDataLoading, setIsDataLoading] = useState<boolean>(false);
+  const [dataError, setDataError] = useState<string | null>(null);
+  const [isRealtimeConnected, setIsRealtimeConnected] = useState<boolean>(!auth.isSupabaseMode);
   const [lastSyncTimestamp, setLastSyncTimestamp] = useState<string>(new Date().toISOString());
+
+  // Live Supabase data hydration (never silently falls back to demo/mock data)
+  const refreshData = useCallback(async () => {
+    if (!auth.isSupabaseMode) return;
+
+    if (!auth.isAuthenticated || !auth.profile) {
+      setSupabaseRefs(null);
+      setCollegeUsers([]);
+      setAllComplaints([]);
+      setAllNotifications([]);
+      setAllAuditLogs([]);
+      setCampusLocations([]);
+      setRoutingRules([]);
+      setTenants([]);
+      setDataError(null);
+      setIsRealtimeConnected(false);
+      return;
+    }
+
+    setIsDataLoading(true);
+    setDataError(null);
+
+    try {
+      const refs = await fetchReferenceData();
+      setSupabaseRefs(refs);
+
+      const dbTenants = mapDbCollegesToTenants(refs);
+      setTenants(dbTenants);
+
+      const resolvedTenantId =
+        (auth.collegeId && dbTenants.some((t) => t.id === auth.collegeId) && auth.collegeId) ||
+        dbTenants[0]?.id ||
+        '';
+      if (resolvedTenantId) {
+        setCurrentTenantId((prev) =>
+          prev && dbTenants.some((t) => t.id === prev) ? prev : resolvedTenantId
+        );
+      }
+
+      setCampusLocations(mapDbLocationsToUiLocations(refs));
+      setRoutingRules(mapDbRoutingRulesToUi(refs));
+
+      const canViewAudits =
+        hasPermission(auth.canonicalRole, 'view_audit_logs') ||
+        canAccessView(auth.canonicalRole, 'admin-dashboard');
+      const canManageOrAssignUsers =
+        auth.canonicalRole === 'IT_ADMIN' ||
+        auth.canonicalRole === 'SUPER_ADMIN' ||
+        auth.canonicalRole === 'HOD' ||
+        auth.canonicalRole === 'COORDINATOR';
+
+      const [loadedComplaints, loadedNotifications, loadedAudits, loadedUsers] = await Promise.all([
+        fetchAllAuthorizedComplaints(refs),
+        fetchUserNotifications(auth.profile.id),
+        canViewAudits
+          ? fetchAuditLogs(auth.collegeId || resolvedTenantId).catch(() => [])
+          : Promise.resolve([] as AuditLogEntry[]),
+        canManageOrAssignUsers
+          ? fetchCollegeUsers().catch(() => [] as DbUser[])
+          : Promise.resolve([] as DbUser[]),
+      ]);
+
+      setAllComplaints(loadedComplaints);
+      setAllNotifications(loadedNotifications);
+      setAllAuditLogs(loadedAudits);
+      setCollegeUsers(loadedUsers);
+      setIsRealtimeConnected(true);
+      setLastSyncTimestamp(new Date().toISOString());
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Failed to load authenticated data from Supabase.';
+      setDataError(message);
+      setIsRealtimeConnected(false);
+    } finally {
+      setIsDataLoading(false);
+    }
+  }, [auth.isSupabaseMode, auth.isAuthenticated, auth.profile, auth.collegeId, auth.canonicalRole]);
+
+  useEffect(() => {
+    if (!auth.isSupabaseMode) return;
+    void refreshData();
+  }, [auth.isSupabaseMode, refreshData]);
 
   // Strict Tenant-Scoped Data Views
   // College Admins, Students, Faculty, Staff see ONLY their tenant's complaints.
@@ -465,9 +751,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [currentTenant.id]
   );
 
-  // Cross-Tab Real-time Synchronization Listener
+  // Cross-Tab Real-time Synchronization Listener (Demo mode only)
   useEffect(() => {
-    if (!broadcastChannel) return;
+    if (auth.isSupabaseMode || !broadcastChannel) return;
 
     const handleMessage = (event: MessageEvent) => {
       if (!event.data || !event.data.type) return;
@@ -528,55 +814,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       broadcastChannel.removeEventListener('message', handleMessage);
       window.removeEventListener('storage', handleStorageEvent);
     };
-  }, [currentTenant.id, playAudioChime]);
+  }, [auth.isSupabaseMode, currentTenant.id, playAudioChime]);
 
-  // Persistence to localStorage
+  // Persistence to localStorage (Demo mode only; never persist or cache mock DB data in Supabase mode)
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.TENANTS, JSON.stringify(tenants));
-  }, [tenants]);
+  }, [auth.isSupabaseMode, tenants]);
 
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.CURRENT_TENANT, currentTenantId);
-  }, [currentTenantId]);
+  }, [auth.isSupabaseMode, currentTenantId]);
 
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(allComplaints));
-  }, [allComplaints]);
+  }, [auth.isSupabaseMode, allComplaints]);
 
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.LOCATIONS, JSON.stringify(campusLocations));
-  }, [campusLocations]);
+  }, [auth.isSupabaseMode, campusLocations]);
 
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(allNotifications));
-  }, [allNotifications]);
+  }, [auth.isSupabaseMode, allNotifications]);
 
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.AUDIT_LOGS, JSON.stringify(allAuditLogs));
-  }, [allAuditLogs]);
+  }, [auth.isSupabaseMode, allAuditLogs]);
 
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.INCIDENTS, JSON.stringify(allIncidents));
-  }, [allIncidents]);
+  }, [auth.isSupabaseMode, allIncidents]);
 
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.SLA_RULES, JSON.stringify(slaRules));
-  }, [slaRules]);
+  }, [auth.isSupabaseMode, slaRules]);
 
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.ROUTING_RULES, JSON.stringify(routingRules));
-  }, [routingRules]);
+  }, [auth.isSupabaseMode, routingRules]);
 
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.REASSIGNMENTS, JSON.stringify(reassignmentRequests));
-  }, [reassignmentRequests]);
+  }, [auth.isSupabaseMode, reassignmentRequests]);
 
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     localStorage.setItem(STORAGE_KEYS.ACTIVE_ROLE, activeRole);
-  }, [activeRole]);
+  }, [auth.isSupabaseMode, activeRole]);
 
-  // Section 9: Real-Time SLA Escalation Monitor (Database state & actual timestamps)
+  // Section 9: Real-Time SLA Escalation Monitor (Demo mode only)
   useEffect(() => {
+    if (auth.isSupabaseMode) return;
     const checkSlaEscalations = () => {
       const nowMs = Date.now();
       const escalatedNotifs: NotificationItem[] = [];
@@ -713,20 +1011,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     checkSlaEscalations();
     const interval = setInterval(checkSlaEscalations, 30000);
     return () => clearInterval(interval);
-  }, [playAudioChime]);
+  }, [auth.isSupabaseMode, playAudioChime]);
 
   // Tenant Switching
   const switchTenant = (tenantId: string) => {
+    if (auth.isSupabaseMode && auth.canonicalRole !== 'SUPER_ADMIN') {
+      console.warn('Tenant switching is restricted to Super Admin in Supabase mode.');
+      return;
+    }
     const target = tenants.find((t) => t.id === tenantId);
     if (!target) return;
 
     setCurrentTenantId(tenantId);
-    localStorage.setItem(STORAGE_KEYS.CURRENT_TENANT, tenantId);
-
-    // Update currentUser context to reflect new tenant
-    setCurrentUser((prev) => (prev ? { ...prev, tenantId } : null));
-
-    broadcastSync('TENANT_SWITCHED', { tenantId });
+    if (!auth.isSupabaseMode) {
+      localStorage.setItem(STORAGE_KEYS.CURRENT_TENANT, tenantId);
+      setCurrentUser((prev) => (prev ? { ...prev, tenantId } : null));
+      broadcastSync('TENANT_SWITCHED', { tenantId });
+    }
   };
 
   // Register New Tenant (College Onboarding)
@@ -798,13 +1099,65 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Locations Management (Admin -> Locations)
-  const addCampusLocation = (data: {
+  const addCampusLocation = async (data: {
     building: string;
     floor: string;
     room: string;
     type: CampusLocationConfig['type'];
     description?: string;
-  }): CampusLocationConfig => {
+    floorId?: string;
+    departmentId?: string | null;
+  }): Promise<CampusLocationConfig> => {
+    if (auth.isSupabaseMode) {
+      let resolvedFloorId = data.floorId;
+      if (!resolvedFloorId && supabaseRefs) {
+        const matchedBuilding = supabaseRefs.buildings.find(
+          (b) =>
+            b.name.toLowerCase() === data.building.trim().toLowerCase() &&
+            (!currentTenant.id || b.college_id === currentTenant.id)
+        );
+        const matchedFloor =
+          supabaseRefs.floors.find(
+            (f) =>
+              (!matchedBuilding || f.building_id === matchedBuilding.id) &&
+              ((f.name || '').toLowerCase() === data.floor.trim().toLowerCase() ||
+                String(f.floor_number) === data.floor.replace(/\D/g, ''))
+          ) ||
+          supabaseRefs.floors.find(
+            (f) => !matchedBuilding || f.building_id === matchedBuilding.id
+          );
+        resolvedFloorId = matchedFloor?.id;
+      }
+
+      if (!resolvedFloorId) {
+        throw new Error(
+          'No matching floor exists in Supabase for the selected building. Please pick a valid floor from the dropdown.'
+        );
+      }
+
+      const created = await createLocationRecord({
+        floorId: resolvedFloorId,
+        departmentId: data.departmentId ?? null,
+        name: data.room.trim(),
+        locationType: data.type.toUpperCase(),
+        roomNumber: data.room.trim(),
+      });
+
+      await refreshData();
+      playAudioChime('success');
+
+      return {
+        id: created.id,
+        tenantId: currentTenant.id,
+        building: data.building,
+        floor: data.floor,
+        room: created.name,
+        type: data.type,
+        qrCode: `CF:${currentTenant.code || 'MAM'}:${created.id.slice(0, 8).toUpperCase()}`,
+        description: data.description,
+      };
+    }
+
     const cleanBld = data.building.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase();
     const cleanFlr = data.floor.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase();
     const cleanRm = data.room.replace(/[^a-zA-Z0-9]/g, '-').toUpperCase();
@@ -828,13 +1181,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newLoc;
   };
 
-  const deleteCampusLocation = (locationId: string) => {
+  const deleteCampusLocation = async (locationId: string): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      await deactivateLocationRecord(locationId);
+      await refreshData();
+      return;
+    }
     setCampusLocations((prev) => prev.filter((l) => l.id !== locationId));
     broadcastSync('LOCATION_DELETED', { locationId });
   };
 
+  const updateUserRole = async (
+    targetUserId: string,
+    role: string,
+    departmentId?: string | null,
+    responsibleTeamId?: string | null
+  ): Promise<void> => {
+    if (!auth.isSupabaseMode) {
+      throw new Error('Role administration via RPC is only available in Supabase mode.');
+    }
+    await updateCollegeUserAccount({
+      targetUserId,
+      role,
+      departmentId,
+      responsibleTeamId,
+    });
+    await refreshData();
+    playAudioChime('success');
+  };
+
   // Auth Functions
   const loginAs = (role: UserRole, customUser?: Partial<User>) => {
+    if (auth.isSupabaseMode) {
+      console.warn('Demo loginAs is disabled in Supabase authenticated mode.');
+      return;
+    }
     setActiveRole(role);
     const baseUser = DEMO_USERS[role] || DEMO_USERS.student;
     setCurrentUser({
@@ -845,10 +1226,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
+    if (auth.isSupabaseMode) {
+      void auth.signOut();
+      return;
+    }
     setCurrentUser(null);
   };
 
   const switchStaffUser = (userKey: string) => {
+    if (auth.isSupabaseMode) {
+      console.warn('Demo staff switching is disabled in Supabase authenticated mode.');
+      return;
+    }
     const targetUser = (DEMO_USERS as any)[userKey] || DEMO_USERS.analraj;
     setActiveRole(targetUser.role);
     setCurrentUser({
@@ -859,6 +1248,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const switchRole = (role: UserRole) => {
+    if (auth.isSupabaseMode) {
+      console.warn('Demo role switching is disabled in Supabase authenticated mode.');
+      return;
+    }
     setActiveRole(role);
     const baseUser = DEMO_USERS[role] || DEMO_USERS.student;
     setCurrentUser({
@@ -898,11 +1291,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return deadline.toISOString();
   };
 
-  // 1. Submit Problem (Creates globally unique ticket with tenant code e.g. CF-MAM-2026-000004)
-  const submitComplaint = (data: {
+  // 1. Submit Problem
+  const submitComplaint = async (data: {
     title: string;
     description: string;
     location: { campus?: string; building: string; floor: string; room: string; qrCodeScanned?: string };
+    locationId?: string;
+    categoryId?: string;
+    problemTypeId?: string | null;
+    assetId?: string | null;
+    responsibleTeamId?: string | null;
     category: Category;
     subCategory?: string;
     department?: Department;
@@ -923,7 +1321,128 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     responsibleStaffRole?: string;
     reporterYear?: string;
     issueCategory?: string;
-  }): Complaint => {
+  }): Promise<Complaint> => {
+    if (auth.isSupabaseMode) {
+      if (!auth.profile) {
+        throw new Error('You must be signed in with a verified profile to submit a complaint.');
+      }
+
+      const refs = supabaseRefs;
+      const collegeId = auth.collegeId || currentTenant.id || refs?.colleges[0]?.id;
+      if (!collegeId) {
+        throw new Error('No institutional college workspace is bound to your account.');
+      }
+
+      let locationId = data.locationId;
+      if (!locationId && refs) {
+        const roomLower = data.location.room.trim().toLowerCase();
+        const buildingLower = data.location.building.trim().toLowerCase();
+        const matchedLoc = refs.locations.find((loc) => {
+          const fl = refs.floors.find((f) => f.id === loc.floor_id);
+          const bld = refs.buildings.find((b) => b.id === fl?.building_id);
+          const nameMatch =
+            loc.name.toLowerCase() === roomLower ||
+            (loc.room_number && loc.room_number.toLowerCase() === roomLower);
+          const bldMatch = !buildingLower || bld?.name.toLowerCase().includes(buildingLower);
+          return nameMatch && bldMatch;
+        });
+        locationId = matchedLoc?.id;
+      }
+
+      if (!locationId) {
+        throw new Error(
+          'Please select a valid campus location registered in the database before submitting.'
+        );
+      }
+
+      let categoryId = data.categoryId;
+      if (!categoryId && refs) {
+        const catMatch =
+          refs.categories.find((c) =>
+            c.name.toLowerCase().includes(data.category.toLowerCase())
+          ) || refs.categories[0];
+        categoryId = catMatch?.id;
+      }
+
+      if (!categoryId) {
+        throw new Error('No active problem categories exist in Supabase.');
+      }
+
+      const photoSources: string[] = [];
+      if (data.images && data.images.length > 0) {
+        data.images.forEach((img) => {
+          if (img.url) photoSources.push(img.url);
+        });
+      } else if (data.imageUrl) {
+        photoSources.push(data.imageUrl);
+      }
+
+      const createdProblem = await createSupabaseComplaint({
+        collegeId,
+        locationId,
+        categoryId,
+        problemTypeId: data.problemTypeId ?? null,
+        assetId: data.assetId ?? null,
+        title: data.title,
+        description: data.description,
+        severity: data.priority.toUpperCase(),
+        aiSuggestedSeverity: data.priority.toUpperCase(),
+        aiConfidence: data.confidence,
+        aiAnalysisNotes: data.aiReasoningSummary || data.aiSummary,
+        responsibleTeamId: data.responsibleTeamId ?? null,
+        photoSources,
+      });
+
+      await refreshData();
+      playAudioChime('submit');
+
+      const nowIso = createdProblem.created_at || new Date().toISOString();
+      return {
+        id: createdProblem.id,
+        ticket_id: createdProblem.ticket_id,
+        ticketNumber: createdProblem.ticket_id,
+        tenantId: collegeId,
+        tenant_id: collegeId,
+        title: createdProblem.title,
+        description: createdProblem.description,
+        location: {
+          campus: currentTenant.shortName,
+          building: data.location.building,
+          floor: data.location.floor,
+          room: data.location.room,
+        },
+        category: data.category,
+        department: 'IT',
+        reportedDepartment: data.reportedDepartment || 'IT',
+        responsibleDepartment: data.responsibleDepartment || 'IT',
+        responsibleTeam: data.responsibleTeam || 'IT Infrastructure & Network',
+        isCrossDepartment: false,
+        priority: data.priority,
+        severity: data.severity,
+        confidence: data.confidence,
+        aiSummary: data.aiSummary,
+        aiRecommendation: data.aiRecommendation,
+        sentiment: data.sentiment,
+        status: 'Submitted',
+        createdAt: nowIso,
+        updatedAt: createdProblem.updated_at || nowIso,
+        sla: {
+          deadline: calculateDeadline(data.priority),
+          totalHours: slaRules[data.priority]?.maxResolutionHours || 24,
+          isBreached: false,
+          escalatedLevel: 'none',
+        },
+        reportedBy: {
+          id: auth.profile.id,
+          name: auth.profile.name,
+          email: auth.profile.email,
+          role: auth.profile.role,
+          department: auth.profile.department || 'IT',
+        },
+        timeline: [],
+      };
+    }
+
     const currentYear = new Date().getFullYear();
     const tenantCode = currentTenant.code || 'MAM';
 
@@ -1199,7 +1718,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 2. Staff: Accept Work (Status changes to In Progress)
-  const acceptWork = (complaintId: string) => {
+  const acceptWork = async (complaintId: string): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      const collegeId = auth.collegeId || currentTenant.id;
+      await transitionSupabaseProblemStatus({
+        collegeId,
+        problemId: complaintId,
+        newStatus: 'IN_PROGRESS',
+        note: 'Work accepted and inspection started by staff.',
+      });
+      await refreshData();
+      playAudioChime('alert');
+      return;
+    }
+
     const now = new Date().toISOString();
     const actorName = currentUser?.name || 'Analraj Sir';
 
@@ -1265,7 +1797,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 3. Staff: Start Work (Captures Before Photo)
-  const startWork = (complaintId: string, beforePhotoUrl?: string, note?: string) => {
+  const startWork = async (
+    complaintId: string,
+    beforePhotoUrl?: string,
+    note?: string
+  ): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      const collegeId = auth.collegeId || currentTenant.id;
+      await transitionSupabaseProblemStatus({
+        collegeId,
+        problemId: complaintId,
+        newStatus: 'IN_PROGRESS',
+        note: note || 'Physical repair started.',
+        evidencePhoto: beforePhotoUrl || undefined,
+        evidenceType: 'before',
+      });
+      await refreshData();
+      playAudioChime('alert');
+      return;
+    }
+
     const now = new Date().toISOString();
     const actorName = currentUser?.name || 'Analraj Sir';
 
@@ -1339,7 +1890,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 4. Staff: Mark Completed (Requires After Photo for evidence)
-  const completeWork = (complaintId: string, afterPhotoUrl: string, summaryNote?: string) => {
+  const completeWork = async (
+    complaintId: string,
+    afterPhotoUrl: string,
+    summaryNote?: string
+  ): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      const collegeId = auth.collegeId || currentTenant.id;
+      await transitionSupabaseProblemStatus({
+        collegeId,
+        problemId: complaintId,
+        newStatus: 'AWAITING_CONFIRMATION',
+        note: summaryNote || 'Physical repair completed.',
+        resolutionNotes: summaryNote || 'Physical repair completed and verified on-site.',
+        evidencePhoto: afterPhotoUrl || undefined,
+        evidenceType: 'after',
+      });
+      await refreshData();
+      playAudioChime('success');
+      return;
+    }
+
     const now = new Date().toISOString();
     const actorName = currentUser?.name || 'Analraj Sir';
 
@@ -1422,12 +1993,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 5. Student Verification: Confirm Fixed or Reopen
-  const verifyStudentResolution = (
+  const verifyStudentResolution = async (
     complaintId: string,
     isFixed: boolean,
     feedback?: StudentFeedback,
     reopenData?: { reason: string; photoUrl?: string }
-  ) => {
+  ): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      const collegeId = auth.collegeId || currentTenant.id;
+      await verifySupabaseProblemResolution({
+        collegeId,
+        problemId: complaintId,
+        isFixed,
+        feedback: isFixed
+          ? feedback?.comment || 'Confirmed fixed by reporter.'
+          : reopenData?.reason || 'Issue persists after repair.',
+        reopenPhoto: !isFixed ? reopenData?.photoUrl : undefined,
+      });
+      await refreshData();
+      playAudioChime(isFixed ? 'success' : 'alert');
+      return;
+    }
+
     const now = new Date().toISOString();
     const studentName = currentUser?.name || 'Student';
 
@@ -1562,12 +2149,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const confirmStudentResolution = (complaintId: string) => {
-    verifyStudentResolution(complaintId, true);
+  const confirmStudentResolution = async (complaintId: string): Promise<void> => {
+    await verifyStudentResolution(complaintId, true);
   };
 
   // 6. Admin: Update Status Directly
-  const updateComplaintStatus = (complaintId: string, newStatus: Status, note?: string) => {
+  const updateComplaintStatus = async (
+    complaintId: string,
+    newStatus: Status,
+    note?: string
+  ): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      const collegeId = auth.collegeId || currentTenant.id;
+      const mappedStatus =
+        newStatus === 'Work Completed'
+          ? 'AWAITING_CONFIRMATION'
+          : newStatus === 'In Progress' || newStatus === 'Accepted'
+          ? 'IN_PROGRESS'
+          : 'IN_PROGRESS';
+
+      if (newStatus === 'Resolved') {
+        await verifySupabaseProblemResolution({
+          collegeId,
+          problemId: complaintId,
+          isFixed: true,
+          feedback: note || 'Marked resolved via reporter confirmation.',
+        });
+      } else {
+        await transitionSupabaseProblemStatus({
+          collegeId,
+          problemId: complaintId,
+          newStatus: mappedStatus,
+          note: note || `Status updated to ${newStatus}`,
+          resolutionNotes:
+            mappedStatus === 'AWAITING_CONFIRMATION' ? note || 'Work completed by staff' : undefined,
+        });
+      }
+      await refreshData();
+      return;
+    }
+
     const now = new Date().toISOString();
     const actorName = currentUser?.name || 'Campus Administrator';
     const actorRole = currentUser?.role || 'admin';
@@ -1603,13 +2224,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 7. Admin / Coordinator: Assign Staff and Department
-  const assignComplaint = (
+  const assignComplaint = async (
     complaintId: string,
     department: Department,
     staffName?: string,
     staffId?: string,
-    team?: string
-  ) => {
+    team?: string,
+    teamId?: string | null
+  ): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      const matchedUser =
+        (staffId && collegeUsers.find((u) => u.id === staffId)) ||
+        (staffName &&
+          collegeUsers.find((u) =>
+            u.full_name.toLowerCase().includes(staffName.toLowerCase())
+          ));
+
+      if (!matchedUser) {
+        throw new Error(
+          'Please select a valid registered staff user from the database before assigning.'
+        );
+      }
+
+      const resolvedTeamId =
+        teamId ??
+        matchedUser.responsible_team_id ??
+        (team &&
+          supabaseRefs?.responsibleTeams.find((t) =>
+            t.name.toLowerCase().includes(team.toLowerCase())
+          )?.id) ??
+        null;
+
+      await assignSupabaseProblem({
+        problemId: complaintId,
+        assignedToUserId: matchedUser.id,
+        teamId: resolvedTeamId,
+        note: `Assigned to ${matchedUser.full_name}`,
+      });
+      await refreshData();
+      playAudioChime('alert');
+      return;
+    }
+
     const now = new Date().toISOString();
     const actorName = currentUser?.name || 'Administrator';
     const assignedStaff = staffName || 'Analraj Sir';
@@ -1735,8 +2391,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 9. Add Staff Note
-  const addStaffNote = (complaintId: string, noteText: string, isInternal = false) => {
+  const addStaffNote = async (
+    complaintId: string,
+    noteText: string,
+    isInternal = false
+  ): Promise<void> => {
     if (!noteText.trim()) return;
+    if (auth.isSupabaseMode) {
+      await addSupabaseComment({
+        problemId: complaintId,
+        comment: noteText.trim(),
+        isInternalOnly: isInternal,
+      });
+      await refreshData();
+      return;
+    }
+
     const now = new Date().toISOString();
     const actorName = currentUser?.name || 'Staff Member';
     const actorRole =
@@ -1887,7 +2557,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 13. Routing Rules Management
-  const addRoutingRule = (data: Omit<RoutingRule, 'id'>): RoutingRule => {
+  const addRoutingRule = async (
+    data: Omit<RoutingRule, 'id'> & {
+      categoryId?: string | null;
+      responsibleTeamId?: string;
+      severity?: string | null;
+    }
+  ): Promise<RoutingRule> => {
+    if (auth.isSupabaseMode) {
+      const collegeId = auth.collegeId || currentTenant.id;
+      const teamId =
+        data.responsibleTeamId ||
+        data.responsible_team_id ||
+        supabaseRefs?.responsibleTeams.find((t) =>
+          t.name.toLowerCase().includes((data.responsibleTeam || '').toLowerCase())
+        )?.id ||
+        supabaseRefs?.responsibleTeams[0]?.id;
+
+      if (!collegeId || !teamId) {
+        throw new Error('Missing active college or responsible team in Supabase.');
+      }
+
+      const categoryId =
+        data.categoryId !== undefined
+          ? data.categoryId
+          : data.issue_category_id ||
+            supabaseRefs?.categories.find((c) =>
+              c.name.toLowerCase().includes(data.category.toLowerCase())
+            )?.id ||
+            null;
+
+      const created = await createRoutingRuleRecord({
+        collegeId,
+        name: data.subCategory || data.description || `${data.category} → ${data.responsibleTeam}`,
+        locationType: data.locationOverride?.buildingKeyword || null,
+        categoryId,
+        severity: data.severity ?? data.priority.toUpperCase(),
+        responsibleTeamId: teamId,
+        priority: data.priority === 'Critical' ? 1 : data.priority === 'High' ? 5 : 10,
+      });
+
+      await refreshData();
+      playAudioChime('success');
+      return {
+        ...data,
+        id: created.id,
+      };
+    }
+
     const newRule: RoutingRule = {
       ...data,
       id: `rule-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -1902,17 +2619,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setRoutingRules((prev) =>
       prev.map((r) => (r.id === id ? { ...r, ...updates } : r))
     );
-    broadcastSync('ROUTING_RULE_UPDATED', { ruleId: id });
+    if (!auth.isSupabaseMode) {
+      broadcastSync('ROUTING_RULE_UPDATED', { ruleId: id });
+    }
   };
 
-  const toggleRoutingRule = (id: string) => {
+  const toggleRoutingRule = async (id: string): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      const existing = routingRules.find((r) => r.id === id);
+      if (!existing) return;
+      await toggleRoutingRuleRecord(id, !existing.isActive);
+      await refreshData();
+      return;
+    }
     setRoutingRules((prev) =>
       prev.map((r) => (r.id === id ? { ...r, isActive: !r.isActive } : r))
     );
     broadcastSync('ROUTING_RULE_TOGGLED', { ruleId: id });
   };
 
-  const deleteRoutingRule = (id: string) => {
+  const deleteRoutingRule = async (id: string): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      await deleteRoutingRuleRecord(id);
+      await refreshData();
+      return;
+    }
     setRoutingRules((prev) => prev.filter((r) => r.id !== id));
     broadcastSync('ROUTING_RULE_DELETED', { ruleId: id });
   };
@@ -2305,13 +3036,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 16. Notifications Helpers
-  const markNotificationAsRead = (notificationId: string) => {
+  const markNotificationAsRead = async (notificationId: string): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      await markSupabaseNotificationRead(notificationId);
+      setAllNotifications((prev) =>
+        prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
+      );
+      return;
+    }
     setAllNotifications((prev) =>
       prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
     );
   };
 
-  const markAllNotificationsAsRead = () => {
+  const markAllNotificationsAsRead = async (): Promise<void> => {
+    if (auth.isSupabaseMode) {
+      if (!auth.profile?.id) return;
+      await markAllSupabaseNotificationsRead(auth.profile.id);
+      setAllNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      return;
+    }
     setAllNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   };
 
@@ -2321,6 +3065,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 17. Reset Demo Data
   const resetDemoData = () => {
+    if (auth.isSupabaseMode) {
+      void refreshData();
+      return;
+    }
     localStorage.removeItem(STORAGE_KEYS.COMPLAINTS);
     localStorage.removeItem(STORAGE_KEYS.NOTIFICATIONS);
     localStorage.removeItem(STORAGE_KEYS.AUDIT_LOGS);
@@ -2364,6 +3112,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         campusLocations: tenantLocations,
         addCampusLocation,
         deleteCampusLocation,
+
+        supabaseRefs,
+        collegeUsers,
+        isDataLoading,
+        dataError,
+        refreshData,
+        updateUserRole,
 
         currentUser,
         activeRole,

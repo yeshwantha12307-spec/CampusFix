@@ -28,6 +28,7 @@ import {
   Recycle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { PriorityBadge, StatusBadge, DemoDataBadge } from '../components/complaints/StatusBadge';
 import {
   CategoryBarChart,
@@ -61,7 +62,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, init
     updateSlaRule,
     currentTenant,
     reassignmentRequests,
+    collegeUsers,
+    supabaseRefs,
+    updateUserRole,
+    isDataLoading,
+    dataError,
   } = useApp();
+  const { isSupabaseMode, canonicalRole } = useAuth();
+  const [roleUpdateStatus, setRoleUpdateStatus] = useState<string | null>(null);
+  const [roleUpdateError, setRoleUpdateError] = useState<string | null>(null);
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<
     'overview' | 'routing' | 'map' | 'incidents' | 'audit' | 'config'
@@ -138,6 +148,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, init
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {dataError && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+          {dataError}
+        </div>
+      )}
+      {isSupabaseMode && isDataLoading && (
+        <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-700 font-semibold">
+          Loading campus governance telemetry from Supabase...
+        </div>
+      )}
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -545,6 +565,145 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, init
               </table>
             </div>
           </div>
+
+          {/* Server-Side User Role & Team Governance (Supabase Admin RPC) */}
+          {isSupabaseMode &&
+            (canonicalRole === 'IT_ADMIN' || canonicalRole === 'SUPER_ADMIN') && (
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      College User Role &amp; Team Governance (Server-Enforced)
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Roles and team assignments update `public.users` via the audited{' '}
+                      <code className="font-mono text-slate-700">admin_update_user_account</code> RPC.
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">
+                    {collegeUsers.length} Registered Accounts
+                  </span>
+                </div>
+
+                {roleUpdateError && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+                    {roleUpdateError}
+                  </div>
+                )}
+                {roleUpdateStatus && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-semibold">
+                    {roleUpdateStatus}
+                  </div>
+                )}
+
+                {collegeUsers.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4">
+                    No college user accounts loaded yet or insufficient privileges.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-400">
+                          <th className="py-2.5 px-3">Name &amp; Email</th>
+                          <th className="py-2.5 px-3">Role</th>
+                          <th className="py-2.5 px-3">Responsible Team</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {collegeUsers.map((u) => (
+                          <tr key={u.id}>
+                            <td className="py-2.5 px-3">
+                              <div className="font-bold text-slate-900">{u.full_name}</div>
+                              <div className="text-[11px] text-slate-500 font-mono">{u.email}</div>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <select
+                                disabled={updatingUserId === u.id}
+                                value={u.role.toUpperCase()}
+                                onChange={async (e) => {
+                                  setRoleUpdateError(null);
+                                  setRoleUpdateStatus(null);
+                                  setUpdatingUserId(u.id);
+                                  try {
+                                    await updateUserRole(
+                                      u.id,
+                                      e.target.value,
+                                      u.department_id,
+                                      u.responsible_team_id
+                                    );
+                                    setRoleUpdateStatus(
+                                      `Updated ${u.full_name} role to ${e.target.value}.`
+                                    );
+                                  } catch (err) {
+                                    setRoleUpdateError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Failed to update user role.'
+                                    );
+                                  } finally {
+                                    setUpdatingUserId(null);
+                                  }
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold"
+                              >
+                                <option value="STUDENT">STUDENT</option>
+                                <option value="RESPONSIBLE_STAFF">RESPONSIBLE_STAFF</option>
+                                <option value="TECHNICIAN">TECHNICIAN</option>
+                                <option value="COORDINATOR">COORDINATOR</option>
+                                <option value="HOD">HOD</option>
+                                <option value="IT_ADMIN">IT_ADMIN</option>
+                                {canonicalRole === 'SUPER_ADMIN' && (
+                                  <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                                )}
+                              </select>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <select
+                                disabled={updatingUserId === u.id}
+                                value={u.responsible_team_id || ''}
+                                onChange={async (e) => {
+                                  setRoleUpdateError(null);
+                                  setRoleUpdateStatus(null);
+                                  setUpdatingUserId(u.id);
+                                  try {
+                                    await updateUserRole(
+                                      u.id,
+                                      u.role.toUpperCase(),
+                                      u.department_id,
+                                      e.target.value || null
+                                    );
+                                    setRoleUpdateStatus(
+                                      `Updated team assignment for ${u.full_name}.`
+                                    );
+                                  } catch (err) {
+                                    setRoleUpdateError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Failed to update responsible team.'
+                                    );
+                                  } finally {
+                                    setUpdatingUserId(null);
+                                  }
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold"
+                              >
+                                <option value="">Unassigned</option>
+                                {(supabaseRefs?.responsibleTeams || []).map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
         </div>
       )}
 
@@ -909,6 +1068,145 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, init
               </table>
             </div>
           </div>
+
+          {/* Server-Side User Role & Team Governance (Supabase Admin RPC) */}
+          {isSupabaseMode &&
+            (canonicalRole === 'IT_ADMIN' || canonicalRole === 'SUPER_ADMIN') && (
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      College User Role &amp; Team Governance (Server-Enforced)
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Roles and team assignments update `public.users` via the audited{' '}
+                      <code className="font-mono text-slate-700">admin_update_user_account</code> RPC.
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">
+                    {collegeUsers.length} Registered Accounts
+                  </span>
+                </div>
+
+                {roleUpdateError && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+                    {roleUpdateError}
+                  </div>
+                )}
+                {roleUpdateStatus && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-semibold">
+                    {roleUpdateStatus}
+                  </div>
+                )}
+
+                {collegeUsers.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4">
+                    No college user accounts loaded yet or insufficient privileges.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-400">
+                          <th className="py-2.5 px-3">Name &amp; Email</th>
+                          <th className="py-2.5 px-3">Role</th>
+                          <th className="py-2.5 px-3">Responsible Team</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {collegeUsers.map((u) => (
+                          <tr key={u.id}>
+                            <td className="py-2.5 px-3">
+                              <div className="font-bold text-slate-900">{u.full_name}</div>
+                              <div className="text-[11px] text-slate-500 font-mono">{u.email}</div>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <select
+                                disabled={updatingUserId === u.id}
+                                value={u.role.toUpperCase()}
+                                onChange={async (e) => {
+                                  setRoleUpdateError(null);
+                                  setRoleUpdateStatus(null);
+                                  setUpdatingUserId(u.id);
+                                  try {
+                                    await updateUserRole(
+                                      u.id,
+                                      e.target.value,
+                                      u.department_id,
+                                      u.responsible_team_id
+                                    );
+                                    setRoleUpdateStatus(
+                                      `Updated ${u.full_name} role to ${e.target.value}.`
+                                    );
+                                  } catch (err) {
+                                    setRoleUpdateError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Failed to update user role.'
+                                    );
+                                  } finally {
+                                    setUpdatingUserId(null);
+                                  }
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold"
+                              >
+                                <option value="STUDENT">STUDENT</option>
+                                <option value="RESPONSIBLE_STAFF">RESPONSIBLE_STAFF</option>
+                                <option value="TECHNICIAN">TECHNICIAN</option>
+                                <option value="COORDINATOR">COORDINATOR</option>
+                                <option value="HOD">HOD</option>
+                                <option value="IT_ADMIN">IT_ADMIN</option>
+                                {canonicalRole === 'SUPER_ADMIN' && (
+                                  <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                                )}
+                              </select>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <select
+                                disabled={updatingUserId === u.id}
+                                value={u.responsible_team_id || ''}
+                                onChange={async (e) => {
+                                  setRoleUpdateError(null);
+                                  setRoleUpdateStatus(null);
+                                  setUpdatingUserId(u.id);
+                                  try {
+                                    await updateUserRole(
+                                      u.id,
+                                      u.role.toUpperCase(),
+                                      u.department_id,
+                                      e.target.value || null
+                                    );
+                                    setRoleUpdateStatus(
+                                      `Updated team assignment for ${u.full_name}.`
+                                    );
+                                  } catch (err) {
+                                    setRoleUpdateError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Failed to update responsible team.'
+                                    );
+                                  } finally {
+                                    setUpdatingUserId(null);
+                                  }
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold"
+                              >
+                                <option value="">Unassigned</option>
+                                {(supabaseRefs?.responsibleTeams || []).map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
         </div>
       )}
 

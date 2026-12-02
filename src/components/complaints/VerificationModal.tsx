@@ -24,6 +24,8 @@ export const VerificationModal: React.FC<VerificationModalProps> = ({
   const [reopenReason, setReopenReason] = useState<string>('');
   const [reopenPhoto, setReopenPhoto] = useState<string>('');
   const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -42,35 +44,55 @@ export const VerificationModal: React.FC<VerificationModalProps> = ({
     }
   };
 
-  const handleConfirmSubmit = (e: React.FormEvent) => {
+  const handleConfirmSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    verifyStudentResolution(complaintId, true, {
-      rating,
-      comment: comment.trim() || undefined,
-      submittedAt: new Date().toISOString(),
-    });
-    onClose();
+    setSubmitError(null);
+    setIsSubmitting(true);
+    try {
+      await verifyStudentResolution(complaintId, true, {
+        rating,
+        comment: comment.trim() || undefined,
+        submittedAt: new Date().toISOString(),
+      });
+      onClose();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to confirm resolution.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleReopenSubmit = (e: React.FormEvent) => {
+  const handleReopenSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reopenReason.trim()) return;
-
-    verifyStudentResolution(
-      complaintId,
-      false,
-      undefined,
-      {
-        reason: reopenReason.trim(),
-        photoUrl: reopenPhoto || undefined,
-      }
-    );
-    onClose();
+    setSubmitError(null);
+    setIsSubmitting(true);
+    try {
+      await verifyStudentResolution(
+        complaintId,
+        false,
+        undefined,
+        {
+          reason: reopenReason.trim(),
+          photoUrl: reopenPhoto || undefined,
+        }
+      );
+      onClose();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to reopen complaint.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95">
+        {submitError && (
+          <div className="mb-3 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+            {submitError}
+          </div>
+        )}
         {/* Header */}
         <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
           <div className="flex items-center gap-2">
