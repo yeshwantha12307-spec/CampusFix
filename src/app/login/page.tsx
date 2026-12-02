@@ -212,33 +212,34 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 py-10 sm:py-12 px-4 sm:px-8 flex items-center justify-center">
+      <main className="flex-1 py-4 sm:py-6 px-4 sm:px-8 flex items-center justify-center">
         <div className="w-full max-w-md bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/80 shadow-xl overflow-hidden animate-fade-in-up">
           
           {/* Institutional Card Header */}
-          <div className="bg-[#0B1B3D] text-white p-6 text-center border-b-4 border-[#A6192E]">
-            <div className="relative w-16 h-18 mx-auto mb-3">
+          <div className="bg-[#0B1B3D] text-white px-5 py-4 text-center border-b-4 border-[#A6192E]">
+            <div className="relative w-11 h-12 mx-auto mb-2">
               <Image
                 src={INSTITUTION.logoUrl}
                 alt="MAMCET Crest"
                 fill
+                sizes="44px"
                 className="object-contain"
               />
             </div>
-            <h1 className="text-base font-extrabold uppercase font-serif tracking-tight">
+            <h1 className="text-sm sm:text-base font-extrabold uppercase font-serif tracking-tight leading-tight">
               M.A.M. College of Engineering & Technology
             </h1>
-            <p className="text-xs font-bold text-red-300 uppercase tracking-wide">
+            <p className="text-[11px] font-bold text-red-300 uppercase tracking-wide mt-0.5">
               Department of Information Technology
             </p>
-            <div className="mt-2 text-[11px] text-slate-300 bg-white/10 py-1 px-3 rounded-full inline-block">
+            <div className="mt-1.5 text-[10px] text-slate-300 bg-white/10 py-0.5 px-2.5 rounded-full inline-block">
               CampusFix AI Authentication Portal
             </div>
           </div>
 
           {/* Institutional Email Notice */}
-          <div className="bg-slate-50/90 border-b border-slate-200 px-4 py-2.5 flex items-center space-x-2 text-xs text-slate-700">
-            <Shield className="w-4 h-4 text-[#0B1B3D] shrink-0" />
+          <div className="bg-slate-50/90 border-b border-slate-200 px-4 py-2 flex items-center space-x-2 text-[11px] text-slate-700">
+            <Shield className="w-3.5 h-3.5 text-[#0B1B3D] shrink-0" />
             <span>
               Sign in using your official{' '}
               <span className="font-mono font-semibold text-[#0B1B3D]">@{INSTITUTION.domain}</span>{' '}
@@ -249,12 +250,13 @@ export default function LoginPage() {
           {/* Tab Selector */}
           <div className="grid grid-cols-2 border-b border-slate-200 text-xs font-bold">
             <button
+              type="button"
               onClick={() => {
                 setTab('signin');
                 setError(null);
                 setSuccessMsg(null);
               }}
-              className={`py-3 text-center transition-colors ${
+              className={`py-2.5 text-center transition-colors cursor-pointer ${
                 tab === 'signin'
                   ? 'border-b-2 border-[#A6192E] text-[#0B1B3D] bg-slate-50'
                   : 'text-slate-500 hover:text-slate-800'
@@ -263,12 +265,13 @@ export default function LoginPage() {
               Sign In
             </button>
             <button
+              type="button"
               onClick={() => {
                 setTab('register');
                 setError(null);
                 setSuccessMsg(null);
               }}
-              className={`py-3 text-center transition-colors ${
+              className={`py-2.5 text-center transition-colors cursor-pointer ${
                 tab === 'register'
                   ? 'border-b-2 border-[#A6192E] text-[#0B1B3D] bg-slate-50'
                   : 'text-slate-500 hover:text-slate-800'
@@ -294,22 +297,23 @@ export default function LoginPage() {
           )}
 
           {/* Form Body */}
-          <div className="p-6">
+          <div className="p-4 sm:p-5">
             {tab === 'signin' ? (
-              <form onSubmit={handleSignIn} className="space-y-4">
+              <form onSubmit={handleSignIn} className="space-y-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Official MAMCET Email
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                    <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <input
                       type="email"
                       required
+                      autoComplete="email"
                       placeholder="username@mamcet.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full text-xs pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                      className="w-full text-xs pl-9 pr-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
                     />
                   </div>
                   <p className="text-[11px] text-slate-500 mt-1">
@@ -322,7 +326,7 @@ export default function LoginPage() {
                     Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                    <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
@@ -330,13 +334,13 @@ export default function LoginPage() {
                       placeholder="Enter your password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full text-xs pl-9 pr-10 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                      className="w-full text-xs pl-9 pr-11 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-2.5 p-0.5 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -346,7 +350,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs py-3 rounded-lg shadow-sm hover:shadow-md transition-all duration-150 active:scale-[0.98] flex items-center justify-center space-x-1.5 cursor-pointer disabled:opacity-60"
+                  className="w-full bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all duration-150 active:scale-[0.98] flex items-center justify-center space-x-1.5 cursor-pointer disabled:opacity-60"
                 >
                   {loading ? (
                     <span>Verifying MAMCET Domain...</span>
@@ -359,7 +363,7 @@ export default function LoginPage() {
                 </button>
               </form>
             ) : !regVerificationStep ? (
-              <form onSubmit={handleRegister} className="space-y-4">
+              <form onSubmit={handleRegister} className="space-y-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Full Name
@@ -370,7 +374,7 @@ export default function LoginPage() {
                     placeholder="e.g. S. Karthik"
                     value={regFullName}
                     onChange={(e) => setRegFullName(e.target.value)}
-                    className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
                   />
                 </div>
 
@@ -381,10 +385,11 @@ export default function LoginPage() {
                   <input
                     type="email"
                     required
+                    autoComplete="email"
                     placeholder="student@mamcet.com"
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
-                    className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
                   />
                   <p className="text-[11px] text-slate-500 mt-1">
                     Restricted to <span className="font-mono font-semibold">@mamcet.com</span>
@@ -398,7 +403,7 @@ export default function LoginPage() {
                   <select
                     value={regRole}
                     onChange={(e) => setRegRole(e.target.value as UserRole)}
-                    className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
                   >
                     <option value="STUDENT">Student (IT Department)</option>
                     <option value="FACULTY">Faculty (IT Department)</option>
@@ -413,7 +418,7 @@ export default function LoginPage() {
                     Create Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                    <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <input
                       type={showRegPassword ? 'text' : 'password'}
                       required
@@ -421,13 +426,13 @@ export default function LoginPage() {
                       placeholder="Create a password"
                       value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
-                      className="w-full text-xs pl-9 pr-10 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                      className="w-full text-xs pl-9 pr-11 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowRegPassword((prev) => !prev)}
                       aria-label={showRegPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-2.5 p-0.5 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-7 h-7 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                     >
                       {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -436,7 +441,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  className="w-full bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs py-3 rounded-lg shadow-sm hover:shadow-md transition-all duration-150 active:scale-[0.98] flex items-center justify-center space-x-1.5 cursor-pointer"
+                  className="w-full bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all duration-150 active:scale-[0.98] flex items-center justify-center space-x-1.5 cursor-pointer"
                 >
                   <span>REQUEST VERIFICATION CODE</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -474,7 +479,7 @@ export default function LoginPage() {
               </form>
             )}
 
-            <div className="mt-6 pt-4 border-t border-slate-100 text-center">
+            <div className="mt-4 pt-3 border-t border-slate-100 text-center">
               <span className="text-[11px] text-slate-400">
                 Official CampusFix Service • M.A.M. College of Engineering & Technology
               </span>

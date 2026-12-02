@@ -13,7 +13,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   Building2,
   ChevronDown,
-  ChevronRight,
   Cpu,
   GitBranch,
   Home,
@@ -80,6 +79,48 @@ export const Header: React.FC = () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [drawerOpen]);
+
+  // Track active landing section via IntersectionObserver + top-of-page scroll check
+  useEffect(() => {
+    if (pathname !== '/' || typeof window === 'undefined') return;
+
+    const sectionIds = ['it-department', 'facilities', 'how-it-works'];
+    const handleScrollTop = () => {
+      if (window.scrollY < 140) {
+        setActiveHash('');
+      }
+    };
+    window.addEventListener('scroll', handleScrollTop, { passive: true });
+
+    if (typeof IntersectionObserver === 'undefined') {
+      return () => window.removeEventListener('scroll', handleScrollTop);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          setActiveHash(`#${visible[0].target.id}`);
+        }
+      },
+      {
+        rootMargin: '-20% 0px -55% 0px',
+        threshold: 0.05,
+      }
+    );
+
+    sectionIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+
+    return () => {
+      window.removeEventListener('scroll', handleScrollTop);
+      observer.disconnect();
+    };
+  }, [pathname]);
 
   // Close drawer cleanly on route path change
   useEffect(() => {
@@ -263,19 +304,6 @@ export const Header: React.FC = () => {
           </div>
         </div>
       </header>
-
-      {/* Subtle Floating Edge Trigger on Desktop & Tablet When Drawer Is Closed */}
-      {!drawerOpen && (
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-label="Open quick navigation sidebar"
-          title="Open Sidebar Menu"
-          className="hidden md:flex fixed left-0 top-1/2 -translate-y-1/2 z-40 items-center justify-center bg-[#0B1B3D]/90 hover:bg-[#A6192E] text-white backdrop-blur-md border border-l-0 border-white/15 rounded-r-xl px-1.5 py-3 shadow-lg transition-all duration-200 hover:pl-2.5 cursor-pointer"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      )}
 
       {/* Frosted Backdrop Overlay */}
       <div
