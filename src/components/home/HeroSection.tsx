@@ -8,18 +8,24 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { INSTITUTION } from '@/lib/constants';
 import { ArrowRight, ShieldCheck, Wrench } from 'lucide-react';
+import { PulseBeacon } from '@/components/ui/PulseBeacon';
 
 export const HeroSection: React.FC = () => {
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-white via-slate-50 to-slate-100 border-b border-slate-200">
-      <div className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-10 sm:py-16">
+      {/* Subtle architectural dot/blueprint texture */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-blueprint-grid opacity-[0.04] pointer-events-none"
+      />
+      <div className="relative z-10 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-10 sm:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           
           {/* Left Column: Institutional Dominance (85%) */}
           <div className="lg:col-span-7 space-y-6 animate-fade-in-up">
             {/* Department Badge */}
             <div className="inline-flex items-center space-x-2 bg-slate-100 border border-slate-300/80 px-3 py-1 rounded-full text-xs font-semibold text-[#0B1B3D]">
-              <span className="w-2 h-2 rounded-full bg-[#A6192E] animate-pulse-subtle"></span>
+              <PulseBeacon tone="crimson" size="sm" />
               <span>Official Department of Information Technology Portal</span>
             </div>
 
@@ -78,13 +84,13 @@ export const HeroSection: React.FC = () => {
                 src={INSTITUTION.heroImageReflection}
                 alt="M.A.M. College of Engineering & Technology Campus Building and Front Reflection Pool"
                 fill
-                className="object-cover transition-transform duration-500 group-hover:scale-103"
+                className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
                 priority
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#0B1B3D]/80 via-transparent to-transparent"></div>
               
               {/* Overlay Institutional Badge */}
-              <div className="absolute bottom-4 left-4 right-4 text-white p-3 rounded-xl backdrop-blur-md bg-slate-950/65 border border-white/15 shadow-lg">
+              <div className="absolute bottom-4 left-4 right-4 text-white p-3 rounded-xl backdrop-blur-md bg-slate-950/65 border border-white/20 shadow-lg transition-all duration-300 group-hover:bg-slate-950/75 group-hover:border-white/30">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <div className="min-w-0">
                     <div className="font-bold uppercase tracking-wider text-[11px] text-red-300">
@@ -94,8 +100,8 @@ export const HeroSection: React.FC = () => {
                       Information Technology Department Block
                     </div>
                   </div>
-                  <span className="bg-[#A6192E] text-white text-[10px] px-2 py-0.5 rounded font-mono uppercase font-bold inline-flex items-center gap-1.5 shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse-subtle" />
+                  <span className="bg-[#A6192E] text-white text-[10px] px-2 py-0.5 rounded font-mono uppercase font-bold inline-flex items-center gap-1.5 shrink-0 shadow-xs">
+                    <PulseBeacon tone="white" size="xs" />
                     Phase 1 Pilot
                   </span>
                 </div>

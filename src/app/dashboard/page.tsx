@@ -14,6 +14,9 @@ import { getStoredUser } from '@/lib/auth';
 import { ProblemTicket, User } from '@/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
+import { PulseBeacon } from '@/components/ui/PulseBeacon';
+import { TicketCompactProgressBar } from '@/components/tickets/TicketStageTimeline';
 import {
   AlertTriangle,
   ArrowRight,
@@ -139,12 +142,76 @@ export default function UserDashboardPage() {
           </div>
         </div>
 
+        {/* Personal KPI Summary Cards with Count-Up */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {[
+            {
+              label: 'Total Reports',
+              value: tickets.length,
+              sub: 'Logged under your profile',
+              tone: 'text-[#0B1B3D]',
+              cardTone: 'bg-white border-slate-200 hover:border-[#0B1B3D]/25',
+              barTone: 'bg-[#0B1B3D]',
+            },
+            {
+              label: 'Active Pipeline',
+              value: activeTickets.length,
+              sub: 'Assigned or in progress',
+              tone: 'text-indigo-700',
+              cardTone: 'bg-white border-slate-200 hover:border-indigo-300',
+              barTone: 'bg-indigo-600',
+            },
+            {
+              label: 'Awaiting Verify',
+              value: awaitingConfirmationTickets.length,
+              sub: 'Pending your confirmation',
+              tone: 'text-amber-900',
+              cardTone:
+                awaitingConfirmationTickets.length > 0
+                  ? 'border-amber-300 bg-amber-50/50 hover:border-amber-400'
+                  : 'bg-white border-slate-200 hover:border-amber-300',
+              barTone: 'bg-amber-600',
+              pulse: awaitingConfirmationTickets.length > 0,
+            },
+            {
+              label: 'Verified & Closed',
+              value: closedTickets.length,
+              sub: 'Confirmed satisfied',
+              tone: 'text-emerald-800',
+              cardTone: 'border-emerald-200 bg-emerald-50/40 hover:border-emerald-300',
+              barTone: 'bg-emerald-600',
+            },
+          ].map((kpi, idx) => (
+            <div
+              key={kpi.label}
+              style={{ animationDelay: `${idx * 55}ms` }}
+              className={`relative overflow-hidden group p-4 rounded-xl border shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md animate-fade-in-up ${kpi.cardTone}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 inset-x-0 h-[2.5px] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out ${kpi.barTone}`}
+              />
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  {kpi.label}
+                </span>
+                {kpi.pulse && <PulseBeacon tone="amber" size="xs" />}
+              </div>
+              <div className={`text-2xl font-black mt-1 font-mono ${kpi.tone}`}>
+                <AnimatedNumber value={kpi.value} />
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">{kpi.sub}</div>
+            </div>
+          ))}
+        </div>
+
         {/* ======================================================================= */}
         {/* ACTION REQUIRED: TICKETS AWAITING REPORTER CONFIRMATION                  */}
         {/* ======================================================================= */}
         {awaitingConfirmationTickets.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center space-x-2 text-xs font-bold text-amber-900 uppercase tracking-wider">
+              <PulseBeacon tone="amber" size="xs" />
               <ShieldAlert className="w-4 h-4 text-amber-700" />
               <span>Action Required: Resolution Verification ({awaitingConfirmationTickets.length})</span>
             </div>
@@ -244,6 +311,7 @@ export default function UserDashboardPage() {
                           {t.title}
                         </h3>
                         <p className="text-xs text-slate-500 line-clamp-2">{t.description}</p>
+                        <TicketCompactProgressBar status={t.status} />
                       </div>
 
                       <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">

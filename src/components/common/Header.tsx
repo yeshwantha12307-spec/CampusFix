@@ -38,6 +38,7 @@ export const Header: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [activeHash, setActiveHash] = useState<string>('');
+  const [scrollProgress, setScrollProgress] = useState<number>(0);
 
   useEffect(() => {
     setCurrentUser(getStoredUser());
@@ -126,6 +127,40 @@ export const Header: React.FC = () => {
   useEffect(() => {
     setDrawerOpen(false);
     setUserMenuOpen(false);
+  }, [pathname]);
+
+  // Track subtle 2px Crimson scroll-progress hairline smoothly
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    let rafId = 0;
+    const updateProgress = () => {
+      rafId = 0;
+      const docEl = document.documentElement;
+      const scrollTop = window.scrollY || docEl.scrollTop || 0;
+      const maxScroll = Math.max(0, docEl.scrollHeight - window.innerHeight);
+      if (maxScroll <= 0) {
+        setScrollProgress(0);
+        return;
+      }
+      setScrollProgress(Math.min(100, Math.max(0, (scrollTop / maxScroll) * 100)));
+    };
+
+    const handleScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateProgress);
+      }
+    };
+
+    updateProgress();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [pathname]);
 
   const handleSignOut = async () => {
@@ -306,6 +341,17 @@ export const Header: React.FC = () => {
               </Link>
             )}
           </div>
+        </div>
+
+        {/* Crisp 2px Crimson Scroll-Progress Hairline */}
+        <div
+          aria-hidden="true"
+          className="absolute bottom-0 inset-x-0 h-[2px] bg-transparent pointer-events-none"
+        >
+          <div
+            className="h-full bg-[#A6192E] transition-[width] duration-75 ease-out"
+            style={{ width: `${scrollProgress}%` }}
+          />
         </div>
       </header>
 

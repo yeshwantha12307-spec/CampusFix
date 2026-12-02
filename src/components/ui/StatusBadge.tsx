@@ -5,6 +5,7 @@
 import React from 'react';
 import { TicketStatus, ResolutionStatus, ReporterConfirmation } from '@/types';
 import { CheckCircle2, Clock, AlertTriangle, RefreshCw, UserCheck, ShieldCheck } from 'lucide-react';
+import { PulseBeacon } from '@/components/ui/PulseBeacon';
 
 interface StatusBadgeProps {
   status: TicketStatus;
@@ -53,7 +54,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
       bg: 'bg-purple-50',
       text: 'text-purple-800',
       border: 'border-purple-200',
-      icon: <RefreshCw className="w-3.5 h-3.5 mr-1 animate-spin" />,
+      icon: <RefreshCw className="w-3.5 h-3.5 mr-1" />,
     },
     RESOLVED_BY_STAFF: {
       label: 'Staff Resolved',
@@ -86,11 +87,20 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   };
 
   const current = config[status] || config.REPORTED;
+  const beaconTone =
+    status === 'AWAITING_CONFIRMATION' || status === 'UNDER_REVIEW'
+      ? 'amber'
+      : status === 'REOPENED'
+      ? 'crimson'
+      : 'navy';
 
   return (
     <span
       className={`inline-flex items-center rounded-full border ${current.bg} ${current.text} ${current.border} ${sizeClasses}`}
     >
+      {status !== 'CLOSED' && (
+        <PulseBeacon tone={beaconTone} size="xs" className="mr-1.5" />
+      )}
       {showIcon && current.icon}
       <span>{current.label}</span>
     </span>

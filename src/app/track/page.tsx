@@ -12,8 +12,8 @@ import { db } from '@/lib/db';
 import { getStoredUser } from '@/lib/auth';
 import { ProblemTicket } from '@/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { SeverityBadge } from '@/components/ui/SeverityBadge';
-import { ArrowRight, CheckCircle2, Clock, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { TicketCompactProgressBar } from '@/components/tickets/TicketStageTimeline';
+import { ArrowRight, Search } from 'lucide-react';
 
 export default function TrackReportPage() {
   const [query, setQuery] = useState('');
@@ -133,14 +133,19 @@ export default function TrackReportPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredProblems.map((ticket) => (
+              {filteredProblems.map((ticket, idx) => (
                 <Link
                   key={ticket.id}
                   href={`/tickets/${ticket.ticketId}`}
-                  className="bg-white rounded-xl p-5 border border-slate-200 shadow-2xs hover:shadow-md hover:border-slate-300 transition-all flex flex-col justify-between group"
+                  style={{ animationDelay: `${idx * 55}ms` }}
+                  className="relative overflow-hidden bg-white rounded-xl p-5 border border-slate-200 shadow-2xs hover:shadow-lg hover:-translate-y-0.5 hover:border-[#0B1B3D]/25 transition-all duration-300 flex flex-col justify-between group animate-fade-in-up"
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-0 h-[2.5px] bg-[#A6192E] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out"
+                  />
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-xs font-bold text-[#0B1B3D] bg-slate-100 px-2 py-0.5 rounded">
                         {ticket.ticketId}
                       </span>
@@ -154,6 +159,8 @@ export default function TrackReportPage() {
                     <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
                       {ticket.description}
                     </p>
+
+                    <TicketCompactProgressBar status={ticket.status} />
                   </div>
 
                   <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">

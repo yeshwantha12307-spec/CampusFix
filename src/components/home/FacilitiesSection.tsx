@@ -14,8 +14,9 @@ import {
   CheckCircle,
   Building,
   PlusCircle,
-  MapPin,
 } from 'lucide-react';
+import { ScrollReveal } from '@/components/common/ScrollReveal';
+import { PulseBeacon } from '@/components/ui/PulseBeacon';
 
 export const FacilitiesSection: React.FC = () => {
   const facilityCategories = [
@@ -61,7 +62,7 @@ export const FacilitiesSection: React.FC = () => {
       <div className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
         
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-12">
+        <ScrollReveal className="text-center max-w-3xl mx-auto mb-12">
           <div className="inline-block text-xs font-bold text-[#A6192E] tracking-widest uppercase mb-1">
             Departmental Infrastructure
           </div>
@@ -73,88 +74,97 @@ export const FacilitiesSection: React.FC = () => {
             The IT Department block is systematically configured with academic, computing, and utility zones. 
             All facilities are covered under the CampusFix AI operational resolution system.
           </p>
-        </div>
+        </ScrollReveal>
 
         {/* Clean Visual Cards Grid (No Invented Photos) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {facilityCategories.map((facility, idx) => {
             const Icon = facility.icon;
             return (
-              <div
+              <ScrollReveal
                 key={facility.title}
-                style={{ animationDelay: `${idx * 60}ms` }}
-                className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-[#0B1B3D]/25 flex flex-col justify-between animate-fade-in-up"
+                delayMs={idx * 65}
+                className="flex"
               >
-                <div>
-                  <div className="w-12 h-12 rounded-lg bg-[#0B1B3D]/5 text-[#0B1B3D] flex items-center justify-center mb-4">
-                    <Icon className="w-6 h-6 text-[#A6192E]" />
+                <div className="w-full relative overflow-hidden group bg-white rounded-xl p-6 border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-[#0B1B3D]/25 flex flex-col justify-between">
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-0 h-[3px] bg-[#A6192E] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out"
+                  />
+                  <div>
+                    <div className="w-12 h-12 rounded-lg bg-[#0B1B3D]/5 group-hover:bg-[#A6192E] text-[#0B1B3D] flex items-center justify-center mb-4 transition-colors duration-300">
+                      <Icon className="w-6 h-6 text-[#A6192E] group-hover:text-white group-hover:scale-110 transition-all duration-300" />
+                    </div>
+                    <div className="text-xs font-bold text-[#A6192E] uppercase tracking-wider mb-1">
+                      {facility.subtitle}
+                    </div>
+                    <h3 className="text-base font-bold text-[#0B1B3D] mb-2">
+                      {facility.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 mb-4 leading-relaxed">
+                      {facility.description}
+                    </p>
                   </div>
-                  <div className="text-xs font-bold text-[#A6192E] uppercase tracking-wider mb-1">
-                    {facility.subtitle}
-                  </div>
-                  <h3 className="text-base font-bold text-[#0B1B3D] mb-2">
-                    {facility.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 mb-4 leading-relaxed">
-                    {facility.description}
-                  </p>
-                </div>
 
-                <div className="pt-3 border-t border-slate-100">
-                  <ul className="space-y-1.5 text-xs text-slate-600">
-                    {facility.items.map((item) => (
-                      <li key={item} className="flex items-center">
-                        <CheckCircle className="w-3.5 h-3.5 text-emerald-600 mr-2 shrink-0" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="pt-3 border-t border-slate-100">
+                    <ul className="space-y-1.5 text-xs text-slate-600">
+                      {facility.items.map((item) => (
+                        <li key={item} className="flex items-center">
+                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 mr-2 shrink-0" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
-              </div>
+              </ScrollReveal>
             );
           })}
 
           {/* Quick IT Building Zone Overview Card */}
-          <div
-            style={{ animationDelay: '300ms' }}
-            className="bg-[#0B1B3D] text-white rounded-xl p-6 flex flex-col justify-between shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl border border-slate-800 animate-fade-in-up"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-lg bg-white/10 flex items-center justify-center mb-4">
-                <Building className="w-6 h-6 text-red-300" />
-              </div>
-              <div className="text-xs font-bold text-red-300 uppercase tracking-wider mb-1">
-                Phase 1 Coverage
-              </div>
-              <h3 className="text-base font-bold text-white mb-2">
-                IT Block Building Directory
-              </h3>
-              <p className="text-xs text-slate-300 mb-4 leading-relaxed">
-                Currently tracking Ground Floor (Labs 1–3, Handwash, Restroom, Staircase) and First Floor (Classrooms 1–3, Staff/HOD, Water Point, Restroom).
-              </p>
+          <ScrollReveal delayMs={325} className="flex">
+            <div className="w-full relative overflow-hidden group bg-[#0B1B3D] text-white rounded-xl p-6 flex flex-col justify-between shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl border border-slate-800">
+              <span
+                aria-hidden="true"
+                className="absolute top-0 inset-x-0 h-[3px] bg-[#A6192E] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out"
+              />
+              <div>
+                <div className="w-12 h-12 rounded-lg bg-white/10 group-hover:bg-[#A6192E]/85 flex items-center justify-center mb-4 transition-colors duration-300">
+                  <Building className="w-6 h-6 text-red-300 group-hover:text-white group-hover:scale-110 transition-all duration-300" />
+                </div>
+                <div className="text-xs font-bold text-red-300 uppercase tracking-wider mb-1">
+                  Phase 1 Coverage
+                </div>
+                <h3 className="text-base font-bold text-white mb-2">
+                  IT Block Building Directory
+                </h3>
+                <p className="text-xs text-slate-300 mb-4 leading-relaxed">
+                  Currently tracking Ground Floor (Labs 1–3, Handwash, Restroom, Staircase) and First Floor (Classrooms 1–3, Staff/HOD, Water Point, Restroom).
+                </p>
 
-              <div className="space-y-1.5 text-xs text-slate-200">
-                <div className="flex items-center">
-                  <MapPin className="w-3.5 h-3.5 text-red-400 mr-2 shrink-0" />
-                  <span>Ground Floor: 6 Active Service Zones</span>
+                <div className="space-y-2 text-xs text-slate-200">
+                  <div className="flex items-center">
+                    <PulseBeacon tone="crimson" size="xs" className="mr-2.5" />
+                    <span>Ground Floor: 6 Active Service Zones</span>
+                  </div>
+                  <div className="flex items-center">
+                    <PulseBeacon tone="crimson" size="xs" className="mr-2.5" />
+                    <span>First Floor: 9 Active Service Zones</span>
+                  </div>
                 </div>
-                <div className="flex items-center">
-                  <MapPin className="w-3.5 h-3.5 text-red-400 mr-2 shrink-0" />
-                  <span>First Floor: 9 Active Service Zones</span>
-                </div>
+              </div>
+
+              <div className="pt-4 mt-4 border-t border-slate-700">
+                <Link
+                  href="/report"
+                  className="w-full inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white text-xs font-semibold py-2.5 px-4 rounded-lg transition-all duration-200 active:scale-[0.98]"
+                >
+                  <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
+                  Report an Issue in this Block
+                </Link>
               </div>
             </div>
-
-            <div className="pt-4 mt-4 border-t border-slate-700">
-              <Link
-                href="/report"
-                className="w-full inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white text-xs font-semibold py-2.5 px-4 rounded-lg transition-all duration-200 active:scale-[0.98]"
-              >
-                <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
-                Report an Issue in this Block
-              </Link>
-            </div>
-          </div>
+          </ScrollReveal>
         </div>
 
       </div>

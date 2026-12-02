@@ -52,6 +52,17 @@ body {
   background: #94a3b8;
 }
 
+/* Subtle architectural blueprint dot-matrix backdrop */
+.bg-blueprint-grid {
+  background-image: radial-gradient(circle, #0B1B3D 1.15px, transparent 1.15px);
+  background-size: 24px 24px;
+}
+
+.bg-blueprint-grid-light {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.75) 1.15px, transparent 1.15px);
+  background-size: 26px 26px;
+}
+
 /* Institutional Badge & Button utilities */
 .btn-primary {
   display: inline-flex;
@@ -136,11 +147,37 @@ body {
   animation: pulseSubtle 2.5s infinite;
 }
 
+@keyframes beaconRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.animate-beacon-ring {
+  animation: beaconRing 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-fade-in-up,
-  .animate-pulse-subtle {
+  .animate-pulse-subtle,
+  .animate-beacon-ring,
+  .animate-spin {
     animation: none !important;
+  }
+  .scroll-reveal-item {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
   * {
     scroll-behavior: auto !important;

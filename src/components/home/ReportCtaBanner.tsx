@@ -5,12 +5,17 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowRight, PlusCircle, Search } from 'lucide-react';
+import { PlusCircle, Search } from 'lucide-react';
+import { ScrollReveal } from '@/components/common/ScrollReveal';
 
 export const ReportCtaBanner: React.FC = () => {
   return (
     <section className="py-14 bg-[#0B1B3D] text-white relative overflow-hidden">
-      <div className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 text-center relative z-10 space-y-5">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-blueprint-grid-light opacity-[0.05] pointer-events-none"
+      />
+      <ScrollReveal className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 text-center relative z-10 space-y-5">
         <div className="inline-block text-xs font-bold text-red-300 tracking-widest uppercase bg-white/10 px-3 py-1 rounded-full">
           MAMCET IT Department • Operational Readiness
         </div>
@@ -41,7 +46,7 @@ export const ReportCtaBanner: React.FC = () => {
             <span>Track Existing Ticket</span>
           </Link>
         </div>
-      </div>
+      </ScrollReveal>
     </section>
   );
 };

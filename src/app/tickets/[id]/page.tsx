@@ -42,6 +42,8 @@ import {
 } from 'lucide-react';
 import { StatusBadge, DualStatusIndicator } from '@/components/ui/StatusBadge';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
+import { PulseBeacon } from '@/components/ui/PulseBeacon';
+import { TicketLifecycleStepper } from '@/components/tickets/TicketStageTimeline';
 
 export default function TicketDetailPage() {
   const params = useParams();
@@ -482,6 +484,9 @@ export default function TicketDetailPage() {
               </span>
             )}
           </div>
+
+          {/* 5-Stage Institutional Resolution Stepper */}
+          <TicketLifecycleStepper status={ticket.status} />
         </div>
 
         {/* ======================================================================= */}
@@ -891,26 +896,44 @@ export default function TicketDetailPage() {
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
               </h3>
 
-              <div className="relative pl-5 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                {history.map((h, idx) => (
-                  <div key={h.id} className="relative text-xs">
-                    <span className="absolute -left-5 top-1 w-2.5 h-2.5 rounded-full bg-[#0B1B3D] ring-4 ring-white"></span>
-                    <div className="font-bold text-slate-800 flex items-center justify-between">
-                      <span>{h.newStatus.replace(/_/g, ' ')}</span>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {new Date(h.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
+              <div className="relative pl-5 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-gradient-to-b before:from-[#0B1B3D]/40 before:via-[#A6192E]/40 before:to-slate-200 before:transition-all before:duration-500">
+                {history.map((h, idx) => {
+                  const isLatest = idx === history.length - 1;
+                  return (
+                    <div
+                      key={h.id}
+                      style={{ animationDelay: `${idx * 65}ms` }}
+                      className="relative text-xs animate-fade-in-up"
+                    >
+                      {isLatest ? (
+                        <span className="absolute -left-[15px] top-1.5 ring-4 ring-white rounded-full flex items-center justify-center">
+                          <PulseBeacon
+                            tone={ticket.status === 'CLOSED' ? 'emerald' : 'crimson'}
+                            size="sm"
+                          />
+                        </span>
+                      ) : (
+                        <span className="absolute -left-4 top-1 w-2.5 h-2.5 rounded-full bg-[#0B1B3D] ring-4 ring-white transition-transform duration-300" />
+                      )}
+                      <div className="font-bold text-slate-800 flex items-center justify-between gap-2">
+                        <span className={isLatest ? 'text-[#0B1B3D]' : ''}>
+                          {h.newStatus.replace(/_/g, ' ')}
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-mono shrink-0">
+                          {new Date(h.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        By {h.changedByName} ({h.changedByRole})
+                      </div>
+                      {h.note && (
+                        <p className="text-[11px] text-slate-600 bg-slate-50 p-1.5 rounded mt-1 border border-slate-100">
+                          {h.note}
+                        </p>
+                      )}
                     </div>
-                    <div className="text-[11px] text-slate-500">
-                      By {h.changedByName} ({h.changedByRole})
-                    </div>
-                    {h.note && (
-                      <p className="text-[11px] text-slate-600 bg-slate-50 p-1.5 rounded mt-1 border border-slate-100">
-                        {h.note}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

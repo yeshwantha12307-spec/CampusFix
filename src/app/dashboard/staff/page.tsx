@@ -14,6 +14,9 @@ import { getStoredUser } from '@/lib/auth';
 import { ProblemTicket, User } from '@/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
+import { PulseBeacon } from '@/components/ui/PulseBeacon';
+import { TicketCompactProgressBar } from '@/components/tickets/TicketStageTimeline';
 import {
   AlertTriangle,
   ArrowRight,
@@ -161,6 +164,16 @@ export default function StaffWorkspacePage() {
 
   if (!currentUser) return null;
 
+  const pendingStartCount = tickets.filter(
+    (t) => t.status === 'REPORTED' || t.status === 'ASSIGNED' || t.status === 'UNDER_REVIEW'
+  ).length;
+  const activeRepairCount = tickets.filter(
+    (t) => t.status === 'IN_PROGRESS' || t.status === 'REOPENED'
+  ).length;
+  const awaitingVerificationCount = tickets.filter(
+    (t) => t.status === 'AWAITING_CONFIRMATION'
+  ).length;
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
@@ -192,6 +205,66 @@ export default function StaffWorkspacePage() {
               </Link>
             )}
           </div>
+        </div>
+
+        {/* Staff Operational KPI Strip with Count-Up */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {[
+            {
+              label: 'Assigned Queue',
+              value: tickets.length,
+              sub: 'Total work orders',
+              tone: 'text-[#0B1B3D]',
+              cardTone: 'bg-white border-slate-200 hover:border-[#0B1B3D]/25',
+              barTone: 'bg-[#0B1B3D]',
+            },
+            {
+              label: 'Pending Start',
+              value: pendingStartCount,
+              sub: 'Awaiting inspection',
+              tone: 'text-blue-700',
+              cardTone: 'bg-white border-slate-200 hover:border-blue-300',
+              barTone: 'bg-blue-600',
+            },
+            {
+              label: 'Active Repairs',
+              value: activeRepairCount,
+              sub: 'In progress / reopened',
+              tone: 'text-[#A6192E]',
+              cardTone: 'bg-white border-slate-200 hover:border-[#A6192E]/35',
+              barTone: 'bg-[#A6192E]',
+              pulse: activeRepairCount > 0,
+            },
+            {
+              label: 'Awaiting Confirm',
+              value: awaitingVerificationCount,
+              sub: 'Sent for reporter check',
+              tone: 'text-amber-900',
+              cardTone: 'bg-amber-50/40 border-amber-200 hover:border-amber-300',
+              barTone: 'bg-amber-600',
+            },
+          ].map((kpi, idx) => (
+            <div
+              key={kpi.label}
+              style={{ animationDelay: `${idx * 55}ms` }}
+              className={`relative overflow-hidden group p-4 rounded-xl border shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md animate-fade-in-up ${kpi.cardTone}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 inset-x-0 h-[2.5px] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out ${kpi.barTone}`}
+              />
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  {kpi.label}
+                </span>
+                {kpi.pulse && <PulseBeacon tone="crimson" size="xs" />}
+              </div>
+              <div className={`text-2xl font-black mt-1 font-mono ${kpi.tone}`}>
+                <AnimatedNumber value={kpi.value} />
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">{kpi.sub}</div>
+            </div>
+          ))}
         </div>
 
         {/* Global Notice */}
@@ -316,6 +389,9 @@ export default function StaffWorkspacePage() {
                       <span>Category: <strong className="text-slate-700">{t.categoryName}</strong></span>
                       <span>•</span>
                       <span>Reporter: <strong className="text-slate-700">{t.reporterName}</strong></span>
+                    </div>
+                    <div className="max-w-md pt-1">
+                      <TicketCompactProgressBar status={t.status} />
                     </div>
                   </div>
 

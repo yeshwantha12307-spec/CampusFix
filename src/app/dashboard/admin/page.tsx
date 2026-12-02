@@ -34,6 +34,7 @@ import {
 } from '@/lib/constants';
 import { StatusBadge, DualStatusIndicator } from '@/components/ui/StatusBadge';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import {
   Activity,
   AlertCircle,
@@ -682,89 +683,101 @@ export default function AdminControlCenterPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 
                 {/* 1. Total Reports */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-[#0B1B3D]/25 animate-fade-in-up">
+                <div className="relative overflow-hidden group bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-[#0B1B3D]/25 animate-fade-in-up">
+                  <span aria-hidden="true" className="absolute top-0 inset-x-0 h-[2.5px] bg-[#0B1B3D] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     Total Reports
                   </div>
                   <div className="text-2xl font-black text-[#0B1B3D] mt-1 font-mono">
-                    {analytics.totalReports}
+                    <AnimatedNumber value={analytics.totalReports} />
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">Logged in registry</div>
                 </div>
 
                 {/* 2. Active Reports */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-amber-300 animate-fade-in-up" style={{ animationDelay: '40ms' }}>
+                <div className="relative overflow-hidden group bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-amber-300 animate-fade-in-up" style={{ animationDelay: '40ms' }}>
+                  <span aria-hidden="true" className="absolute top-0 inset-x-0 h-[2.5px] bg-amber-600 origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     Active Reports
                   </div>
                   <div className="text-2xl font-black text-amber-700 mt-1 font-mono">
-                    {analytics.activeReports}
+                    <AnimatedNumber value={analytics.activeReports} />
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">In resolution pipeline</div>
                 </div>
 
                 {/* 3. Pending Review */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-blue-300 animate-fade-in-up" style={{ animationDelay: '80ms' }}>
+                <div className="relative overflow-hidden group bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-blue-300 animate-fade-in-up" style={{ animationDelay: '80ms' }}>
+                  <span aria-hidden="true" className="absolute top-0 inset-x-0 h-[2.5px] bg-blue-600 origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     Pending Review
                   </div>
                   <div className="text-2xl font-black text-blue-700 mt-1 font-mono">
-                    {problems.filter((p) => p.status === 'REPORTED' || p.status === 'UNDER_REVIEW').length}
+                    <AnimatedNumber
+                      value={problems.filter((p) => p.status === 'REPORTED' || p.status === 'UNDER_REVIEW').length}
+                    />
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">Awaiting dispatch</div>
                 </div>
 
                 {/* 4. In Progress */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-indigo-300 animate-fade-in-up" style={{ animationDelay: '120ms' }}>
+                <div className="relative overflow-hidden group bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-indigo-300 animate-fade-in-up" style={{ animationDelay: '120ms' }}>
+                  <span aria-hidden="true" className="absolute top-0 inset-x-0 h-[2.5px] bg-indigo-600 origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     In Progress
                   </div>
                   <div className="text-2xl font-black text-indigo-700 mt-1 font-mono">
-                    {problems.filter((p) => p.status === 'IN_PROGRESS').length}
+                    <AnimatedNumber
+                      value={problems.filter((p) => p.status === 'IN_PROGRESS').length}
+                    />
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">Under active repair</div>
                 </div>
 
                 {/* 5. Awaiting Confirmation */}
-                <div className="p-4 rounded-xl border border-amber-300 bg-amber-50/40 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-amber-400 animate-fade-in-up" style={{ animationDelay: '160ms' }}>
+                <div className="relative overflow-hidden group p-4 rounded-xl border border-amber-300 bg-amber-50/40 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-amber-400 animate-fade-in-up" style={{ animationDelay: '160ms' }}>
+                  <span aria-hidden="true" className="absolute top-0 inset-x-0 h-[2.5px] bg-amber-600 origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
                   <div className="text-[10px] font-bold text-amber-900 uppercase tracking-wider">
                     Awaiting Confirmation
                   </div>
                   <div className="text-2xl font-black text-amber-900 mt-1 font-mono">
-                    {analytics.awaitingConfirmation}
+                    <AnimatedNumber value={analytics.awaitingConfirmation} />
                   </div>
                   <div className="text-[11px] text-amber-800 mt-0.5">Resolved by staff</div>
                 </div>
 
                 {/* 6. Successfully Closed */}
-                <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-emerald-300 animate-fade-in-up" style={{ animationDelay: '200ms' }}>
+                <div className="relative overflow-hidden group p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-emerald-300 animate-fade-in-up" style={{ animationDelay: '200ms' }}>
+                  <span aria-hidden="true" className="absolute top-0 inset-x-0 h-[2.5px] bg-emerald-600 origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
                   <div className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
                     Successfully Closed
                   </div>
                   <div className="text-2xl font-black text-emerald-800 mt-1 font-mono">
-                    {analytics.successfullyClosed}
+                    <AnimatedNumber value={analytics.successfullyClosed} />
                   </div>
                   <div className="text-[11px] text-emerald-700 mt-0.5">Reporter confirmed</div>
                 </div>
 
                 {/* 7. Overdue */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-slate-300 animate-fade-in-up" style={{ animationDelay: '240ms' }}>
+                <div className="relative overflow-hidden group bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-slate-300 animate-fade-in-up" style={{ animationDelay: '240ms' }}>
+                  <span aria-hidden="true" className="absolute top-0 inset-x-0 h-[2.5px] bg-slate-500 origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     Overdue
                   </div>
                   <div className="text-2xl font-black text-slate-700 mt-1 font-mono">
-                    0
+                    <AnimatedNumber value={0} />
                   </div>
                   <div className="text-[11px] text-slate-500 mt-0.5">Within SLA limits</div>
                 </div>
 
                 {/* 8. Critical Issues */}
-                <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/40 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-rose-300 animate-fade-in-up" style={{ animationDelay: '280ms' }}>
+                <div className="relative overflow-hidden group p-4 rounded-xl border border-rose-200 bg-rose-50/40 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-rose-300 animate-fade-in-up" style={{ animationDelay: '280ms' }}>
+                  <span aria-hidden="true" className="absolute top-0 inset-x-0 h-[2.5px] bg-[#A6192E] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out" />
                   <div className="text-[10px] font-bold text-rose-900 uppercase tracking-wider">
                     Critical Issues
                   </div>
                   <div className="text-2xl font-black text-rose-900 mt-1 font-mono">
-                    {analytics.criticalIssues}
+                    <AnimatedNumber value={analytics.criticalIssues} />
                   </div>
                   <div className="text-[11px] text-rose-800 mt-0.5">Physical hazard / urgency</div>
                 </div>
@@ -1473,7 +1486,9 @@ export default function AdminControlCenterPage() {
                       {analytics.byCategory.map((c) => (
                         <div key={c.name} className="flex justify-between border-b border-slate-100 pb-1.5">
                           <span className="text-slate-700 font-medium">{c.name}</span>
-                          <span className="font-mono font-bold text-[#0B1B3D]">{c.count}</span>
+                          <span className="font-mono font-bold text-[#0B1B3D]">
+                            <AnimatedNumber value={c.count} />
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -1487,7 +1502,9 @@ export default function AdminControlCenterPage() {
                       {analytics.byLocation.map((l) => (
                         <div key={l.name} className="flex justify-between border-b border-slate-100 pb-1.5">
                           <span className="text-slate-700 font-medium">{l.name}</span>
-                          <span className="font-mono font-bold text-[#0B1B3D]">{l.count}</span>
+                          <span className="font-mono font-bold text-[#0B1B3D]">
+                            <AnimatedNumber value={l.count} />
+                          </span>
                         </div>
                       ))}
                     </div>
