@@ -185,7 +185,7 @@ export const EWastePredictionPage: React.FC<EWastePredictionPageProps> = ({ onNa
       </div>
 
       {/* Primary KPI Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between mb-1">
             <span className="text-[11px] font-bold uppercase text-slate-500">Monitored Lab Hardware</span>
@@ -974,7 +974,7 @@ export const EWastePredictionPage: React.FC<EWastePredictionPageProps> = ({ onNa
       {/* SCHEDULE DRIVE MODAL */}
       {isDriveModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <div className="flex items-center gap-2">
                 <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700">

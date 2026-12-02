@@ -115,7 +115,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
             <span className="text-slate-300">•</span>
             <span className="font-mono text-slate-500">{currentTenant.shortName}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               Welcome back, {currentUser?.name || (activeRole === 'faculty' ? 'Faculty Member' : 'Student')}
             </h1>
@@ -132,7 +132,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
 
         <button
           onClick={() => onNavigate('report')}
-          className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
         >
           <Sparkles className="w-4 h-4" />
           <span>Report a Problem</span>
@@ -140,7 +140,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
       </div>
 
       {/* Summary Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Complaints */}
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between mb-2">
@@ -210,7 +210,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
           <div className="flex items-center gap-2">
-            <div className="bg-slate-100 p-1 rounded-xl flex items-center text-xs font-semibold">
+            <div className="bg-slate-100 p-1 rounded-xl flex flex-wrap items-center gap-1 text-xs font-semibold">
               <button
                 onClick={() => setViewScope('mine')}
                 className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
@@ -240,9 +240,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ onNavigate }
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
             {/* Search Input */}
-            <div className="relative flex-1 sm:w-64">
+            <div className="relative flex-1 min-w-0 sm:w-64">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-3" />
               <input
                 type="text"

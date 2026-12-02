@@ -163,7 +163,7 @@ export const AdminLocationsPage: React.FC<AdminLocationsPageProps> = ({ onNaviga
       </div>
 
       {/* Overview Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
           <div className="flex items-center gap-2 text-slate-500 text-xs font-medium mb-1">
             <MapPin className="w-4 h-4 text-blue-600" />
@@ -302,7 +302,7 @@ export const AdminLocationsPage: React.FC<AdminLocationsPageProps> = ({ onNaviga
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 relative"
+              className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 relative"
             >
               <button
                 onClick={() => setShowAddModal(false)}
@@ -470,7 +470,7 @@ export const AdminLocationsPage: React.FC<AdminLocationsPageProps> = ({ onNaviga
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-center relative"
+              className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-6 text-center relative"
             >
               <button
                 onClick={() => setViewingQRPlaque(null)}

@@ -408,7 +408,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
       </div>
 
       {/* Section 6: Real-Time Department KPI Metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-2xs">
           <span className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Total</span>
           <span className="text-xl sm:text-2xl font-black text-slate-900 font-mono">{metrics.total}</span>
@@ -647,7 +647,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
             <span className="text-[11px] text-slate-400 font-medium">Class coordinator routing</span>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
               <span className="text-[10px] font-bold text-emerald-800 uppercase block">2nd Year</span>
               <span className="text-lg font-black text-emerald-900 font-mono">{metrics.yearCounts['2nd Year']} issues</span>
@@ -961,7 +961,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
       {/* Start Work Modal */}
       {startWorkModalTicket && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Play className="w-4 h-4 text-amber-600" />
@@ -1042,7 +1042,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
       {/* Complete Work Modal */}
       {completeWorkModalTicket && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />

@@ -119,7 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 bg-white border-r border-slate-200/80 min-h-[calc(100vh-4rem)] p-4 shrink-0">
+      <aside className="hidden md:flex flex-col md:w-56 lg:w-64 bg-white border-r border-slate-200/80 min-h-[calc(100vh-4rem)] p-4 shrink-0">
         {/* Active Tenant Card (Prompt Requirement 4: All pages display currently selected college) */}
         <div className="mb-4 p-3 rounded-2xl bg-gradient-to-br from-blue-50/70 to-indigo-50/50 border border-blue-100">
           <div className="flex items-center justify-between mb-1.5">

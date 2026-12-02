@@ -6,21 +6,15 @@ import {
   User as UserIcon,
   LogOut,
   RotateCcw,
-  CheckCircle,
   Menu,
   X,
   ChevronDown,
   Building,
   GraduationCap,
   Wrench,
-  Laptop,
   Volume2,
   VolumeX,
-  Globe,
   Building2,
-  Check,
-  ArrowRight,
-  Crown,
   Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -89,16 +83,19 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs">
       {/* Institutional Active College & Department Banner */}
       {currentView !== 'landing' && (
-        <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white py-1.5 px-4 sm:px-6 lg:px-8 text-xs border-b border-blue-900/40 shadow-xs flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-blue-600 text-white font-black text-[10px] tracking-wider shrink-0 shadow-sm shadow-blue-600/30">
+        <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white py-1.5 px-4 sm:px-6 lg:px-8 text-xs border-b border-blue-900/40 shadow-xs flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-blue-600 text-white font-black text-[10px] tracking-wider shrink-0 whitespace-nowrap shadow-sm shadow-blue-600/30">
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
               MAMCET IT
             </span>
-            <span className="font-extrabold text-white text-xs sm:text-sm tracking-tight truncate">
+            <span className="font-extrabold text-white text-xs sm:text-sm tracking-tight truncate hidden sm:inline">
               M.A.M. College of Engineering and Technology
             </span>
-            <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-500/20 text-blue-300 border border-blue-400/30 shrink-0">
+            <span className="font-bold text-white text-xs tracking-tight truncate sm:hidden">
+              MAMCET • IT Dept
+            </span>
+            <span className="hidden md:inline-flex px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-500/20 text-blue-300 border border-blue-400/30 shrink-0 whitespace-nowrap">
               IT Department
             </span>
           </div>
@@ -106,14 +103,15 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
           <div className="flex items-center gap-2 text-[11px] shrink-0">
             {!isSupabaseMode ? (
               <button
+                type="button"
                 onClick={() => setShowStaffModal(true)}
-                className="px-2.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-blue-200 hover:text-white transition-colors text-[10px] font-bold cursor-pointer flex items-center gap-1"
+                className="px-2.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-blue-200 hover:text-white transition-colors text-[10px] font-bold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
               >
                 <span>Switch IT Staff</span>
                 <span>↗</span>
               </button>
             ) : (
-              <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-[10px] font-bold">
+              <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-[10px] font-bold whitespace-nowrap">
                 Verified Auth: {canonicalRole}
               </span>
             )}
@@ -122,11 +120,12 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-2 sm:gap-4 h-16">
+        <div className="flex items-center justify-between gap-3 h-16">
           {/* Brand Logo & Current Tenant Badge */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0 shrink-0">
             <div
-              onClick={() =>
+              onClick={() => {
+                setMobileMenuOpen(false);
                 onNavigate(
                   currentUser
                     ? activeRole === 'superadmin'
@@ -137,16 +136,16 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                       ? 'staff-dashboard'
                       : 'dashboard'
                     : 'landing'
-                )
-              }
-              className="flex items-center gap-2.5 cursor-pointer group select-none"
+                );
+              }}
+              className="flex items-center gap-2.5 cursor-pointer group select-none shrink-0"
             >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-blue-500/20 group-hover:scale-105 transition-transform">
-                <Sparkles className="w-5 h-5" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-blue-500/20 group-hover:scale-105 transition-transform shrink-0">
+                <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-black text-slate-900 tracking-tight text-lg">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 whitespace-nowrap">
+                  <span className="font-black text-slate-900 tracking-tight text-base sm:text-lg">
                     CAMPUS<span className="text-blue-600">FIX</span>
                   </span>
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-black tracking-wider uppercase bg-blue-100 text-blue-800">
@@ -159,27 +158,27 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
               </div>
             </div>
 
-            {/* Tenant Badge */}
+            {/* Tenant Badge (xl+ only to keep phone/tablet/compact laptop bars airy) */}
             {currentView !== 'landing' && (
               <div
                 onClick={() => {
                   if (!isSupabaseMode) setShowStaffModal(true);
                 }}
                 title={isSupabaseMode ? currentTenant.name : 'Click to view MAMCET IT Staff Directory & Persona Switcher'}
-                className={`hidden md:flex items-center gap-2 pl-3 border-l border-slate-200 ${
+                className={`hidden xl:flex items-center gap-2 pl-3 border-l border-slate-200 min-w-0 shrink-0 ${
                   !isSupabaseMode ? 'cursor-pointer group hover:opacity-90 transition-opacity' : ''
                 }`}
               >
-                <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 font-extrabold text-[11px] flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 font-extrabold text-[11px] flex items-center justify-center shrink-0">
                   {currentTenant.code}
                 </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="text-xs font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors truncate max-w-[120px]">
                       {currentTenant.shortName}
                     </span>
                     {currentTenant.isDemoWorkspace && (
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-100 text-amber-900 border border-amber-200">
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-100 text-amber-900 border border-amber-200 shrink-0">
                         Demo Workspace
                       </span>
                     )}
@@ -188,27 +187,25 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                     {currentTenant.domain}
                   </p>
                 </div>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600" />
+                {!isSupabaseMode && (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 shrink-0" />
+                )}
               </div>
             )}
           </div>
 
-          {/* Real-time Cross-Tab Broadcast Indicator */}
-          <div className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Realtime Active</span>
-          </div>
-
-          {/* Center Navigation if on Landing */}
+          {/* Center Navigation (lg+ Desktop; collapsed into mobile/tablet menu below 1024px) */}
           {currentView === 'landing' ? (
-            <nav className="hidden md:flex items-center space-x-1 lg:space-x-3 text-sm font-medium text-slate-600 shrink-0">
+            <nav className="hidden lg:flex items-center space-x-1 lg:space-x-2 text-sm font-medium text-slate-600 shrink-0">
               <button
+                type="button"
                 onClick={() => onNavigate('landing')}
-                className="px-3 py-2 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
+                className="px-3 py-2 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 Home
               </button>
               <button
+                type="button"
                 onClick={() => {
                   if (isSupabaseMode && !isAuthenticated) {
                     onNavigate('login');
@@ -219,21 +216,22 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                   }
                   onNavigate('dashboard');
                 }}
-                className="px-3 py-2 rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold transition-colors cursor-pointer whitespace-nowrap"
+                className="px-3 py-2 rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 {isSupabaseMode ? 'Open Portal' : 'M.A.M. CET Portal'}
               </button>
               <button
+                type="button"
                 onClick={() => onNavigate('login')}
-                className="px-3 py-2 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition-colors cursor-pointer font-semibold text-slate-700 whitespace-nowrap"
+                className="px-3 py-2 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition-colors cursor-pointer font-semibold text-slate-700 whitespace-nowrap shrink-0"
               >
                 Sign In
               </button>
             </nav>
           ) : !isSupabaseMode ? (
             /* Live Demo Role Switcher (strictly disabled in Supabase authenticated mode) */
-            <div className="hidden lg:flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200 overflow-x-auto max-w-xl">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-2 shrink-0">
+            <div className="hidden lg:flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200 shrink-0">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-2 shrink-0 whitespace-nowrap">
                 Role:
               </span>
               <div className="flex items-center gap-1">
@@ -242,15 +240,16 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                   const isActive = activeRole === r.id;
                   return (
                     <button
+                      type="button"
                       key={r.id}
                       onClick={() => handleRoleClick(r.id)}
-                      className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                         isActive
                           ? 'bg-white text-blue-700 shadow-xs border border-slate-200/80 font-bold'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5" />
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
                       <span>{r.label}</span>
                     </button>
                   );
@@ -266,11 +265,13 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
 
           {/* Right Header Controls */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            {/* Audio Chime Mute/Unmute Toggle */}
+            {/* Audio Chime Mute/Unmute Toggle (lg+ desktop; inside drawer on < lg) */}
             <button
+              type="button"
               onClick={toggleAudioMute}
               title={isAudioMuted ? 'Unmute Audio Chimes' : 'Mute Audio Chimes'}
-              className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+              aria-label={isAudioMuted ? 'Unmute Audio Chimes' : 'Mute Audio Chimes'}
+              className={`hidden lg:inline-flex items-center justify-center p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
                 isAudioMuted
                   ? 'bg-slate-100 border-slate-200 text-slate-400'
                   : 'bg-blue-50 border-blue-200 text-blue-700'
@@ -279,9 +280,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
               {isAudioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
 
-            {/* Quick Demo Reset Pill Button (Local Demo Mode Only) */}
+            {/* Quick Demo Reset Pill Button (Local Demo Mode Only, lg+ desktop) */}
             {!isSupabaseMode && (
               <button
+                type="button"
                 onClick={() => {
                   if (window.confirm('Reset demo data to initial pristine campus state?')) {
                     resetDemoData();
@@ -289,7 +291,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                   }
                 }}
                 title="Reset Demo Data"
-                className="hidden lg:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                 <span>Reset</span>
@@ -299,10 +301,15 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
             {currentUser ? (
               <>
                 {/* Notifications Bell */}
-                <div className="relative">
+                <div className="relative shrink-0">
                   <button
-                    onClick={() => setShowNotifications(!showNotifications)}
-                    className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 relative transition-colors cursor-pointer"
+                    type="button"
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      setMobileMenuOpen(false);
+                      setShowNotifications((prev) => !prev);
+                    }}
+                    className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 relative transition-colors cursor-pointer shrink-0"
                     aria-label="Notifications"
                   >
                     <Bell className="w-5 h-5" />
@@ -315,7 +322,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
 
                   {/* Notification Dropdown */}
                   {showNotifications && (
-                    <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 py-3 z-50 animate-in fade-in zoom-in-95">
+                    <div className="absolute right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 py-3 z-50 animate-in fade-in zoom-in-95">
                       <div className="flex items-center justify-between px-4 pb-2 border-b border-slate-100">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-xs text-slate-900">Notifications</span>
@@ -376,10 +383,16 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                 </div>
 
                 {/* User Avatar Menu */}
-                <div className="relative">
+                <div className="relative shrink-0">
                   <button
-                    onClick={() => setShowUserMenu(!showUserMenu)}
-                    className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+                    type="button"
+                    onClick={() => {
+                      setShowNotifications(false);
+                      setMobileMenuOpen(false);
+                      setShowUserMenu((prev) => !prev);
+                    }}
+                    className="flex items-center gap-1.5 p-1.5 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                    aria-label="Account Menu"
                   >
                     <div className="w-8 h-8 rounded-lg bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center overflow-hidden">
                       {currentUser.avatar ? (
@@ -397,7 +410,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
 
                   {/* Dropdown */}
                   {showUserMenu && (
-                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50">
+                    <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50">
                       <div className="px-4 py-2 border-b border-slate-100">
                         <p className="text-xs font-bold text-slate-900 leading-tight truncate">
                           {currentUser.name}
@@ -454,20 +467,159 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
               </>
             ) : (
               <button
+                type="button"
                 onClick={() => onNavigate('login')}
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Sign In
               </button>
             )}
+
+            {/* Mobile / Tablet Menu Toggle (< 1024px) */}
+            <button
+              type="button"
+              onClick={() => {
+                setShowNotifications(false);
+                setShowUserMenu(false);
+                setMobileMenuOpen((prev) => !prev);
+              }}
+              aria-label="Toggle navigation menu"
+              className="lg:hidden inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
           </div>
         </div>
+
+        {/* Mobile / Tablet Collapsible Drawer (< 1024px) */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-slate-200 py-3 space-y-3">
+            {currentView === 'landing' ? (
+              <div className="flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onNavigate('landing');
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  Home
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    if (isSupabaseMode && !isAuthenticated) {
+                      onNavigate('login');
+                      return;
+                    }
+                    if (!isSupabaseMode) {
+                      switchRole('student');
+                    }
+                    onNavigate('dashboard');
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer"
+                >
+                  {isSupabaseMode ? 'Open Portal' : 'M.A.M. CET Portal'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onNavigate('login');
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  Sign In
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Active Tenant Summary */}
+                <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <span className="font-bold text-slate-900 block truncate">{currentTenant.shortName}</span>
+                    <span className="text-[11px] text-slate-500 font-mono block truncate">{currentTenant.domain}</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-800 text-[10px] font-bold shrink-0 whitespace-nowrap">
+                    {isSupabaseMode ? canonicalRole : activeRole}
+                  </span>
+                </div>
+
+                {/* Role Switcher on < lg when in local demo mode */}
+                {!isSupabaseMode && (
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1 block">
+                      Switch Role
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {roles.map((r) => {
+                        const Icon = r.icon;
+                        const isActive = activeRole === r.id;
+                        return (
+                          <button
+                            type="button"
+                            key={r.id}
+                            onClick={() => {
+                              setMobileMenuOpen(false);
+                              handleRoleClick(r.id);
+                            }}
+                            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                              isActive
+                                ? 'bg-blue-50 border-blue-200 text-blue-700 font-bold'
+                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                            }`}
+                          >
+                            <Icon className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate whitespace-nowrap">{r.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Secondary Actions */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleAudioMute();
+                    }}
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    {isAudioMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-blue-600" />}
+                    <span>{isAudioMuted ? 'Unmute Audio' : 'Mute Audio'}</span>
+                  </button>
+
+                  {!isSupabaseMode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm('Reset demo data to initial pristine campus state?')) {
+                          setMobileMenuOpen(false);
+                          resetDemoData();
+                          onNavigate('dashboard');
+                        }
+                      }}
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reset Demo Data</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* IT Staff & Persona Switcher Modal (Local Demo Mode Only) */}
       {!isSupabaseMode && showStaffModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 animate-in zoom-in-95 space-y-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 animate-in zoom-in-95 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm">

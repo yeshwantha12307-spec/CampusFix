@@ -863,7 +863,7 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
       {/* MODAL 1: Update Status */}
       {showStatusModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 animate-in zoom-in-95">
             <h3 className="text-lg font-bold text-slate-900 mb-1">
               Update Ticket Status
             </h3>
@@ -932,7 +932,7 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
       {/* MODAL 2: Reassign Department / Staff */}
       {showReassignModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 animate-in zoom-in-95">
             <h3 className="text-lg font-bold text-slate-900 mb-1">
               Reassign Complaint #{complaint.id}
             </h3>
@@ -1016,7 +1016,7 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
       {/* MODAL 3: Override Priority with Mandatory Reason (Section 11) */}
       {showPriorityModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 animate-in zoom-in-95">
             <h3 className="text-lg font-bold text-slate-900 mb-1">
               Override Priority for #{complaint.id}
             </h3>
@@ -1115,7 +1115,7 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
       {/* MARK RESOLVED & UPLOAD PROOF MODAL */}
       {showCompleteModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95 space-y-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 animate-in zoom-in-95 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700">

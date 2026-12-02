@@ -246,7 +246,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, init
       {activeTab === 'overview' && (
         <div className="space-y-6">
           {/* Top Operational KPIs (Section 19 Specs) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {/* Total Active */}
             <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-2xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">

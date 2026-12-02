@@ -94,7 +94,7 @@ const AppContent: React.FC = () => {
   const isProtectedPortal = !isStandalonePage;
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 overflow-x-hidden">
       {/* Top Navigation Bar */}
       <Navbar currentView={currentView} onNavigate={handleNavigate} />
 
@@ -116,7 +116,7 @@ const AppContent: React.FC = () => {
           <LoginPage onNavigate={handleNavigate} />
         </main>
       ) : (
-        <div className="flex-1 flex max-w-7xl w-full mx-auto pb-20 md:pb-0">
+        <div className="flex-1 flex max-w-7xl w-full mx-auto pb-24 md:pb-8">
           {/* Desktop Left Sidebar */}
           <Sidebar currentView={currentView} onNavigate={handleNavigate} />
 
@@ -177,7 +177,7 @@ const AppContent: React.FC = () => {
 
       {/* Presentation Demo Guide Drawer (Strictly disabled when Supabase Auth mode is active) */}
       {!isSupabaseMode && (
-        <div className="fixed bottom-5 right-5 z-50">
+        <div className="fixed bottom-20 md:bottom-5 right-4 sm:right-5 z-30">
           {!showDemoGuide ? (
             <button
               onClick={() => setShowDemoGuide(true)}
@@ -187,7 +187,7 @@ const AppContent: React.FC = () => {
               <span>Live Presentation Story Guide</span>
             </button>
           ) : (
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl p-5 max-w-sm w-88 animate-in fade-in slide-in-from-bottom-5 text-slate-800">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl p-5 max-w-sm w-[min(22rem,calc(100vw-2rem))] max-h-[75vh] overflow-y-auto animate-in fade-in slide-in-from-bottom-5 text-slate-800">
               <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <div className="p-1.5 rounded-lg bg-blue-100 text-blue-700">
