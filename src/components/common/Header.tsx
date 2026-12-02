@@ -177,8 +177,8 @@ export const Header: React.FC = () => {
   return (
     <>
       {/* Compact Single-Row Top Utility Bar */}
-      <header className="sticky top-0 z-40 h-14 backdrop-blur-md bg-white/85 border-b border-slate-200/70 shadow-2xs">
-        <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="sticky top-0 z-40 h-14 lg:h-16 backdrop-blur-md bg-white/85 border-b border-slate-200/70 shadow-2xs">
+        <div className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto h-full px-3.5 sm:px-6 lg:px-8 2xl:px-12 flex items-center justify-between gap-2 sm:gap-3 lg:gap-4">
           {/* Left: Side Navigation Toggle + Compact MAMCET Crest & Brand */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
@@ -189,7 +189,7 @@ export const Header: React.FC = () => {
               }}
               aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={drawerOpen}
-              className="inline-flex items-center justify-center p-2 rounded-lg text-[#0B1B3D] hover:bg-[#0B1B3D]/5 active:bg-[#0B1B3D]/10 transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center p-2 min-h-[40px] min-w-[40px] rounded-lg text-[#0B1B3D] hover:bg-[#0B1B3D]/5 active:bg-[#0B1B3D]/10 transition-colors cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -202,21 +202,24 @@ export const Header: React.FC = () => {
               }}
               className="flex items-center gap-2 sm:gap-2.5 min-w-0 group"
             >
-              <div className="relative w-7 h-8 shrink-0 transition-transform duration-200 group-hover:scale-105">
+              <div className="relative w-7 h-8 lg:w-8 lg:h-9 shrink-0 transition-transform duration-200 group-hover:scale-105">
                 <Image
                   src={INSTITUTION.logoUrl}
                   alt="MAMCET Crest"
                   fill
-                  sizes="28px"
+                  sizes="(min-width: 1024px) 32px, 28px"
                   className="object-contain"
                   priority
                 />
               </div>
               <div className="min-w-0">
-                <span className="text-sm sm:text-[15px] font-black tracking-tight text-[#0B1B3D] font-serif whitespace-nowrap block leading-tight">
-                  MAMCET <span className="text-[#A6192E] mx-0.5">•</span> CampusFix
+                <span className="text-sm sm:text-[15px] lg:text-base font-black tracking-tight text-[#0B1B3D] font-serif whitespace-nowrap block leading-tight">
+                  MAMCET
+                  <span className="hidden sm:inline">
+                    <span className="text-[#A6192E] mx-1">•</span>CampusFix
+                  </span>
                 </span>
-                <span className="hidden sm:block text-[10px] font-medium text-slate-500 leading-none whitespace-nowrap">
+                <span className="hidden lg:block text-[10px] font-medium text-slate-500 leading-none whitespace-nowrap mt-0.5">
                   IT Department Portal
                 </span>
               </div>
@@ -224,13 +227,14 @@ export const Header: React.FC = () => {
           </div>
 
           {/* Right: Compact Report Action + Sign In / Account Trigger */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 lg:gap-4 shrink-0">
             <Link
               href="/report"
-              className="inline-flex items-center justify-center gap-1.5 bg-[#A6192E] hover:bg-[#831222] text-white text-xs font-semibold px-3 sm:px-3.5 py-2 rounded-lg shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 bg-[#A6192E] hover:bg-[#831222] text-white text-xs lg:text-sm font-semibold px-3 sm:px-3.5 lg:px-4 py-2 min-h-[40px] rounded-lg shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
             >
-              <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>Report</span>
+              <PlusCircle className="w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0" />
+              <span className="lg:hidden">Report</span>
+              <span className="hidden lg:inline">Report a Problem</span>
             </Link>
 
             {currentUser ? (
@@ -243,12 +247,12 @@ export const Header: React.FC = () => {
                   }}
                   aria-label="Account Menu"
                   aria-expanded={userMenuOpen}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium bg-white/90 hover:bg-slate-100 text-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-300/90 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 text-xs lg:text-sm font-medium bg-white/90 hover:bg-slate-100 text-slate-800 px-2.5 sm:px-3 lg:px-3.5 py-1.5 min-h-[40px] rounded-lg border border-slate-300/90 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span className="w-6 h-6 rounded-full bg-[#0B1B3D] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                     {currentUser.fullName.charAt(0).toUpperCase()}
                   </span>
-                  <span className="hidden sm:inline font-bold text-[#0B1B3D] max-w-[110px] truncate">
+                  <span className="hidden sm:inline font-bold text-[#0B1B3D] max-w-[110px] lg:max-w-[160px] truncate">
                     {currentUser.fullName}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
@@ -295,9 +299,9 @@ export const Header: React.FC = () => {
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-white/90 hover:bg-slate-50 text-[#0B1B3D] px-3 sm:px-3.5 py-2 rounded-lg border border-slate-300/90 shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 text-xs lg:text-sm font-semibold bg-white/90 hover:bg-slate-50 text-[#0B1B3D] px-3 sm:px-3.5 lg:px-4 py-2 min-h-[40px] rounded-lg border border-slate-300/90 shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
               >
-                <LogIn className="w-3.5 h-3.5 text-[#0B1B3D] shrink-0" />
+                <LogIn className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-[#0B1B3D] shrink-0" />
                 <span>Sign In</span>
               </Link>
             )}
@@ -318,7 +322,7 @@ export const Header: React.FC = () => {
       <aside
         aria-label="Primary Sidebar Navigation"
         aria-hidden={!drawerOpen}
-        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[82vw] bg-[#0B1B3D]/95 backdrop-blur-xl text-slate-200 border-r border-white/10 shadow-2xl flex flex-col overflow-x-hidden transition-transform duration-300 ease-out ${
+        className={`fixed inset-y-0 left-0 z-50 w-[82vw] max-w-72 sm:w-80 sm:max-w-none 2xl:w-96 bg-[#0B1B3D]/95 backdrop-blur-xl text-slate-200 border-r border-white/10 shadow-2xl flex flex-col overflow-x-hidden transition-transform duration-300 ease-out ${
           drawerOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
         }`}
       >

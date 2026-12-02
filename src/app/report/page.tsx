@@ -320,7 +320,8 @@ export default function ReportProblemPage() {
     return (
       <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
         <Header />
-        <main className="flex-1 max-w-lg w-full mx-auto px-4 py-16 text-center space-y-6 animate-fade-in">
+        <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-12 sm:py-16">
+          <div className="max-w-lg w-full mx-auto text-center space-y-6 animate-fade-in">
           <div className="w-16 h-16 rounded-full bg-red-50 text-[#A6192E] flex items-center justify-center mx-auto border border-red-200 shadow-sm">
             <ShieldCheck className="w-8 h-8" />
           </div>
@@ -356,6 +357,7 @@ export default function ReportProblemPage() {
             <LogIn className="w-4 h-4" />
             <span>Sign In with @mamcet.com Email</span>
           </Link>
+          </div>
         </main>
         <Footer />
       </div>
@@ -366,7 +368,8 @@ export default function ReportProblemPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 sm:pb-8">
+      <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-8">
+        <div className="max-w-4xl w-full mx-auto">
         
         {/* Wizard Header */}
         <div className="mb-5">
@@ -461,7 +464,7 @@ export default function ReportProblemPage() {
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
                 1. Select Floor
               </label>
-              <div className="grid grid-cols-2 gap-3 max-w-md">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
                 <button
                   type="button"
                   onClick={() => {
@@ -694,7 +697,7 @@ export default function ReportProblemPage() {
                 </div>
 
                 {/* Navigation */}
-                <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+                <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setStep(1)}
@@ -814,7 +817,7 @@ export default function ReportProblemPage() {
             )}
 
             {/* Navigation */}
-            <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+            <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => (availableAssets.length > 0 ? setStep(2) : setStep(1))}
@@ -942,7 +945,7 @@ export default function ReportProblemPage() {
             </div>
 
             {/* Navigation */}
-            <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+            <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setStep(3)}
@@ -1061,7 +1064,7 @@ export default function ReportProblemPage() {
                     <SeverityBadge severity={overrideSeverity || aiResult.suggestedSeverity} />
                   </div>
 
-                  <div className="grid grid-cols-4 gap-2 pt-1 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
                     {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as SeverityLevel[]).map((sev) => (
                       <button
                         key={sev}
@@ -1102,7 +1105,7 @@ export default function ReportProblemPage() {
                 </div>
 
                 {/* Navigation */}
-                <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+                <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setStep(4)}
@@ -1213,6 +1216,7 @@ export default function ReportProblemPage() {
           </div>
         )}
 
+        </div>
       </main>
 
       <Footer />

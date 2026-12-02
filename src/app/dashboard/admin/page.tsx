@@ -496,7 +496,7 @@ export default function AdminControlCenterPage() {
 
       <aside
         aria-hidden={!mobileSidebarOpen}
-        className={`fixed inset-y-0 left-0 z-50 lg:hidden flex flex-col w-72 max-w-[82vw] bg-[#0B1B3D]/95 backdrop-blur-xl text-slate-300 border-r border-white/10 shadow-2xl overflow-x-hidden transition-transform duration-300 ease-out ${
+        className={`fixed inset-y-0 left-0 z-50 lg:hidden flex flex-col w-[82vw] max-w-72 sm:w-80 sm:max-w-none 2xl:w-96 bg-[#0B1B3D]/95 backdrop-blur-xl text-slate-300 border-r border-white/10 shadow-2xl overflow-x-hidden transition-transform duration-300 ease-out ${
           mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
         }`}
       >
@@ -642,7 +642,7 @@ export default function AdminControlCenterPage() {
           </div>
         )}
 
-        <main className="p-4 sm:p-8 space-y-6 flex-1">
+        <main className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-8 space-y-6 flex-1">
           
           {/* ======================================================================= */}
           {/* TAB 1: OPERATIONAL DASHBOARD                                           */}
@@ -1663,7 +1663,7 @@ export default function AdminControlCenterPage() {
       {/* ========================================================================= */}
       {selectedTicketForAssign && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-[calc(100vw-2rem)] sm:max-w-lg lg:max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <span className="text-[10px] font-bold text-[#A6192E] uppercase font-mono">
@@ -1719,7 +1719,7 @@ export default function AdminControlCenterPage() {
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
                   Urgency / Severity Override
                 </label>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as SeverityLevel[]).map((sev) => (
                     <button
                       key={sev}
@@ -1762,7 +1762,7 @@ export default function AdminControlCenterPage() {
       {/* ========================================================================= */}
       {isAddAssetModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-[calc(100vw-2rem)] sm:max-w-lg lg:max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <span className="text-[10px] font-bold text-[#A6192E] uppercase tracking-wider">

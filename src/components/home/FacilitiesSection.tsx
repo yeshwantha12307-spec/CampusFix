@@ -58,7 +58,7 @@ export const FacilitiesSection: React.FC = () => {
 
   return (
     <section id="facilities" className="py-16 bg-slate-50 border-b border-slate-200 scroll-mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-8">
+      <div className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
         
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-12">
@@ -69,7 +69,7 @@ export const FacilitiesSection: React.FC = () => {
             IT Department Facilities
           </h2>
           <div className="w-16 h-1 bg-[#A6192E] mx-auto my-3"></div>
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+          <p className="text-sm sm:text-base 2xl:text-lg text-slate-600 leading-relaxed">
             The IT Department block is systematically configured with academic, computing, and utility zones. 
             All facilities are covered under the CampusFix AI operational resolution system.
           </p>

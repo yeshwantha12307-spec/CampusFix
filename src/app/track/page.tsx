@@ -71,7 +71,7 @@ export default function TrackReportPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-10 space-y-8">
+      <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 sm:py-10 space-y-8">
         
         {/* Header */}
         <div className="text-center max-w-2xl mx-auto space-y-2">
@@ -88,7 +88,7 @@ export default function TrackReportPage() {
 
         {/* Search Bar */}
         <div className="max-w-xl mx-auto">
-          <form onSubmit={handleSearch} className="flex gap-2">
+          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2.5 sm:gap-2">
             <div className="relative flex-1">
               <Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-400" />
               <input
@@ -101,7 +101,7 @@ export default function TrackReportPage() {
             </div>
             <button
               type="submit"
-              className="bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs px-5 py-3 rounded-lg shadow-sm transition-colors"
+              className="w-full sm:w-auto min-h-[42px] bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs px-5 py-3 rounded-lg shadow-sm transition-colors shrink-0"
             >
               Search
             </button>

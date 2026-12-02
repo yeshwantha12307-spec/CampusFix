@@ -9,7 +9,7 @@ import { BookOpen, Cpu, GitBranch, Network, ShieldCheck, Terminal, Wrench } from
 export const DepartmentSection: React.FC = () => {
   return (
     <section id="it-department" className="py-16 bg-white border-b border-slate-200 scroll-mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-8">
+      <div className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
         
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-12">
@@ -20,7 +20,7 @@ export const DepartmentSection: React.FC = () => {
             Department of Information Technology
           </h2>
           <div className="w-16 h-1 bg-[#A6192E] mx-auto my-3"></div>
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+          <p className="text-sm sm:text-base 2xl:text-lg text-slate-600 leading-relaxed">
             The Department of Information Technology at M.A.M. College of Engineering & Technology provides a 
             rigorous educational ecosystem fostering engineering expertise, software craftsmanship, and 
             technological research grounded in practical industry requirements.

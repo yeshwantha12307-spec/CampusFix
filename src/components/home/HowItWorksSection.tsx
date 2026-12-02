@@ -57,7 +57,7 @@ export const HowItWorksSection: React.FC = () => {
 
   return (
     <section id="how-it-works" className="py-16 bg-white border-b border-slate-200 scroll-mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-8">
+      <div className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
         
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-14">
@@ -68,14 +68,14 @@ export const HowItWorksSection: React.FC = () => {
             How The Resolution Process Works
           </h2>
           <div className="w-16 h-1 bg-[#A6192E] mx-auto my-3"></div>
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+          <p className="text-sm sm:text-base 2xl:text-lg text-slate-600 leading-relaxed">
             A transparent 5-stage lifecycle ensuring every issue in the MAMCET IT Department is tracked, 
             intelligently routed, and verified before official closure.
           </p>
         </div>
 
         {/* 5-Step Process Timeline */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 relative">
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 relative">
           {steps.map((s, idx) => {
             const Icon = s.icon;
             return (

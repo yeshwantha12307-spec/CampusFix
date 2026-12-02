@@ -12,7 +12,7 @@ import { ArrowRight, ShieldCheck, Wrench } from 'lucide-react';
 export const HeroSection: React.FC = () => {
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-white via-slate-50 to-slate-100 border-b border-slate-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
+      <div className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-10 sm:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           
           {/* Left Column: Institutional Dominance (85%) */}
@@ -25,7 +25,7 @@ export const HeroSection: React.FC = () => {
 
             {/* Official Titles & Motto */}
             <div className="space-y-3">
-              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-[#0B1B3D] font-serif leading-[1.15]">
+              <h1 className="text-2xl sm:text-4xl lg:text-5xl 2xl:text-6xl font-black uppercase tracking-tight text-[#0B1B3D] font-serif leading-[1.15]">
                 M.A.M. College of Engineering & Technology
               </h1>
               <p className="text-lg sm:text-xl font-extrabold text-[#A6192E] tracking-tight uppercase">
@@ -39,7 +39,7 @@ export const HeroSection: React.FC = () => {
             </div>
 
             {/* Purpose & Scope Statement */}
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+            <p className="text-sm sm:text-base 2xl:text-lg text-slate-600 leading-relaxed max-w-2xl">
               Welcome to the official institutional service portal for the MAMCET IT Department. 
               Designed for structured reporting, automated department routing, and verified resolution of classroom, 
               computing laboratory, and campus infrastructure maintenance issues.
@@ -49,7 +49,7 @@ export const HeroSection: React.FC = () => {
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
               <Link
                 href="/report"
-                className="inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-sm sm:text-base px-6 py-3.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+                className="w-full sm:w-auto inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-sm sm:text-base px-6 py-3.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
               >
                 <span>REPORT A PROBLEM</span>
                 <ArrowRight className="w-4 h-4 ml-2" />
@@ -57,14 +57,14 @@ export const HeroSection: React.FC = () => {
 
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center bg-[#0B1B3D] hover:bg-[#162B57] text-white font-semibold text-sm sm:text-base px-6 py-3.5 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 active:scale-[0.98]"
+                className="w-full sm:w-auto inline-flex items-center justify-center bg-[#0B1B3D] hover:bg-[#162B57] text-white font-semibold text-sm sm:text-base px-6 py-3.5 rounded-lg shadow-sm hover:shadow-md transition-all duration-200 active:scale-[0.98]"
               >
                 <span>LOGIN / MY REPORTS</span>
               </Link>
 
               <Link
                 href="/track"
-                className="inline-flex items-center justify-center bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-sm sm:text-base px-5 py-3.5 rounded-lg transition-all duration-200 active:scale-[0.98]"
+                className="w-full sm:w-auto inline-flex items-center justify-center bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-sm sm:text-base px-5 py-3.5 rounded-lg transition-all duration-200 active:scale-[0.98]"
               >
                 <span>Track Ticket</span>
               </Link>

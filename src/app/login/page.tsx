@@ -212,7 +212,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 py-4 sm:py-6 px-4 sm:px-8 flex items-center justify-center">
+      <main className="flex-1 py-4 sm:py-6 px-4 sm:px-6 lg:px-8 2xl:px-12 flex items-center justify-center">
         <div className="w-full max-w-md bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/80 shadow-xl overflow-hidden animate-fade-in-up">
           
           {/* Institutional Card Header */}

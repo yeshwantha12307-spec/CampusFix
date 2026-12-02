@@ -122,7 +122,7 @@ export default function TicketDetailPage() {
     return (
       <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
         <Header />
-        <main className="flex-1 max-w-4xl mx-auto px-4 py-16 text-center">
+        <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-16 text-center">
           <ShieldAlert className="w-12 h-12 text-[#A6192E] mx-auto mb-3" />
           <h2 className="text-xl font-bold text-[#0B1B3D]">Access Restricted</h2>
           <p className="text-xs text-slate-500 mt-1 mb-6">
@@ -141,7 +141,7 @@ export default function TicketDetailPage() {
     return (
       <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
         <Header />
-        <main className="flex-1 max-w-4xl mx-auto px-4 py-16 text-center">
+        <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-16 text-center">
           <AlertCircle className="w-12 h-12 text-slate-400 mx-auto mb-3" />
           <h2 className="text-xl font-bold text-[#0B1B3D]">Ticket Not Found</h2>
           <p className="text-xs text-slate-500 mt-1 mb-6">
@@ -366,10 +366,10 @@ export default function TicketDetailPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-8 py-8 space-y-6">
+      <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-8 space-y-6">
         
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <div className="flex items-center space-x-2">
             <Link href="/dashboard" className="hover:text-[#0B1B3D]">
               Dashboard
@@ -661,7 +661,7 @@ export default function TicketDetailPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
                 <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
                   <span className="text-slate-400 block text-[10px] font-bold uppercase">
                     AI Suggested Urgency

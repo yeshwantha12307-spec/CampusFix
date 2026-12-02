@@ -85,7 +85,7 @@ export default function UserDashboardPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-8">
+      <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-8 space-y-8">
         
         {/* Profile & Action Header */}
         <div className="bg-white rounded-xl border border-slate-200 shadow-2xs p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -108,7 +108,7 @@ export default function UserDashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             {(currentUser.role === 'IT_ADMIN' || currentUser.role === 'SUPER_ADMIN') && (
               <Link
                 href="/dashboard/admin"
@@ -277,7 +277,7 @@ export default function UserDashboardPage() {
                     <Link
                       key={t.id}
                       href={`/tickets/${t.ticketId}`}
-                      className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 flex items-center justify-between"
+                      className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div>
                         <div className="flex items-center space-x-2">

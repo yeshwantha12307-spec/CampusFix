@@ -12,8 +12,8 @@ import { ShieldCheck, MapPin, Mail, Phone, ExternalLink } from 'lucide-react';
 export const Footer: React.FC = () => {
   return (
     <footer className="bg-[#0B1B3D] text-white border-t-4 border-[#A6192E]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Institutional Brand Column (85% dominance) */}
           <div className="md:col-span-2 space-y-4">
             <div className="flex items-center space-x-3.5">
