@@ -14,7 +14,7 @@ export const PoweredByCampusFix: React.FC = () => {
         {/* Subtle badge */}
         <div className="inline-flex items-center space-x-1.5 bg-white border border-slate-300 px-3 py-1 rounded-full text-xs font-semibold text-slate-700 shadow-2xs mb-3">
           <Cpu className="w-3.5 h-3.5 text-[#A6192E]" />
-          <span>Intelligent Service Layer</span>
+          <span>Service Architecture</span>
         </div>
 
         {/* Required Heading & Text */}
@@ -23,7 +23,7 @@ export const PoweredByCampusFix: React.FC = () => {
         </h3>
         
         <p className="text-xs sm:text-sm text-slate-600 max-w-2xl mx-auto leading-relaxed">
-          An intelligent campus problem management system designed to help report, route and track problems within the MAMCET IT Department.
+          A structured campus problem management system designed to help report, route, and track maintenance issues within the MAMCET IT Department.
         </p>
 
         {/* 3 Lightweight Pill Indicators */}

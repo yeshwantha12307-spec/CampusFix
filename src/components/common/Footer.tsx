@@ -97,7 +97,7 @@ export const Footer: React.FC = () => {
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 leading-normal">
-                Intelligent campus problem triage & resolution engine. Configured specifically for the MAMCET Information Technology Department block.
+                Campus problem triage and resolution workflow system configured for the MAMCET Information Technology Department block.
               </p>
               <div className="text-[10px] text-slate-400 pt-1 border-t border-slate-800">
                 Rule: Reporter Verification Mandatory Prior to Ticket Closure.

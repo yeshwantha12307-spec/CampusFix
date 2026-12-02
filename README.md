@@ -1,143 +1,100 @@
-# CAMPUSFIX AI — MAMCET IT DEPARTMENT
-### Institutional Problem Reporting & Resolution Management System
-**M.A.M. College of Engineering & Technology (MAMCET)**  
-*Department of Information Technology — Phase 1 Pilot*
+# CampusFix AI — MAMCET IT Department
+
+Institutional campus issue reporting, department routing, and verified resolution system built for **M.A.M. College of Engineering & Technology (MAMCET) — Department of Information Technology**.
 
 > *“Science is about knowing, Engineering is about doing”*
 
 ---
 
-## 🏛️ Project Overview
+## Project Attribution & Links
 
-**CampusFix AI** is an institutional digital campus service custom-engineered for the **Department of Information Technology** at **M.A.M. College of Engineering & Technology (MAMCET)**.
-
-The application follows an **85% MAMCET Institutional Identity / 15% CampusFix AI Service Identity** ratio, presenting as an official college facility service rather than a generic SaaS product.
-
----
-
-## 🚀 Key Architectural Highlights
-
-1. **Official Institutional Identity (85%)**:
-   - Primary Brand Asset: Official MAMCET Crest Logo (`/images/mamcet-logo.png`).
-   - Official Campus Photography: Authentic building entrance and reflection pool photography (`/images/mamcet-campus-reflection.png` and `/images/mamcet-campus-entrance.png`). Zero stock/AI photos.
-   - Color Palette: Deep MAMCET Navy (`#0B1B3D`), MAMCET Crimson Red (`#A6192E`), and crisp academic neutrals.
-   - Opening Animation: 1.8-second sequence (*Logo &rarr; MAMCET &rarr; Dept of IT &rarr; Homepage*).
-
-2. **Mandatory Domain Security**:
-   - Only emails ending in `@mamcet.com` are permitted (validated both client-side and server-side at `/api/auth/validate-domain`).
-   - Public email providers (`@gmail.com`, `@outlook.com`, `@yahoo.com`) are strictly rejected.
-   - Independent user roles: `Student`, `Faculty`, `IT Admin`, `Responsible Staff`, `Technician`, `Super Admin`.
-
-3. **Database-Driven Location & Category Mapping**:
-   - Location Hierarchy: `College` &rarr; `Building` &rarr; `Floor` &rarr; `Area` &rarr; `Location`.
-   - Phase 1 IT Building Coverage:
-     - **Ground Floor**: Labs 1–3, Handwash Area, Boys Restroom, Staircase / Common Area.
-     - **First Floor**: Classrooms 1–3, Staff Room, HOD Room, Drinking Water Point, Handwash Area, Girls Restroom, Staircase / Common Area.
-   - Categories are strictly mapped to location types (e.g. Lab displays Computer/Network/Electrical, Restroom displays Plumbing/Hygiene).
-
-4. **Intelligent Triage & Routing**:
-   - Principle: **Problem Department $\neq$ Responsible Department**.
-   - Example: IT Lab water seepage routes to **Maintenance & Plumbing Team**, not the IT lab staff. Computer issues route to **IT Technical Support**.
-   - Hybrid triage: Rule engine + AI classification + Admin override.
-
-5. **Non-Negotiable Business Rule: Reporter Confirmation**:
-   - A complaint is **NOT** closed when marked resolved by staff.
-   - When staff marks an issue resolved with notes/proof, status becomes `AWAITING REPORTER CONFIRMATION`.
-   - **Only the original reporter** can verify the fix:
-     - `[ I'M SATISFIED ]` &rarr; Status becomes `CLOSED` (Reporter Confirmation = `CONFIRMED`).
-     - `[ STILL NOT RESOLVED ]` &rarr; Status becomes `REOPENED` with reporter feedback for administrative re-review.
-   - Neither Admins nor Technicians can bypass reporter verification.
-
-6. **Relational Database Architecture**:
-   - Complete PostgreSQL / Supabase SQL schema provided in `supabase/schema.sql`.
+- **Team Project:** Collaborative project built with **Team FLOW MAKERS** (**SIH ID: 187217**) — **Lead Full Stack Developer** (not a solo project)
+- **Live Site:** https://campus-fix-woad.vercel.app/
+- **Repository:** https://github.com/yeshwantha12307-spec/CampusFix
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-- **Framework**: Next.js 16 (App Router, Turbopack)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **Icons**: Lucide React
-- **Database**: PostgreSQL / Supabase Schema (`supabase/schema.sql`)
-- **Backend API Routes**: Server-side domain validation and reporter confirmation enforcement
-
----
-
-## 📦 Getting Started
-
-### Prerequisites
-- Node.js 18+ (tested on Node v24)
-- npm or pnpm
-
-### Installation
-```bash
-git clone https://github.com/kavisri005/CampusFix.git
-cd CampusFix
-npm install
-```
-
-### Running Locally
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+- **Framework:** Next.js 16 (App Router) & React 19
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS v4 (MAMCET Navy `#0B1B3D` & Crimson `#A6192E`)
+- **Icons:** Lucide React
+- **Database Schema:** PostgreSQL / Supabase (`supabase/schema.sql`)
 
 ---
 
-## 🧪 Evaluator Demo Personas (@mamcet.com)
+## Core Architecture & Features
 
-The application includes a 1-click persona switcher in the header for instant evaluation:
-- `student.demo@mamcet.com` (Student)
-- `faculty.demo@mamcet.com` (Faculty Member)
-- `itadmin@mamcet.com` (IT Department Administrator)
-- `technician.demo@mamcet.com` (Lab Hardware/Network Technician)
-- `maintenance.staff@mamcet.com` (Facilities Maintenance / Plumbing Staff)
-- `superadmin@mamcet.com` (Super Admin)
+1. **Compact Header & Slide-Out Sidebar Navigation:**
+   - Single-row `h-14` frosted header (`MAMCET • CampusFix` lockup, side navigation toggle button, `Report` action, and `Sign In` / account menu).
+   - Smooth slide-out left navigation drawer (`Home`, `IT Department`, `Facilities`, `How It Works`, `Track Report`, plus role-gated portal routes) with frosted backdrop overlay, `Escape` key closing, and zero horizontal overflow on mobile.
+2. **Institutional Domain Security (`@mamcet.com`):**
+   - Registration and sign-in validate official `@mamcet.com` email addresses client-side and via server API routes (`/api/auth/validate-domain`, `/api/auth/register`, `/api/auth/login`).
+   - Supports role-based dashboards for `STUDENT`, `FACULTY`, `RESPONSIBLE_STAFF`, `TECHNICIAN`, `IT_ADMIN`, and `SUPER_ADMIN`.
+3. **Structured Location & Category Triage:**
+   - Location hierarchy covering the IT Block (`Ground Floor`: Labs 1–3, Handwash Area, Boys Restroom, Staircase; `First Floor`: Classrooms 1–3, Staff Room, HOD Room, Drinking Water Point, Handwash Area, Girls Restroom, Staircase).
+   - Routing follows `Problem Department ≠ Responsible Department` rules so infrastructure issues dispatch to the responsible technical or maintenance team.
+4. **Reporter Confirmation Workflow:**
+   - Tickets transition through `SUBMITTED` → `IN_PROGRESS` → `AWAITING_CONFIRMATION` → `CLOSED` (or `REOPENED` with feedback).
+   - Only the original reporter can confirm final issue closure (`/api/tickets/confirm`).
 
 ---
 
-## 📂 Project Directory Structure
+## Project Directory Structure
 
 ```text
 ├── public/
 │   └── images/
 │       ├── mamcet-logo.png               # Official MAMCET Crest Logo
-│       ├── mamcet-campus-reflection.png  # Authentic College Photo (Hero)
-│       └── mamcet-campus-entrance.png    # Authentic Portico Photo
+│       ├── mamcet-campus-reflection.png  # MAMCET Campus Photograph
+│       └── mamcet-campus-entrance.png    # MAMCET Entrance Photograph
 ├── src/
 │   ├── app/
-│   │   ├── api/
-│   │   │   ├── auth/validate-domain/     # Server-side @mamcet.com enforcement
-│   │   │   └── tickets/confirm/          # Server-side reporter confirmation check
-│   │   ├── dashboard/
-│   │   │   ├── page.tsx                  # Student/Faculty Dashboard
-│   │   │   ├── admin/page.tsx            # Admin Control Center (KPIs, dispatch, audit)
-│   │   │   └── staff/page.tsx            # Staff & Technician Workspace
-│   │   ├── login/page.tsx                # Institutional Authentication Portal
-│   │   ├── report/page.tsx               # 5-step Mobile-First Reporting Wizard
-│   │   ├── tickets/[id]/page.tsx         # Ticket detail & Reporter Confirmation UI
+│   │   ├── api/                          # Auth, storage, ticket & admin API routes
+│   │   ├── dashboard/                    # Student/Faculty, Staff & Admin dashboards
+│   │   ├── login/page.tsx                # @mamcet.com Institutional Auth Portal
+│   │   ├── report/page.tsx               # Multi-step Problem Reporting Wizard
+│   │   ├── tickets/[id]/page.tsx         # Ticket Detail & Reporter Confirmation UI
 │   │   ├── track/page.tsx                # Ticket Search & Tracking Portal
+│   │   ├── globals.css                   # MAMCET Navy & Crimson styling tokens
 │   │   ├── layout.tsx                    # Root layout & MAMCET metadata
-│   │   └── page.tsx                      # Public MAMCET IT Department Homepage
+│   │   └── page.tsx                      # MAMCET IT Department Homepage
 │   ├── components/
-│   │   ├── common/                       # Header, Footer, IntroAnimation
-│   │   ├── home/                         # HeroSection, Facilities, HowItWorks, etc.
+│   │   ├── common/                       # Compact Header + Slide-Out Drawer, Footer, Intro
+│   │   ├── home/                         # Hero, Department, Facilities & Workflow sections
 │   │   └── ui/                           # StatusBadge, SeverityBadge
-│   ├── lib/
-│   │   ├── ai.ts                         # Hybrid triage & routing engine
-│   │   ├── auth.ts                       # RBAC & @mamcet.com domain validator
-│   │   ├── constants.ts                  # MAMCET constants & seed data
-│   │   └── db.ts                         # Relational service & analytics calculator
-│   └── types/
-│       └── index.ts                      # Core TypeScript definitions & enums
+│   ├── lib/                              # Triage rules, RBAC helpers, DB & session utilities
+│   └── types/                            # Core TypeScript domain models
 └── supabase/
-    └── schema.sql                        # Production PostgreSQL / Supabase Schema
+    └── schema.sql                        # PostgreSQL / Supabase relational schema
 ```
 
 ---
 
-## 📄 License & Attribution
+## Local Setup & Verification
 
-Official software developed for **M.A.M. College of Engineering & Technology (MAMCET)**, Trichy.  
-All brand assets, crest logo, and campus photographs are property of MAMCET.
+### Prerequisites
+- Node.js 18+ and npm
+
+### Install & Run
+```bash
+git clone https://github.com/yeshwantha12307-spec/CampusFix.git
+cd CampusFix
+npm install
+npm run dev
+```
+
+Open http://localhost:3000 in your browser.
+
+### Type Check & Production Build
+```bash
+npx tsc --noEmit
+npm run build
+```
+
+---
+
+## Attribution
+
+Developed with **Team FLOW MAKERS (SIH ID: 187217)** for **M.A.M. College of Engineering & Technology (MAMCET)**, Tiruchirappalli. Institutional crest and campus photographs belong to MAMCET.

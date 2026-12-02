@@ -21,7 +21,7 @@ export default function RootLayout({
       <head>
         <link rel="icon" href="/images/mamcet-logo.png" />
       </head>
-      <body className="min-h-full flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+      <body className="min-h-full flex flex-col bg-[#F8FAFC] text-[#0F172A] overflow-x-hidden">
         {children}
       </body>
     </html>

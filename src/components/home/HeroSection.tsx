@@ -41,8 +41,8 @@ export const HeroSection: React.FC = () => {
             {/* Purpose & Scope Statement */}
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
               Welcome to the official institutional service portal for the MAMCET IT Department. 
-              Designed to ensure rapid reporting, intelligent routing, and verified resolution of classroom, 
-              computing laboratory, and infrastructural maintenance requirements.
+              Designed for structured reporting, automated department routing, and verified resolution of classroom, 
+              computing laboratory, and campus infrastructure maintenance issues.
             </p>
 
             {/* Dual CTAs & Subtle CampusFix AI tag */}
@@ -125,7 +125,7 @@ export const HeroSection: React.FC = () => {
               <div className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex items-center space-x-2.5">
                 <Wrench className="w-5 h-5 text-[#A6192E] shrink-0" />
                 <div>
-                  <div className="font-bold text-slate-800">Intelligent Triage</div>
+                  <div className="font-bold text-slate-800">Automated Triage</div>
                   <div className="text-[11px] text-slate-500">Problem Dept ≠ Responsible Team rules</div>
                 </div>
               </div>

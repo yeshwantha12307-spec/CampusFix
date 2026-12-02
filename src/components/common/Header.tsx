@@ -1,23 +1,31 @@
 // ==============================================================================
-// CAMPUSFIX AI — INSTITUTIONAL HEADER COMPONENT
+// CAMPUSFIX AI — COMPACT INSTITUTIONAL HEADER & SLIDE-OUT SIDEBAR DRAWER
 // M.A.M. College of Engineering & Technology (MAMCET) - Department of IT
 // Clean Production Authentication — No Mock Personas
 // ==============================================================================
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Building2,
   ChevronDown,
+  ChevronRight,
+  Cpu,
+  GitBranch,
+  Home,
   LayoutDashboard,
-  LogOut,
   LogIn,
+  LogOut,
   Menu,
   PlusCircle,
+  Search,
+  Shield,
   User as UserIcon,
+  Wrench,
   X,
 } from 'lucide-react';
 import { INSTITUTION } from '@/lib/constants';
@@ -28,19 +36,56 @@ export const Header: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<UserType | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [activeHash, setActiveHash] = useState<string>('');
 
   useEffect(() => {
-    // Only real authenticated user from session
     setCurrentUser(getStoredUser());
+    if (typeof window !== 'undefined') {
+      setActiveHash(window.location.hash || '');
+    }
 
     const handleStorageChange = () => {
       setCurrentUser(getStoredUser());
     };
+    const handleHashChange = () => {
+      setActiveHash(window.location.hash || '');
+    };
+
     window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener('hashchange', handleHashChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('hashchange', handleHashChange);
+    };
   }, []);
+
+  // Close drawer on Escape key and lock background body scroll while open
+  useEffect(() => {
+    if (!drawerOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDrawerOpen(false);
+      }
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [drawerOpen]);
+
+  // Close drawer cleanly on route path change
+  useEffect(() => {
+    setDrawerOpen(false);
+    setUserMenuOpen(false);
+  }, [pathname]);
 
   const handleSignOut = async () => {
     try {
@@ -51,236 +96,381 @@ export const Header: React.FC = () => {
     setStoredUser(null);
     setCurrentUser(null);
     setUserMenuOpen(false);
+    setDrawerOpen(false);
     router.push('/login');
   };
 
-  const navLinks = [
-    { label: 'Home', href: '/' },
-    { label: 'IT Department', href: '/#it-department' },
-    { label: 'Facilities', href: '/#facilities' },
-    { label: 'How It Works', href: '/#how-it-works' },
-    { label: 'Track Report', href: '/track' },
+  const primaryLinks = [
+    { label: 'Home', href: '/', hash: '', icon: Home },
+    { label: 'IT Department', href: '/#it-department', hash: '#it-department', icon: Building2 },
+    { label: 'Facilities', href: '/#facilities', hash: '#facilities', icon: Cpu },
+    { label: 'How It Works', href: '/#how-it-works', hash: '#how-it-works', icon: GitBranch },
+    { label: 'Track Report', href: '/track', hash: '', icon: Search },
   ];
 
+  const isPrimaryActive = useCallback(
+    (href: string, hash: string) => {
+      if (href === '/') {
+        return pathname === '/' && !activeHash;
+      }
+      if (hash) {
+        return pathname === '/' && activeHash === hash;
+      }
+      return pathname === href || pathname.startsWith(`${href}/`);
+    },
+    [pathname, activeHash]
+  );
+
+  const canAccessStaff = Boolean(
+    currentUser &&
+      (currentUser.role === 'RESPONSIBLE_STAFF' ||
+        currentUser.role === 'TECHNICIAN' ||
+        currentUser.role === 'IT_ADMIN' ||
+        currentUser.role === 'SUPER_ADMIN')
+  );
+
+  const canAccessAdmin = Boolean(
+    currentUser && (currentUser.role === 'IT_ADMIN' || currentUser.role === 'SUPER_ADMIN')
+  );
+
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
-      {/* Top Institutional Identity Banner */}
-      <div className="bg-[#0B1B3D] text-white py-1.5 px-4 sm:px-8 border-b border-slate-800">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between text-xs gap-2">
-          <div className="flex items-center space-x-2">
-            <span className="font-semibold tracking-wider text-slate-200 uppercase">
-              Affiliated to Anna University, Chennai • Approved by AICTE
-            </span>
-          </div>
-          <div className="flex items-center space-x-4 text-slate-300">
-            <span className="hidden sm:inline italic text-slate-400">
-              “{INSTITUTION.tagline}”
-            </span>
-            <span className="bg-[#A6192E] text-white px-2 py-0.5 rounded font-mono font-medium text-[11px]">
-              IT Dept Pilot
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Header Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-2.5 flex items-center justify-between">
-        {/* Institutional Brand Lockup (85% MAMCET Dominant) */}
-        <Link href="/" className="flex items-center space-x-3.5 group">
-          <div className="relative w-12 h-14 shrink-0 transition-transform group-hover:scale-102">
-            <Image
-              src={INSTITUTION.logoUrl}
-              alt="M.A.M. College of Engineering & Technology Official Crest Logo"
-              fill
-              className="object-contain"
-              priority
-            />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[15px] sm:text-base font-black tracking-tight text-[#0B1B3D] uppercase leading-tight font-serif">
-              M.A.M. College of Engineering & Technology
-            </span>
-            <span className="text-xs sm:text-sm font-bold text-[#A6192E] tracking-normal uppercase">
-              Department of Information Technology
-            </span>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-              <span className="text-[11px] font-medium text-slate-500">
-                Official Campus Problem Resolution Portal
-              </span>
-              <span className="text-[11px] text-slate-400 font-medium">|</span>
-              <span className="text-[10px] font-semibold text-[#0B1B3D]/70 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200">
-                Powered by CampusFix AI
-              </span>
-            </div>
-          </div>
-        </Link>
-
-        {/* Desktop Navigation */}
-        <nav className="hidden lg:flex items-center space-x-6 text-sm font-medium text-slate-700">
-          {navLinks.map((link) => (
-            <Link
-              key={link.label}
-              href={link.href}
-              className={`transition-colors hover:text-[#0B1B3D] py-1 ${
-                pathname === link.href
-                  ? 'text-[#0B1B3D] font-bold border-b-2 border-[#A6192E]'
-                  : ''
-              }`}
+    <>
+      {/* Compact Single-Row Top Utility Bar */}
+      <header className="sticky top-0 z-40 h-14 backdrop-blur-md bg-white/85 border-b border-slate-200/70 shadow-2xs">
+        <div className="max-w-7xl mx-auto h-full px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Left: Side Navigation Toggle + Compact MAMCET Crest & Brand */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                setUserMenuOpen(false);
+                setDrawerOpen((prev) => !prev);
+              }}
+              aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={drawerOpen}
+              className="inline-flex items-center justify-center p-2 rounded-lg text-[#0B1B3D] hover:bg-[#0B1B3D]/5 active:bg-[#0B1B3D]/10 transition-colors cursor-pointer shrink-0"
             >
-              {link.label}
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <Link
+              href="/"
+              onClick={() => {
+                setActiveHash('');
+                setDrawerOpen(false);
+              }}
+              className="flex items-center gap-2 sm:gap-2.5 min-w-0 group"
+            >
+              <div className="relative w-7 h-8 shrink-0 transition-transform duration-200 group-hover:scale-105">
+                <Image
+                  src={INSTITUTION.logoUrl}
+                  alt="MAMCET Crest"
+                  fill
+                  sizes="28px"
+                  className="object-contain"
+                  priority
+                />
+              </div>
+              <span className="text-sm sm:text-[15px] font-black tracking-tight text-[#0B1B3D] font-serif whitespace-nowrap">
+                MAMCET <span className="text-[#A6192E] mx-0.5">•</span> CampusFix
+              </span>
             </Link>
-          ))}
-        </nav>
+          </div>
 
-        {/* Actions & User Session */}
-        <div className="hidden sm:flex items-center space-x-3">
-          {/* Primary CTA: Report a Problem */}
-          <Link
-            href="/report"
-            className="inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-md shadow-xs transition-all duration-150 hover:shadow-md"
-          >
-            <PlusCircle className="w-4 h-4 mr-1.5" />
-            Report a Problem
-          </Link>
+          {/* Right: Compact Report Action + Sign In / Account Trigger */}
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/report"
+              className="inline-flex items-center justify-center gap-1.5 bg-[#A6192E] hover:bg-[#831222] text-white text-xs font-semibold px-3 sm:px-3.5 py-2 rounded-lg shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150 whitespace-nowrap shrink-0"
+            >
+              <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>Report</span>
+            </Link>
 
-          {/* User Profile / Real Login State */}
-          {currentUser ? (
-            <div className="relative">
-              <button
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-                className="inline-flex items-center space-x-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-2 rounded-md border border-slate-300 transition-colors"
-              >
-                <UserIcon className="w-3.5 h-3.5 text-slate-600" />
-                <div className="text-left leading-tight max-w-[130px] truncate">
-                  <span className="block font-bold text-[#0B1B3D] truncate">
+            {currentUser ? (
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setUserMenuOpen((prev) => !prev);
+                  }}
+                  aria-label="Account Menu"
+                  aria-expanded={userMenuOpen}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium bg-white/90 hover:bg-slate-100 text-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-300/90 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span className="w-6 h-6 rounded-full bg-[#0B1B3D] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                    {currentUser.fullName.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="hidden sm:inline font-bold text-[#0B1B3D] max-w-[110px] truncate">
                     {currentUser.fullName}
                   </span>
-                  <span className="block text-[10px] text-slate-500 font-semibold uppercase">
-                    {currentUser.role.replace('_', ' ')}
-                  </span>
-                </div>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-              </button>
-
-              {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-xl border border-slate-200 py-2 z-50 text-xs animate-fade-in">
-                  <div className="px-3 py-2 border-b border-slate-100 bg-slate-50">
-                    <div className="font-bold text-[#0B1B3D]">{currentUser.fullName}</div>
-                    <div className="text-slate-600 font-mono text-[11px] truncate">
-                      {currentUser.email}
-                    </div>
-                    <div className="mt-1">
-                      <span className="inline-block bg-[#0B1B3D] text-white text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase">
-                        {currentUser.role.replace('_', ' ')}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="py-1">
-                    <Link
-                      href={getRoleDashboardPath(currentUser.role)}
-                      onClick={() => setUserMenuOpen(false)}
-                      className="flex items-center px-3 py-2 hover:bg-slate-100 text-slate-800 font-medium"
-                    >
-                      <LayoutDashboard className="w-4 h-4 mr-2 text-[#0B1B3D]" />
-                      Go to Dashboard
-                    </Link>
-
-                    <div className="border-t border-slate-100 mt-1 pt-1">
-                      <button
-                        onClick={handleSignOut}
-                        className="w-full text-left px-3 py-1.5 text-rose-700 hover:bg-rose-50 flex items-center"
-                      >
-                        <LogOut className="w-3.5 h-3.5 mr-2" />
-                        Sign Out
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <Link
-              href="/login"
-              className="inline-flex items-center space-x-1.5 text-xs font-semibold bg-white hover:bg-slate-50 text-[#0B1B3D] px-3.5 py-2 rounded-md border border-slate-300 transition-colors"
-            >
-              <LogIn className="w-3.5 h-3.5 text-[#0B1B3D]" />
-              <span>Sign In</span>
-            </Link>
-          )}
-        </div>
-
-        {/* Mobile menu toggle */}
-        <div className="lg:hidden flex items-center space-x-2">
-          <Link
-            href="/report"
-            className="inline-flex items-center bg-[#A6192E] text-white text-xs font-semibold px-3 py-1.5 rounded"
-          >
-            Report
-          </Link>
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-1.5 rounded-md text-slate-700 hover:bg-slate-100"
-            aria-label="Toggle navigation"
-          >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-3">
-          <div className="flex flex-col space-y-2 text-sm font-medium text-slate-700">
-            {navLinks.map((link) => (
-              <Link
-                key={link.label}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1.5 border-b border-slate-100 hover:text-[#0B1B3D]"
-              >
-                {link.label}
-              </Link>
-            ))}
-            {currentUser && (
-              <Link
-                href={getRoleDashboardPath(currentUser.role)}
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1.5 text-[#0B1B3D] font-bold"
-              >
-                My Reports & Dashboard
-              </Link>
-            )}
-          </div>
-
-          <div className="pt-2 border-t border-slate-100">
-            {currentUser ? (
-              <div className="flex items-center justify-between text-xs">
-                <div>
-                  <div className="font-bold text-[#0B1B3D]">{currentUser.fullName}</div>
-                  <div className="text-[10px] text-slate-500 font-mono">{currentUser.email}</div>
-                </div>
-                <button
-                  onClick={handleSignOut}
-                  className="text-rose-700 font-bold hover:underline"
-                >
-                  Sign Out
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                 </button>
+
+                {userMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] bg-white/95 backdrop-blur-md rounded-xl shadow-xl border border-slate-200 py-2 z-50 text-xs animate-fade-in">
+                    <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/80">
+                      <div className="font-bold text-[#0B1B3D] truncate">{currentUser.fullName}</div>
+                      <div className="text-slate-600 font-mono text-[11px] truncate mt-0.5">
+                        {currentUser.email}
+                      </div>
+                      <div className="mt-1.5">
+                        <span className="inline-block bg-[#0B1B3D] text-white text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase">
+                          {currentUser.role.replace('_', ' ')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="py-1">
+                      <Link
+                        href={getRoleDashboardPath(currentUser.role)}
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center px-3.5 py-2 hover:bg-slate-100 text-slate-800 font-medium transition-colors"
+                      >
+                        <LayoutDashboard className="w-4 h-4 mr-2 text-[#0B1B3D] shrink-0" />
+                        <span>Go to Dashboard</span>
+                      </Link>
+
+                      <div className="border-t border-slate-100 mt-1 pt-1">
+                        <button
+                          type="button"
+                          onClick={handleSignOut}
+                          className="w-full text-left px-3.5 py-2 text-rose-700 hover:bg-rose-50 flex items-center font-medium transition-colors cursor-pointer"
+                        >
+                          <LogOut className="w-3.5 h-3.5 mr-2 shrink-0" />
+                          <span>Sign Out</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <Link
                 href="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full inline-flex items-center justify-center bg-[#0B1B3D] text-white font-bold text-xs py-2.5 rounded-md"
+                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-white/90 hover:bg-slate-50 text-[#0B1B3D] px-3 sm:px-3.5 py-2 rounded-lg border border-slate-300/90 shadow-2xs hover:shadow-xs transition-all whitespace-nowrap shrink-0"
               >
-                <LogIn className="w-3.5 h-3.5 mr-1.5" />
-                <span>Sign In to MAMCET Portal</span>
+                <LogIn className="w-3.5 h-3.5 text-[#0B1B3D] shrink-0" />
+                <span>Sign In</span>
               </Link>
             )}
           </div>
         </div>
+      </header>
+
+      {/* Subtle Floating Edge Trigger on Desktop & Tablet When Drawer Is Closed */}
+      {!drawerOpen && (
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          aria-label="Open quick navigation sidebar"
+          title="Open Sidebar Menu"
+          className="hidden md:flex fixed left-0 top-1/2 -translate-y-1/2 z-40 items-center justify-center bg-[#0B1B3D]/90 hover:bg-[#A6192E] text-white backdrop-blur-md border border-l-0 border-white/15 rounded-r-xl px-1.5 py-3 shadow-lg transition-all duration-200 hover:pl-2.5 cursor-pointer"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
       )}
-    </header>
+
+      {/* Frosted Backdrop Overlay */}
+      <div
+        onClick={() => setDrawerOpen(false)}
+        aria-hidden="true"
+        className={`fixed inset-0 z-50 backdrop-blur-sm bg-slate-950/40 transition-opacity duration-300 ease-out ${
+          drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      />
+
+      {/* Smooth Slide-Out Left Navigation Sidebar Drawer */}
+      <aside
+        aria-label="Primary Sidebar Navigation"
+        aria-hidden={!drawerOpen}
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[82vw] bg-[#0B1B3D]/95 backdrop-blur-xl text-slate-200 border-r border-white/10 shadow-2xl flex flex-col overflow-x-hidden transition-transform duration-300 ease-out ${
+          drawerOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
+        }`}
+      >
+        {/* Drawer Institutional Crest Header */}
+        <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+          <Link
+            href="/"
+            onClick={() => {
+              setActiveHash('');
+              setDrawerOpen(false);
+            }}
+            className="flex items-center gap-2.5 min-w-0"
+          >
+            <div className="relative w-8 h-9 shrink-0 bg-white/10 p-1 rounded-lg border border-white/15">
+              <Image
+                src={INSTITUTION.logoUrl}
+                alt="MAMCET Crest"
+                fill
+                sizes="32px"
+                className="object-contain"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-white uppercase tracking-tight font-serif truncate">
+                MAMCET
+              </div>
+              <div className="text-[11px] font-bold text-red-300 truncate">
+                IT Dept • CampusFix
+              </div>
+            </div>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Close navigation menu"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Navigation Sections */}
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-5">
+          {/* Primary Campus Navigation */}
+          <div>
+            <div className="px-3 mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
+              Navigation
+            </div>
+            <div className="space-y-1">
+              {primaryLinks.map((link) => {
+                const Icon = link.icon;
+                const active = isPrimaryActive(link.href, link.hash);
+                return (
+                  <Link
+                    key={link.label}
+                    href={link.href}
+                    onClick={() => {
+                      setActiveHash(link.hash);
+                      setDrawerOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                      active
+                        ? 'bg-[#A6192E] text-white shadow-sm'
+                        : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-300'}`} />
+                    <span className="truncate whitespace-nowrap">{link.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Role-Gated Portal Routes */}
+          <div>
+            <div className="px-3 mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
+              Portal Access
+            </div>
+            <div className="space-y-1">
+              <Link
+                href="/report"
+                onClick={() => setDrawerOpen(false)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                  pathname.startsWith('/report')
+                    ? 'bg-[#A6192E] text-white shadow-sm'
+                    : 'bg-white/5 text-red-200 hover:bg-[#A6192E]/85 hover:text-white border border-white/10'
+                }`}
+              >
+                <PlusCircle className="w-4 h-4 shrink-0" />
+                <span className="truncate whitespace-nowrap">Report a Problem</span>
+              </Link>
+
+              {currentUser && (
+                <Link
+                  href="/dashboard"
+                  onClick={() => setDrawerOpen(false)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                    pathname === '/dashboard'
+                      ? 'bg-[#A6192E] text-white shadow-sm'
+                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <LayoutDashboard className="w-4 h-4 shrink-0 text-slate-300" />
+                  <span className="truncate whitespace-nowrap">My Reports &amp; Dashboard</span>
+                </Link>
+              )}
+
+              {canAccessStaff && (
+                <Link
+                  href="/dashboard/staff"
+                  onClick={() => setDrawerOpen(false)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                    pathname.startsWith('/dashboard/staff')
+                      ? 'bg-[#A6192E] text-white shadow-sm'
+                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Wrench className="w-4 h-4 shrink-0 text-slate-300" />
+                  <span className="truncate whitespace-nowrap">Staff Workspace</span>
+                </Link>
+              )}
+
+              {canAccessAdmin && (
+                <Link
+                  href="/dashboard/admin"
+                  onClick={() => setDrawerOpen(false)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                    pathname.startsWith('/dashboard/admin')
+                      ? 'bg-[#A6192E] text-white shadow-sm'
+                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Shield className="w-4 h-4 shrink-0 text-slate-300" />
+                  <span className="truncate whitespace-nowrap">Admin Control Center</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </nav>
+
+        {/* Drawer Account Footer */}
+        <div className="p-3.5 border-t border-white/10 bg-[#071228]/80 shrink-0 space-y-2.5">
+          {currentUser ? (
+            <>
+              <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-[#A6192E] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  <UserIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-white truncate">{currentUser.fullName}</div>
+                  <div className="text-[10px] text-slate-300 font-mono truncate">{currentUser.email}</div>
+                  <span className="inline-block mt-0.5 text-[9px] font-bold uppercase tracking-wider text-red-200">
+                    {currentUser.role.replace('_', ' ')}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold text-rose-200 bg-rose-950/50 hover:bg-rose-900/70 border border-rose-800/60 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span>Sign Out</span>
+              </button>
+            </>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-[11px] text-slate-300 leading-snug">
+                Sign in with your verified <span className="font-mono text-white">@{INSTITUTION.domain}</span> account to manage reports.
+              </p>
+              <Link
+                href="/login"
+                onClick={() => setDrawerOpen(false)}
+                className="w-full inline-flex items-center justify-center gap-1.5 bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs py-2.5 px-3 rounded-lg shadow-sm transition-colors"
+              >
+                <LogIn className="w-3.5 h-3.5 shrink-0" />
+                <span>Sign In to Portal</span>
+              </Link>
+            </div>
+          )}
+        </div>
+      </aside>
+    </>
   );
 };
