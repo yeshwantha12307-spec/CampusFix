@@ -87,8 +87,8 @@ export const IntroAnimation: React.FC = () => {
           <h1 className="text-lg sm:text-xl font-black uppercase tracking-wider font-serif text-white">
             M.A.M. College of Engineering & Technology
           </h1>
-          <p className="text-xs text-slate-300 italic mt-0.5">
-            “{INSTITUTION.tagline}”
+          <p className="text-xs text-slate-300 mt-0.5">
+            Siruganur, Tiruchirappalli • Tamil Nadu
           </p>
         </div>
 
@@ -102,7 +102,7 @@ export const IntroAnimation: React.FC = () => {
             Department of Information Technology
           </p>
           <p className="text-[11px] text-slate-400 mt-1 font-mono">
-            Campus Problem Management Service • Powered by CampusFix AI
+            CampusFix Issue Reporting &amp; Resolution System
           </p>
         </div>
 

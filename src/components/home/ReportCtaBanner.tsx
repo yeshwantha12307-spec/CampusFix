@@ -27,7 +27,7 @@ export const ReportCtaBanner: React.FC = () => {
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             href="/report"
-            className="inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-sm px-6 py-3.5 rounded-lg shadow-lg transition-transform hover:-translate-y-0.5"
+            className="inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-sm px-6 py-3.5 rounded-lg shadow-lg transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
           >
             <PlusCircle className="w-4 h-4 mr-2" />
             <span>REPORT A PROBLEM NOW</span>
@@ -35,7 +35,7 @@ export const ReportCtaBanner: React.FC = () => {
 
           <Link
             href="/track"
-            className="inline-flex items-center justify-center bg-white/10 hover:bg-white/20 text-white font-semibold text-sm px-5 py-3.5 rounded-lg border border-white/20 transition-colors"
+            className="inline-flex items-center justify-center bg-white/10 hover:bg-white/20 text-white font-semibold text-sm px-5 py-3.5 rounded-lg border border-white/20 transition-all duration-200 active:scale-[0.98]"
           >
             <Search className="w-4 h-4 mr-2" />
             <span>Track Existing Ticket</span>

@@ -131,7 +131,7 @@ export default function UserDashboardPage() {
 
             <Link
               href="/report"
-              className="bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs px-4 py-2.5 rounded-lg shadow-sm transition-colors inline-flex items-center space-x-1.5"
+              className="bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs px-4 py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all duration-150 active:scale-[0.98] inline-flex items-center space-x-1.5"
             >
               <PlusCircle className="w-4 h-4" />
               <span>Report a Problem</span>
@@ -231,7 +231,7 @@ export default function UserDashboardPage() {
                     <Link
                       key={t.id}
                       href={`/tickets/${t.ticketId}`}
-                      className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group"
+                      className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-[#0B1B3D]/25 flex flex-col justify-between group"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
@@ -277,7 +277,7 @@ export default function UserDashboardPage() {
                     <Link
                       key={t.id}
                       href={`/tickets/${t.ticketId}`}
-                      className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:border-slate-300 transition-colors flex items-center justify-between"
+                      className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 flex items-center justify-between"
                     >
                       <div>
                         <div className="flex items-center space-x-2">

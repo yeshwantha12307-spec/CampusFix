@@ -171,9 +171,14 @@ export const Header: React.FC = () => {
                   priority
                 />
               </div>
-              <span className="text-sm sm:text-[15px] font-black tracking-tight text-[#0B1B3D] font-serif whitespace-nowrap">
-                MAMCET <span className="text-[#A6192E] mx-0.5">•</span> CampusFix
-              </span>
+              <div className="min-w-0">
+                <span className="text-sm sm:text-[15px] font-black tracking-tight text-[#0B1B3D] font-serif whitespace-nowrap block leading-tight">
+                  MAMCET <span className="text-[#A6192E] mx-0.5">•</span> CampusFix
+                </span>
+                <span className="hidden sm:block text-[10px] font-medium text-slate-500 leading-none whitespace-nowrap">
+                  IT Department Portal
+                </span>
+              </div>
             </Link>
           </div>
 
@@ -181,7 +186,7 @@ export const Header: React.FC = () => {
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/report"
-              className="inline-flex items-center justify-center gap-1.5 bg-[#A6192E] hover:bg-[#831222] text-white text-xs font-semibold px-3 sm:px-3.5 py-2 rounded-lg shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150 whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 bg-[#A6192E] hover:bg-[#831222] text-white text-xs font-semibold px-3 sm:px-3.5 py-2 rounded-lg shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
             >
               <PlusCircle className="w-3.5 h-3.5 shrink-0" />
               <span>Report</span>
@@ -249,7 +254,7 @@ export const Header: React.FC = () => {
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-white/90 hover:bg-slate-50 text-[#0B1B3D] px-3 sm:px-3.5 py-2 rounded-lg border border-slate-300/90 shadow-2xs hover:shadow-xs transition-all whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-white/90 hover:bg-slate-50 text-[#0B1B3D] px-3 sm:px-3.5 py-2 rounded-lg border border-slate-300/90 shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5 text-[#0B1B3D] shrink-0" />
                 <span>Sign In</span>

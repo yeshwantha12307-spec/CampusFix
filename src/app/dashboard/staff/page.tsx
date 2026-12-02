@@ -301,7 +301,7 @@ export default function StaffWorkspacePage() {
               {tickets.map((t) => (
                 <div
                   key={t.id}
-                  className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 flex flex-col md:flex-row md:items-center justify-between gap-4"
                 >
                   <div className="space-y-1.5 flex-1">
                     <div className="flex items-center space-x-2">
@@ -323,14 +323,14 @@ export default function StaffWorkspacePage() {
                     {t.status === 'REPORTED' || t.status === 'ASSIGNED' ? (
                       <button
                         onClick={() => handleStartWork(t.id)}
-                        className="bg-[#0B1B3D] hover:bg-[#162B57] text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors"
+                        className="bg-[#0B1B3D] hover:bg-[#162B57] text-white text-xs font-bold px-3 py-2 rounded-lg transition-all duration-150 active:scale-[0.98] cursor-pointer"
                       >
                         Start Work
                       </button>
                     ) : t.status === 'IN_PROGRESS' || t.status === 'REOPENED' ? (
                       <button
                         onClick={() => setSelectedTicket(t)}
-                        className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors flex items-center space-x-1"
+                        className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-2 rounded-lg transition-all duration-150 active:scale-[0.98] flex items-center space-x-1 cursor-pointer"
                       >
                         <FileCheck className="w-3.5 h-3.5" />
                         <span>Complete & Resolve</span>

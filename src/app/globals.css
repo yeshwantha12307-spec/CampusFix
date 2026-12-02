@@ -14,6 +14,11 @@
   }
 }
 
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
 /* Custom Institutional Styling & Utilities */
 body {
   background-color: #F8FAFC;
@@ -55,6 +60,11 @@ body {
   background-color: #831222;
   box-shadow: 0 4px 12px 0 rgba(166, 25, 46, 0.3);
 }
+.btn-primary:active,
+.btn-secondary:active,
+.btn-outline:active {
+  transform: scale(0.98);
+}
 
 .btn-secondary {
   display: inline-flex;
@@ -95,8 +105,17 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .animate-fade-in {
   animation: fadeIn 0.4s ease-out forwards;
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.45s ease-out both;
 }
 
 @keyframes pulseSubtle {
@@ -106,4 +125,16 @@ body {
 
 .animate-pulse-subtle {
   animation: pulseSubtle 2.5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-fade-in-up,
+  .animate-pulse-subtle {
+    animation: none !important;
+  }
+  * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

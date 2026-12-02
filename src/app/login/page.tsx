@@ -19,11 +19,11 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Lock,
   Mail,
   Shield,
-  ShieldAlert,
-  UserCheck,
 } from 'lucide-react';
 
 export default function LoginPage() {
@@ -33,6 +33,7 @@ export default function LoginPage() {
   // Sign in state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -42,6 +43,7 @@ export default function LoginPage() {
   const [regEmail, setRegEmail] = useState('');
   const [regRole, setRegRole] = useState<UserRole>('STUDENT');
   const [regPassword, setRegPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
   const [regVerificationStep, setRegVerificationStep] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
 
@@ -210,8 +212,8 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 py-12 px-4 sm:px-8 flex items-center justify-center">
-        <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+      <main className="flex-1 py-10 sm:py-12 px-4 sm:px-8 flex items-center justify-center">
+        <div className="w-full max-w-md bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/80 shadow-xl overflow-hidden animate-fade-in-up">
           
           {/* Institutional Card Header */}
           <div className="bg-[#0B1B3D] text-white p-6 text-center border-b-4 border-[#A6192E]">
@@ -234,17 +236,14 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Hard Domain Requirement Warning */}
-          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-start space-x-2 text-xs text-amber-900">
-            <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold">Strict Domain Policy: </span>
-              Only email addresses ending with{' '}
-              <span className="font-mono font-bold bg-amber-200/80 px-1 py-0.5 rounded text-amber-950">
-                @{INSTITUTION.domain}
-              </span>{' '}
-              are authorized. Public email providers (Gmail, Outlook, Yahoo) are strictly rejected.
-            </div>
+          {/* Institutional Email Notice */}
+          <div className="bg-slate-50/90 border-b border-slate-200 px-4 py-2.5 flex items-center space-x-2 text-xs text-slate-700">
+            <Shield className="w-4 h-4 text-[#0B1B3D] shrink-0" />
+            <span>
+              Sign in using your official{' '}
+              <span className="font-mono font-semibold text-[#0B1B3D]">@{INSTITUTION.domain}</span>{' '}
+              institutional email address.
+            </span>
           </div>
 
           {/* Tab Selector */}
@@ -325,20 +324,29 @@ export default function LoginPage() {
                   <div className="relative">
                     <Lock className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
                     <input
-                      type="password"
+                      type={showPassword ? 'text' : 'password'}
                       required
-                      placeholder="••••••••"
+                      autoComplete="current-password"
+                      placeholder="Enter your password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full text-xs pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                      className="w-full text-xs pl-9 pr-10 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-2.5 p-0.5 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center space-x-1.5"
+                  className="w-full bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs py-3 rounded-lg shadow-sm hover:shadow-md transition-all duration-150 active:scale-[0.98] flex items-center justify-center space-x-1.5 cursor-pointer disabled:opacity-60"
                 >
                   {loading ? (
                     <span>Verifying MAMCET Domain...</span>
@@ -404,19 +412,31 @@ export default function LoginPage() {
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Create Password
                   </label>
-                  <input
-                    type="password"
-                    required
-                    placeholder="••••••••"
-                    value={regPassword}
-                    onChange={(e) => setRegPassword(e.target.value)}
-                    className="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
-                  />
+                  <div className="relative">
+                    <Lock className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                    <input
+                      type={showRegPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="new-password"
+                      placeholder="Create a password"
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      className="w-full text-xs pl-9 pr-10 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowRegPassword((prev) => !prev)}
+                      aria-label={showRegPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-2.5 p-0.5 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                    >
+                      {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs py-3 rounded-lg shadow-sm transition-colors flex items-center justify-center space-x-1.5"
+                  className="w-full bg-[#0B1B3D] hover:bg-[#162B57] text-white font-bold text-xs py-3 rounded-lg shadow-sm hover:shadow-md transition-all duration-150 active:scale-[0.98] flex items-center justify-center space-x-1.5 cursor-pointer"
                 >
                   <span>REQUEST VERIFICATION CODE</span>
                   <ArrowRight className="w-3.5 h-3.5" />

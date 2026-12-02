@@ -81,10 +81,11 @@ export const HowItWorksSection: React.FC = () => {
             return (
               <div
                 key={s.step}
-                className={`relative rounded-xl p-5 border flex flex-col justify-between transition-all ${
+                style={{ animationDelay: `${idx * 70}ms` }}
+                className={`relative rounded-xl p-5 border flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-lg animate-fade-in-up ${
                   s.highlight
-                    ? 'bg-amber-50/70 border-amber-300 ring-2 ring-amber-400/40 shadow-sm'
-                    : 'bg-slate-50/80 border-slate-200 hover:border-slate-300'
+                    ? 'bg-amber-50/70 border-amber-300 hover:border-amber-400 ring-2 ring-amber-400/40 shadow-sm'
+                    : 'bg-slate-50/80 border-slate-200 hover:border-[#0B1B3D]/25'
                 }`}
               >
                 <div>
@@ -126,7 +127,7 @@ export const HowItWorksSection: React.FC = () => {
 
                 {s.highlight && (
                   <div className="mt-4 pt-3 border-t border-amber-200 text-[11px] font-bold text-amber-900 flex items-center">
-                    <ShieldAlert className="w-3.5 h-3.5 mr-1 text-amber-700 shrink-0" />
+                    <ShieldAlert className="w-3.5 h-3.5 mr-1 text-amber-700 shrink-0 animate-pulse-subtle" />
                     <span>Non-Negotiable Verification</span>
                   </div>
                 )}

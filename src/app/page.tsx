@@ -9,7 +9,6 @@ import { HeroSection } from '@/components/home/HeroSection';
 import { DepartmentSection } from '@/components/home/DepartmentSection';
 import { FacilitiesSection } from '@/components/home/FacilitiesSection';
 import { HowItWorksSection } from '@/components/home/HowItWorksSection';
-import { PoweredByCampusFix } from '@/components/home/PoweredByCampusFix';
 import { ReportCtaBanner } from '@/components/home/ReportCtaBanner';
 
 export default function HomePage() {
@@ -27,7 +26,6 @@ export default function HomePage() {
         <DepartmentSection />
         <FacilitiesSection />
         <HowItWorksSection />
-        <PoweredByCampusFix />
         <ReportCtaBanner />
       </main>
 

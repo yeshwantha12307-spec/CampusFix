@@ -32,8 +32,8 @@ export const Footer: React.FC = () => {
                 <p className="text-xs font-bold text-red-300 uppercase tracking-wide">
                   Department of Information Technology
                 </p>
-                <p className="text-xs italic text-slate-300 mt-0.5">
-                  “{INSTITUTION.tagline}”
+                <p className="text-xs text-slate-300 mt-0.5">
+                  Tiruchirappalli, Tamil Nadu
                 </p>
               </div>
             </div>
@@ -89,7 +89,7 @@ export const Footer: React.FC = () => {
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200 border-b border-slate-700 pb-1.5">
               Service Infrastructure
             </h4>
-            <div className="bg-slate-900/60 p-3 rounded-lg border border-slate-700/70 text-xs space-y-2">
+            <div className="backdrop-blur-sm bg-slate-900/60 p-3.5 rounded-xl border border-white/15 text-xs space-y-2 shadow-sm">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-white">CampusFix AI</span>
                 <span className="text-[10px] bg-red-950 text-red-300 px-1.5 py-0.5 rounded border border-red-800">

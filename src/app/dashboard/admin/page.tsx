@@ -654,7 +654,7 @@ export default function AdminControlCenterPage() {
               <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center space-x-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse-subtle"></span>
                     <span className="text-xs font-bold text-[#A6192E] uppercase tracking-wider">
                       Live Departmental Governance
                     </span>
@@ -679,10 +679,10 @@ export default function AdminControlCenterPage() {
               </div>
 
               {/* 8 Required Operational Top-Level KPIs (Section 13) */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 
                 {/* 1. Total Reports */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-[#0B1B3D]/25 animate-fade-in-up">
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     Total Reports
                   </div>
@@ -693,7 +693,7 @@ export default function AdminControlCenterPage() {
                 </div>
 
                 {/* 2. Active Reports */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-amber-300 animate-fade-in-up" style={{ animationDelay: '40ms' }}>
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     Active Reports
                   </div>
@@ -704,7 +704,7 @@ export default function AdminControlCenterPage() {
                 </div>
 
                 {/* 3. Pending Review */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-blue-300 animate-fade-in-up" style={{ animationDelay: '80ms' }}>
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     Pending Review
                   </div>
@@ -715,7 +715,7 @@ export default function AdminControlCenterPage() {
                 </div>
 
                 {/* 4. In Progress */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-indigo-300 animate-fade-in-up" style={{ animationDelay: '120ms' }}>
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     In Progress
                   </div>
@@ -726,7 +726,7 @@ export default function AdminControlCenterPage() {
                 </div>
 
                 {/* 5. Awaiting Confirmation */}
-                <div className="bg-white p-4 rounded-xl border border-amber-300 bg-amber-50/40 shadow-2xs">
+                <div className="p-4 rounded-xl border border-amber-300 bg-amber-50/40 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-amber-400 animate-fade-in-up" style={{ animationDelay: '160ms' }}>
                   <div className="text-[10px] font-bold text-amber-900 uppercase tracking-wider">
                     Awaiting Confirmation
                   </div>
@@ -737,7 +737,7 @@ export default function AdminControlCenterPage() {
                 </div>
 
                 {/* 6. Successfully Closed */}
-                <div className="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 shadow-2xs">
+                <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-emerald-300 animate-fade-in-up" style={{ animationDelay: '200ms' }}>
                   <div className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
                     Successfully Closed
                   </div>
@@ -748,7 +748,7 @@ export default function AdminControlCenterPage() {
                 </div>
 
                 {/* 7. Overdue */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-slate-300 animate-fade-in-up" style={{ animationDelay: '240ms' }}>
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                     Overdue
                   </div>
@@ -759,7 +759,7 @@ export default function AdminControlCenterPage() {
                 </div>
 
                 {/* 8. Critical Issues */}
-                <div className="bg-white p-4 rounded-xl border border-rose-200 bg-rose-50/40 shadow-2xs">
+                <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/40 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-rose-300 animate-fade-in-up" style={{ animationDelay: '280ms' }}>
                   <div className="text-[10px] font-bold text-rose-900 uppercase tracking-wider">
                     Critical Issues
                   </div>

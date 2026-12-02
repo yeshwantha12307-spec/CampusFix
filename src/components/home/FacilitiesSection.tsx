@@ -82,7 +82,8 @@ export const FacilitiesSection: React.FC = () => {
             return (
               <div
                 key={facility.title}
-                className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs hover:shadow-md hover:border-slate-300 transition-all flex flex-col justify-between"
+                style={{ animationDelay: `${idx * 60}ms` }}
+                className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-[#0B1B3D]/25 flex flex-col justify-between animate-fade-in-up"
               >
                 <div>
                   <div className="w-12 h-12 rounded-lg bg-[#0B1B3D]/5 text-[#0B1B3D] flex items-center justify-center mb-4">
@@ -114,7 +115,10 @@ export const FacilitiesSection: React.FC = () => {
           })}
 
           {/* Quick IT Building Zone Overview Card */}
-          <div className="bg-[#0B1B3D] text-white rounded-xl p-6 flex flex-col justify-between shadow-md">
+          <div
+            style={{ animationDelay: '300ms' }}
+            className="bg-[#0B1B3D] text-white rounded-xl p-6 flex flex-col justify-between shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl border border-slate-800 animate-fade-in-up"
+          >
             <div>
               <div className="w-12 h-12 rounded-lg bg-white/10 flex items-center justify-center mb-4">
                 <Building className="w-6 h-6 text-red-300" />
@@ -144,7 +148,7 @@ export const FacilitiesSection: React.FC = () => {
             <div className="pt-4 mt-4 border-t border-slate-700">
               <Link
                 href="/report"
-                className="w-full inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white text-xs font-semibold py-2.5 px-4 rounded-lg transition-colors"
+                className="w-full inline-flex items-center justify-center bg-[#A6192E] hover:bg-[#831222] text-white text-xs font-semibold py-2.5 px-4 rounded-lg transition-all duration-200 active:scale-[0.98]"
               >
                 <PlusCircle className="w-3.5 h-3.5 mr-1.5" />
                 Report an Issue in this Block
