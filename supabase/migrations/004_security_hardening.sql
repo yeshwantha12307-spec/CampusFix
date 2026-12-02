@@ -1,5 +1,5 @@
 -- ============================================================================
--- CampusFix AI — Phase 2 Joint Security Hardening (004)
+-- CampusFix AI — Phase 3 Joint Security Hardening (004)
 -- Target: Verified existing 20-table CampusFix schema (NON-DESTRUCTIVE).
 -- Execute BEFORE 005_workflow_rpcs.sql in Supabase Dashboard -> SQL Editor.
 --
@@ -7,6 +7,9 @@
 --   * Never drops/truncates tables or deletes existing user/complaint data.
 --   * Do NOT execute legacy 001/002/003 migrations.
 --   * ZERO client-controllable GUC bypasses (removed all app.bypass_* settings).
+--   * Email verification is checked authoritatively against `auth.users.email_confirmed_at`
+--     instead of untrusted/unreliable top-level JWT claims.
+--   * `public.users.verification_token` is excluded from authenticated SELECT grants.
 --   * Guard triggers are SECURITY INVOKER with `CURRENT_USER IN ('authenticated','anon')`
 --     checks so direct client DML is strictly constrained while SECURITY DEFINER
 --     workflow RPCs (owned by postgres) run atomically after server validation.
@@ -33,9 +36,22 @@ SET search_path = pg_catalog, public, pg_temp
 AS $$
 DECLARE
   v_user_id uuid;
-  v_email text;
+  v_auth_email text;
+  v_email_confirmed_at timestamptz;
 BEGIN
   IF auth.uid() IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  -- Authoritative email verification check directly from auth.users
+  SELECT lower(trim(COALESCE(au.email, ''))), au.email_confirmed_at
+  INTO v_auth_email, v_email_confirmed_at
+  FROM auth.users au
+  WHERE au.id = auth.uid()
+  LIMIT 1;
+
+  -- Unverified users must not resolve to an active CampusFix profile
+  IF v_email_confirmed_at IS NULL THEN
     RETURN NULL;
   END IF;
 
@@ -49,19 +65,16 @@ BEGIN
     RETURN v_user_id;
   END IF;
 
-  -- Controlled legacy fallback ONLY when JWT email is verified AND the matched
-  -- `public.users` row is an unlinked pre-seeded row (no auth.users row holds u.id)
-  IF COALESCE((auth.jwt() ->> 'email_verified')::boolean, false) = true THEN
-    v_email := lower(trim(COALESCE(auth.jwt() ->> 'email', '')));
-    IF v_email <> '' THEN
-      SELECT u.id INTO v_user_id
-      FROM public.users u
-      WHERE lower(u.email) = v_email
-        AND NOT EXISTS (
-          SELECT 1 FROM auth.users au WHERE au.id = u.id
-        )
-      LIMIT 1;
-    END IF;
+  -- Controlled legacy fallback ONLY when auth.users confirms the email AND the
+  -- matched `public.users` row is an unlinked pre-seeded row
+  IF v_auth_email <> '' THEN
+    SELECT u.id INTO v_user_id
+    FROM public.users u
+    WHERE lower(u.email) = v_auth_email
+      AND NOT EXISTS (
+        SELECT 1 FROM auth.users au2 WHERE au2.id = u.id
+      )
+    LIMIT 1;
   END IF;
 
   RETURN v_user_id;
@@ -234,8 +247,21 @@ STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
 AS $$
+DECLARE
+  v_auth_email text;
+  v_email_confirmed_at timestamptz;
 BEGIN
   IF auth.uid() IS NULL THEN
+    RETURN FALSE;
+  END IF;
+
+  SELECT lower(trim(COALESCE(au.email, ''))), au.email_confirmed_at
+  INTO v_auth_email, v_email_confirmed_at
+  FROM auth.users au
+  WHERE au.id = auth.uid()
+  LIMIT 1;
+
+  IF v_email_confirmed_at IS NULL THEN
     RETURN FALSE;
   END IF;
 
@@ -243,8 +269,7 @@ BEGIN
     RETURN TRUE;
   END IF;
 
-  RETURN COALESCE((auth.jwt() ->> 'email_verified')::boolean, false) = true
-    AND lower(trim(COALESCE(auth.jwt() ->> 'email', ''))) LIKE '%@mamcet.com';
+  RETURN v_auth_email LIKE '%@mamcet.com';
 END;
 $$;
 
@@ -520,7 +545,7 @@ BEGIN
     );
     NEW.assigned_staff_id := NULL;
     NEW.assigned_staff_name := NULL;
-    NEW.status := 'REPORTED';
+    NEW.status := 'SUBMITTED';
     NEW.resolution_status := 'UNRESOLVED';
     NEW.reporter_confirmation := 'NOT_APPLICABLE';
     NEW.resolution_notes := NULL;
@@ -596,8 +621,8 @@ BEGIN
         RAISE EXCEPTION 'Staff and administrators cannot alter reporter confirmation fields.';
       END IF;
 
-      IF OLD.status IN ('CLOSED', 'REJECTED') AND NEW.status IS DISTINCT FROM OLD.status THEN
-        RAISE EXCEPTION 'Closed or rejected complaints cannot be transitioned directly.';
+      IF OLD.status IN ('CLOSED', 'CONFIRMED', 'REJECTED') AND NEW.status IS DISTINCT FROM OLD.status THEN
+        RAISE EXCEPTION 'Closed, confirmed, or rejected complaints cannot be transitioned directly.';
       END IF;
 
       IF NEW.responsible_team_id IS DISTINCT FROM OLD.responsible_team_id AND NOT EXISTS (
@@ -628,8 +653,8 @@ BEGIN
          OLD.assigned_staff_id = v_caller_id
          OR (v_caller_team IS NOT NULL AND OLD.responsible_team_id = v_caller_team)
        ) THEN
-      IF OLD.status IN ('CLOSED', 'REJECTED') THEN
-        RAISE EXCEPTION 'Staff cannot modify closed or rejected complaints.';
+      IF OLD.status IN ('CLOSED', 'CONFIRMED', 'REJECTED') THEN
+        RAISE EXCEPTION 'Staff cannot modify closed, confirmed, or rejected complaints.';
       END IF;
 
       IF NEW.location_id IS DISTINCT FROM OLD.location_id
@@ -654,8 +679,10 @@ BEGIN
       END IF;
 
       v_transition_ok := (
-        (OLD.status IN ('REPORTED', 'ASSIGNED', 'ACCEPTED', 'REOPENED', 'IN_PROGRESS') AND NEW.status = 'IN_PROGRESS')
-        OR (OLD.status IN ('IN_PROGRESS', 'ACCEPTED') AND NEW.status IN ('RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION'))
+        (OLD.status IN ('REPORTED', 'SUBMITTED', 'ASSIGNED', 'REOPENED') AND NEW.status = 'ACCEPTED')
+        OR (OLD.status = 'ACCEPTED' AND NEW.status = 'IN_PROGRESS')
+        OR (OLD.status = 'IN_PROGRESS' AND NEW.status = 'RESOLVED_BY_STAFF')
+        OR (OLD.status = 'RESOLVED_BY_STAFF' AND NEW.status = 'AWAITING_CONFIRMATION')
       );
 
       IF NOT v_transition_ok THEN
@@ -690,8 +717,8 @@ BEGIN
       END IF;
 
       IF OLD.status NOT IN ('AWAITING_CONFIRMATION', 'RESOLVED_BY_STAFF')
-         OR NEW.status NOT IN ('CLOSED', 'REOPENED') THEN
-        RAISE EXCEPTION 'Reporters may only confirm (CLOSED) or reopen (REOPENED) complaints awaiting confirmation.';
+         OR NEW.status NOT IN ('CONFIRMED', 'CLOSED', 'REOPENED') THEN
+        RAISE EXCEPTION 'Reporters may only confirm (CONFIRMED) or reopen (REOPENED) complaints awaiting confirmation.';
       END IF;
 
       NEW.updated_at := NOW();
@@ -929,6 +956,8 @@ REVOKE INSERT, DELETE ON public.notifications FROM authenticated;
 REVOKE UPDATE ON public.notifications FROM authenticated;
 GRANT UPDATE (is_read) ON public.notifications TO authenticated;
 REVOKE INSERT, DELETE ON public.users FROM authenticated;
+REVOKE SELECT ON public.users FROM authenticated;
+GRANT SELECT (id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at, updated_at) ON public.users TO authenticated;
 REVOKE UPDATE ON public.users FROM authenticated;
 GRANT UPDATE (full_name) ON public.users TO authenticated;
 
@@ -1371,7 +1400,7 @@ CREATE POLICY "Problems create college-scoped policy"
     public.auth_current_user_id() IS NOT NULL
     AND reporter_id = public.auth_current_user_id()
     AND public.auth_can_access_college(public.location_college_id(location_id))
-    AND status = 'REPORTED'
+    AND status IN ('SUBMITTED', 'REPORTED')
     AND resolution_status = 'UNRESOLVED'
     AND reporter_confirmation = 'NOT_APPLICABLE'
     AND assigned_staff_id IS NULL
@@ -1414,11 +1443,11 @@ CREATE POLICY "Problems update college-scoped policy"
             assigned_staff_id = public.auth_current_user_id()
             OR (public.auth_current_user_team_id() IS NOT NULL AND responsible_team_id = public.auth_current_user_team_id())
           )
-          AND status IN ('IN_PROGRESS', 'RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION')
+          AND status IN ('ACCEPTED', 'IN_PROGRESS', 'RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION')
         )
         OR (
           reporter_id = public.auth_current_user_id()
-          AND status IN ('CLOSED', 'REOPENED')
+          AND status IN ('CONFIRMED', 'CLOSED', 'REOPENED')
         )
       )
     )
@@ -1607,11 +1636,42 @@ CREATE POLICY "Notifications mark own read policy"
 -- ============================================================================
 -- 5. Storage Policies for Private Bucket `ticket-attachments`
 --    Object path format: {college_id}/{problem_id}/{evidence_type}/{filename}
---    * Evidence types ('before', 'after') restricted strictly to staff+.
---    * Evidence types ('initial', 'reopen', 'comment') permitted for problem participants.
+--    Verified schema: storage.objects.owner (uuid), storage.objects.owner_id (text).
+--    * Evidence types ('before', 'after') restricted strictly to assigned/team staff,
+--      coordinators, HODs, or admins (not mere reporters).
+--    * Evidence types ('reopen') restricted strictly to problem reporter or admins.
+--    * Evidence types ('initial', 'comment') permitted for authorized participants.
+--    * Upload ownership checks `owner_id` (text) and legacy `owner` (uuid) safely.
 --    * UPDATE disallowed (immutable evidence).
---    * DELETE restricted strictly to owner rollback of unregistered objects <= 15 mins.
+--    * DELETE restricted strictly to uploader rollback of unregistered objects <= 15 mins.
 -- ============================================================================
+
+-- Safely remove any legacy permissive `storage.objects` policy scoped to `ticket-attachments`
+-- while preserving unrelated policies (e.g., other buckets) and avoiding blanket deletion.
+DO $$
+DECLARE
+  v_pol record;
+BEGIN
+  FOR v_pol IN
+    SELECT p.policyname
+    FROM pg_catalog.pg_policies p
+    WHERE p.schemaname = 'storage'
+      AND p.tablename = 'objects'
+      AND p.permissive = 'PERMISSIVE'
+      AND (
+        COALESCE(p.qual, '') ILIKE '%ticket-attachments%'
+        OR COALESCE(p.with_check, '') ILIKE '%ticket-attachments%'
+      )
+      AND p.policyname NOT IN (
+        'Ticket attachments private read policy',
+        'Ticket attachments private upload policy',
+        'Ticket attachments private delete policy'
+      )
+  LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON storage.objects', v_pol.policyname);
+  END LOOP;
+END;
+$$;
 
 DROP POLICY IF EXISTS "Ticket attachments private read policy" ON storage.objects;
 DROP POLICY IF EXISTS "Ticket attachments private upload policy" ON storage.objects;
@@ -1621,7 +1681,13 @@ CREATE POLICY "Ticket attachments private read policy"
   ON storage.objects FOR SELECT TO authenticated
   USING (
     bucket_id = 'ticket-attachments'
+    AND auth.uid() IS NOT NULL
+    AND public.auth_current_user_id() IS NOT NULL
     AND name NOT LIKE '%..%'
+    AND name NOT LIKE '/%'
+    AND name NOT LIKE '%/'
+    AND name NOT LIKE '%//%'
+    AND array_length(storage.foldername(name), 1) = 3
     AND (
       public.auth_is_super_admin()
       OR (
@@ -1650,12 +1716,18 @@ CREATE POLICY "Ticket attachments private upload policy"
   ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (
     bucket_id = 'ticket-attachments'
-    AND name NOT LIKE '%..%'
-    AND (storage.foldername(name))[3] IN ('initial', 'before', 'after', 'reopen', 'comment')
+    AND auth.uid() IS NOT NULL
+    AND public.auth_current_user_id() IS NOT NULL
     AND (
-      (storage.foldername(name))[3] NOT IN ('before', 'after')
-      OR public.auth_is_staff()
+      owner_id = auth.uid()::text
+      OR (owner_id IS NULL AND owner = auth.uid())
     )
+    AND name NOT LIKE '%..%'
+    AND name NOT LIKE '/%'
+    AND name NOT LIKE '%/'
+    AND name NOT LIKE '%//%'
+    AND array_length(storage.foldername(name), 1) = 3
+    AND (storage.foldername(name))[3] IN ('initial', 'before', 'after', 'reopen', 'comment')
     AND (
       public.auth_is_super_admin()
       OR (storage.foldername(name))[1] = public.auth_current_user_college_id()::text
@@ -1665,27 +1737,55 @@ CREATE POLICY "Ticket attachments private upload policy"
       WHERE p.id::text = (storage.foldername(name))[2]
         AND public.problem_college_id(p.id)::text = (storage.foldername(name))[1]
         AND public.auth_can_access_college(public.problem_college_id(p.id))
-        AND (
-          public.auth_is_admin()
-          OR public.auth_is_coordinator()
-          OR p.reporter_id = public.auth_current_user_id()
-          OR p.assigned_staff_id = public.auth_current_user_id()
-          OR (
-            public.auth_is_staff()
-            AND public.auth_current_user_team_id() IS NOT NULL
-            AND p.responsible_team_id = public.auth_current_user_team_id()
+        AND CASE
+          WHEN (storage.foldername(name))[3] IN ('before', 'after') THEN (
+            public.auth_is_super_admin()
+            OR public.auth_is_admin()
+            OR public.auth_is_coordinator()
+            OR p.assigned_staff_id = public.auth_current_user_id()
+            OR (
+              public.auth_is_staff()
+              AND public.auth_current_user_team_id() IS NOT NULL
+              AND p.responsible_team_id = public.auth_current_user_team_id()
+            )
           )
-        )
+          WHEN (storage.foldername(name))[3] = 'reopen' THEN (
+            public.auth_is_super_admin()
+            OR public.auth_is_admin()
+            OR p.reporter_id = public.auth_current_user_id()
+          )
+          ELSE (
+            public.auth_is_super_admin()
+            OR public.auth_is_admin()
+            OR public.auth_is_coordinator()
+            OR p.reporter_id = public.auth_current_user_id()
+            OR p.assigned_staff_id = public.auth_current_user_id()
+            OR (
+              public.auth_is_staff()
+              AND public.auth_current_user_team_id() IS NOT NULL
+              AND p.responsible_team_id = public.auth_current_user_team_id()
+            )
+          )
+        END
     )
   );
 
--- Restricted solely to rollback cleanup of orphaned objects uploaded < 15 minutes ago
+-- Restricted solely to rollback cleanup of unregistered objects uploaded < 15 minutes ago
 CREATE POLICY "Ticket attachments private delete policy"
   ON storage.objects FOR DELETE TO authenticated
   USING (
     bucket_id = 'ticket-attachments'
+    AND auth.uid() IS NOT NULL
+    AND public.auth_current_user_id() IS NOT NULL
     AND name NOT LIKE '%..%'
-    AND owner = auth.uid()
+    AND name NOT LIKE '/%'
+    AND name NOT LIKE '%/'
+    AND name NOT LIKE '%//%'
+    AND array_length(storage.foldername(name), 1) = 3
+    AND (
+      owner_id = auth.uid()::text
+      OR (owner_id IS NULL AND owner = auth.uid())
+    )
     AND created_at >= (NOW() - INTERVAL '15 minutes')
     AND (
       public.auth_is_super_admin()

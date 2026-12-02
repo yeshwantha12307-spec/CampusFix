@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
+import { hasPermission } from '../lib/permissions';
 import { CameraCapture } from '../components/CameraCapture';
 import { PriorityBadge, StatusBadge, DemoDataBadge } from '../components/complaints/StatusBadge';
 import { CrossDepartmentCard, CrossDepartmentTag } from '../components/complaints/CrossDepartmentBadge';
@@ -64,7 +65,7 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
     auditLogs,
     collegeUsers,
   } = useApp();
-  const { isSupabaseMode } = useAuth();
+  const { isSupabaseMode, canonicalRole } = useAuth();
 
   const complaint = getComplaintById(complaintId);
 
@@ -99,6 +100,9 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
   const [showPriorityModal, setShowPriorityModal] = useState(false);
   const [newPriority, setNewPriority] = useState<Priority>('High');
   const [priorityOverrideReason, setPriorityOverrideReason] = useState('');
+  const [priorityError, setPriorityError] = useState<string | null>(null);
+  const [isPrioritySubmitting, setIsPrioritySubmitting] = useState(false);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   // Student Verification Modal
   const [showVerificationModal, setShowVerificationModal] = useState(false);
@@ -181,12 +185,68 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
     }
   };
 
-  const handlePriorityOverrideSubmit = (e: React.FormEvent) => {
+  const handlePriorityOverrideSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!priorityOverrideReason.trim()) return;
-    overridePriority(complaint.id, newPriority, priorityOverrideReason.trim());
-    setShowPriorityModal(false);
-    setPriorityOverrideReason('');
+    if (isPrioritySubmitting) return;
+
+    const trimmedReason = priorityOverrideReason.trim();
+    if (newPriority === complaint.priority) {
+      setPriorityError(`Priority is already "${complaint.priority}". Choose a different level.`);
+      return;
+    }
+    if (trimmedReason.length < 3) {
+      setPriorityError('Override justification must be at least 3 characters.');
+      return;
+    }
+
+    setPriorityError(null);
+    setIsPrioritySubmitting(true);
+    try {
+      await overridePriority(complaint.id, newPriority, trimmedReason);
+      setShowPriorityModal(false);
+      setPriorityOverrideReason('');
+      setActionSuccess(
+        isSupabaseMode
+          ? `Priority updated to ${newPriority} in active session view.`
+          : `Priority overridden to ${newPriority} with SLA deadline recalculated.`
+      );
+    } catch (err) {
+      setPriorityError(
+        err instanceof Error ? err.message : 'Failed to override complaint priority.'
+      );
+    } finally {
+      setIsPrioritySubmitting(false);
+    }
+  };
+
+  const handleAcceptWorkAction = async () => {
+    if (isActionSubmitting) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setIsActionSubmitting(true);
+    try {
+      await acceptWork(complaint.id);
+      setActionSuccess('Complaint accepted. Ready to start on-site work.');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to accept complaint.');
+    } finally {
+      setIsActionSubmitting(false);
+    }
+  };
+
+  const handleStartWorkAction = async () => {
+    if (isActionSubmitting) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setIsActionSubmitting(true);
+    try {
+      await updateComplaintStatus(complaint.id, 'In Progress', 'Staff commenced repair work on-site.');
+      setActionSuccess('Complaint moved to In Progress.');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to start work on complaint.');
+    } finally {
+      setIsActionSubmitting(false);
+    }
   };
 
   const canManageStatus =
@@ -196,7 +256,11 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
     activeRole === 'coordinator';
 
   const canOverridePriority =
-    activeRole === 'admin' || activeRole === 'superadmin' || activeRole === 'coordinator';
+    complaint.status !== 'Resolved' &&
+    complaint.status !== 'Rejected' &&
+    (isSupabaseMode
+      ? hasPermission(canonicalRole, 'override_priority')
+      : activeRole === 'admin' || activeRole === 'superadmin' || activeRole === 'coordinator');
 
   const isReporter = Boolean(
     currentUser &&
@@ -231,6 +295,21 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
           </button>
         </div>
       )}
+      {actionSuccess && (
+        <div
+          role="status"
+          className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold flex items-center justify-between gap-3"
+        >
+          <span>{actionSuccess}</span>
+          <button
+            type="button"
+            onClick={() => setActionSuccess(null)}
+            className="text-emerald-600 hover:text-emerald-800 font-bold cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {/* Top Breadcrumb & Actions Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button
@@ -255,6 +334,8 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
             <button
               onClick={() => {
                 setNewPriority(complaint.priority);
+                setPriorityOverrideReason('');
+                setPriorityError(null);
                 setShowPriorityModal(true);
               }}
               className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
@@ -292,15 +373,29 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
               complaint.status === 'Assigned' ||
               complaint.status === 'Reopened') && (
             <button
-              onClick={() => acceptWork(complaint.id)}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer flex items-center gap-1.5"
+              type="button"
+              disabled={isActionSubmitting}
+              onClick={handleAcceptWorkAction}
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer flex items-center gap-1.5"
             >
               <CheckCircle className="w-3.5 h-3.5" />
-              <span>Accept Complaint</span>
+              <span>{isActionSubmitting ? 'Accepting...' : 'Accept Complaint'}</span>
             </button>
           )}
 
-          {canManageStatus && (complaint.status === 'In Progress' || complaint.status === 'Accepted') && (
+          {canManageStatus && complaint.status === 'Accepted' && (
+            <button
+              type="button"
+              disabled={isActionSubmitting}
+              onClick={handleStartWorkAction}
+              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-xs font-bold shadow-sm shadow-amber-500/20 transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>{isActionSubmitting ? 'Starting...' : 'Start Work'}</span>
+            </button>
+          )}
+
+          {canManageStatus && complaint.status === 'In Progress' && (
             <button
               onClick={() => setShowCompleteModal(true)}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm shadow-emerald-500/20 transition-all cursor-pointer flex items-center gap-1.5"
@@ -540,24 +635,27 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
           collaborators={complaint.collaboratingDepartments}
         />
 
-        {/* Not Our Department? Reassignment Callout */}
-        <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2.5">
-            <ArrowRightLeft className="w-4 h-4 text-amber-600 shrink-0" />
-            <div>
-              <span className="font-bold text-amber-950">Wrong Department or Root Cause Differs?</span>
-              <p className="text-[11px] text-amber-800 mt-0.5">
-                If on-site inspection indicates another team is responsible, request a formal department transfer.
-              </p>
+        {/* Not Our Department? Reassignment Callout (Staff/Admin Only) */}
+        {canManageStatus && (
+          <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <ArrowRightLeft className="w-4 h-4 text-amber-600 shrink-0" />
+              <div>
+                <span className="font-bold text-amber-950">Wrong Department or Root Cause Differs?</span>
+                <p className="text-[11px] text-amber-800 mt-0.5">
+                  If on-site inspection indicates another team is responsible, request a formal department transfer.
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowCrossDeptReassignModal(true)}
+              className="px-3.5 py-1.5 rounded-xl font-bold text-xs bg-white text-amber-900 border border-amber-300 hover:bg-amber-100 shadow-2xs transition-colors shrink-0 cursor-pointer"
+            >
+              Request Reassignment
+            </button>
           </div>
-          <button
-            onClick={() => setShowCrossDeptReassignModal(true)}
-            className="px-3.5 py-1.5 rounded-xl font-bold text-xs bg-white text-amber-900 border border-amber-300 hover:bg-amber-100 shadow-2xs transition-colors shrink-0 cursor-pointer"
-          >
-            Request Reassignment
-          </button>
-        </div>
+        )}
 
         {/* Problem Description */}
         <div>
@@ -668,20 +766,25 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
 
         {/* Add Note Form */}
         <form onSubmit={handleAddNote} className="space-y-2">
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               value={staffNoteInput}
               onChange={(e) => setStaffNoteInput(e.target.value)}
-              placeholder="Add an internal work order log or diagnostic note..."
+              placeholder={
+                canSeeInternalNotes
+                  ? 'Add an internal work order log or diagnostic note...'
+                  : 'Add a follow-up comment or detail for the assigned team...'
+              }
               className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none"
             />
             <button
               type="submit"
-              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+              disabled={isActionSubmitting || !staffNoteInput.trim()}
+              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Add Note</span>
+              <span>{isActionSubmitting ? 'Saving...' : 'Add Note'}</span>
             </button>
           </div>
 
@@ -701,7 +804,7 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
 
       {/* SECTION 25: INSTITUTIONAL AUDIT TRAIL */}
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <Shield className="w-5 h-5 text-indigo-600" />
             <h3 className="text-base font-bold text-slate-900">
@@ -921,18 +1024,32 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
               Changing priority adjusts SLA deadline and logs an accountability audit event.
             </p>
 
-            <form onSubmit={handlePriorityOverrideSubmit} className="space-y-4">
+            <form onSubmit={handlePriorityOverrideSubmit} noValidate className="space-y-4">
+              {priorityError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium"
+                >
+                  {priorityError}
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Select New Priority Level
+                  Select New Priority Level{' '}
+                  <span className="font-normal text-slate-500">(Current: {complaint.priority})</span>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {(['Critical', 'High', 'Medium', 'Low'] as Priority[]).map((pr) => (
                     <button
                       key={pr}
                       type="button"
-                      onClick={() => setNewPriority(pr)}
-                      className={`p-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      disabled={isPrioritySubmitting}
+                      onClick={() => {
+                        setNewPriority(pr);
+                        if (priorityError) setPriorityError(null);
+                      }}
+                      className={`p-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer disabled:opacity-60 ${
                         newPriority === pr
                           ? 'bg-blue-50 border-blue-500 text-blue-900 ring-2 ring-blue-100'
                           : 'border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -950,9 +1067,13 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
                 </label>
                 <textarea
                   required
+                  disabled={isPrioritySubmitting}
                   rows={3}
                   value={priorityOverrideReason}
-                  onChange={(e) => setPriorityOverrideReason(e.target.value)}
+                  onChange={(e) => {
+                    setPriorityOverrideReason(e.target.value);
+                    if (priorityError) setPriorityError(null);
+                  }}
                   placeholder="State the institutional reason for adjusting AI calculated priority (e.g. Scheduled examination hall, ongoing safety risk)..."
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 outline-none focus:border-blue-500"
                 />
@@ -961,17 +1082,21 @@ export const ComplaintDetailsPage: React.FC<ComplaintDetailsPageProps> = ({
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowPriorityModal(false)}
-                  className="px-3 py-2 text-xs text-slate-500 hover:text-slate-700 cursor-pointer"
+                  disabled={isPrioritySubmitting}
+                  onClick={() => {
+                    setShowPriorityModal(false);
+                    setPriorityError(null);
+                  }}
+                  className="px-3 py-2 text-xs text-slate-500 hover:text-slate-700 disabled:opacity-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={!priorityOverrideReason.trim()}
+                  disabled={isPrioritySubmitting || !priorityOverrideReason.trim()}
                   className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
                 >
-                  Confirm Priority Override
+                  {isPrioritySubmitting ? 'Applying Override...' : 'Confirm Priority Override'}
                 </button>
               </div>
             </form>

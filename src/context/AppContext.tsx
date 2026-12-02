@@ -69,6 +69,7 @@ import {
   fetchCollegeUsers,
   toggleRoutingRuleRecord,
   updateCollegeUserAccount,
+  updateRoutingRuleRecord,
 } from '../services/supabase/adminService';
 
 const EMPTY_SUPABASE_TENANT: Tenant = {
@@ -162,7 +163,7 @@ function mapDbRoutingRulesToUi(refs: SupabaseReferenceBundle): RoutingRule[] {
       issue_category_id: r.category_id || undefined,
       responsible_department_id: 'IT',
       responsible_team_id: r.responsible_team_id,
-      responsibleDepartment: 'IT',
+      responsibleDepartment: team?.name || 'Campus Support',
       responsibleTeam: team?.name || 'Campus Maintenance Team',
       priority,
       sla_hours: slaHours,
@@ -170,6 +171,13 @@ function mapDbRoutingRulesToUi(refs: SupabaseReferenceBundle): RoutingRule[] {
       is_active: r.is_active !== false,
       isActive: r.is_active !== false,
       description: r.name,
+      locationOverride: r.location_type
+        ? {
+            buildingKeyword: r.location_type,
+            department: team?.name || 'Campus Support',
+            team: team?.name || 'Campus Maintenance Team',
+          }
+        : undefined,
     };
   });
 }
@@ -244,16 +252,39 @@ interface AppContextType {
       severity?: string | null;
     }
   ) => Promise<RoutingRule>;
-  updateRoutingRule: (id: string, updates: Partial<RoutingRule>) => void;
+  updateRoutingRule: (
+    id: string,
+    updates: Partial<RoutingRule> & {
+      categoryId?: string | null;
+      responsibleTeamId?: string;
+      severity?: string | null;
+    }
+  ) => Promise<void>;
   toggleRoutingRule: (id: string) => Promise<void>;
   deleteRoutingRule: (id: string) => Promise<void>;
 
   // Manual Reassignments & Approvals
   reassignmentRequests: ReassignmentRequest[];
-  requestReassignment: (complaintId: string, toDepartment: string, toTeam: string, reason: string) => void;
-  approveReassignment: (requestId: string, notes?: string) => void;
-  rejectReassignment: (requestId: string, notes?: string) => void;
-  directReassign: (complaintId: string, toDepartment: string, toTeam: string, reason: string) => void;
+  requestReassignment: (
+    complaintId: string,
+    toDepartment: string,
+    toTeam: string,
+    reason: string,
+    options?: { toTeamId?: string; toStaffId?: string; toStaffName?: string }
+  ) => Promise<void>;
+  approveReassignment: (
+    requestId: string,
+    notes?: string,
+    overrideAssignee?: { staffId?: string; teamId?: string }
+  ) => Promise<void>;
+  rejectReassignment: (requestId: string, notes?: string) => Promise<void>;
+  directReassign: (
+    complaintId: string,
+    toDepartment: string,
+    toTeam: string,
+    reason: string,
+    options?: { toTeamId?: string; toStaffId?: string }
+  ) => Promise<void>;
 
   // Multi-Department Collaboration
   addComplaintCollaborator: (
@@ -312,7 +343,12 @@ interface AppContextType {
   ) => Promise<void>;
   confirmStudentResolution: (complaintId: string) => Promise<void>;
 
-  updateComplaintStatus: (complaintId: string, newStatus: Status, note?: string) => Promise<void>;
+  updateComplaintStatus: (
+    complaintId: string,
+    newStatus: Status,
+    note?: string,
+    evidencePhoto?: string
+  ) => Promise<void>;
   assignComplaint: (
     complaintId: string,
     department: Department,
@@ -321,7 +357,7 @@ interface AppContextType {
     team?: string,
     teamId?: string | null
   ) => Promise<void>;
-  overridePriority: (complaintId: string, newPriority: Priority, reason: string) => void;
+  overridePriority: (complaintId: string, newPriority: Priority, reason: string) => Promise<void>;
   addStaffNote: (complaintId: string, noteText: string, isInternal?: boolean) => Promise<void>;
   mergeToExistingComplaint: (existingTicketId: string, studentId: string, studentName: string) => void;
 
@@ -1500,7 +1536,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toTeam: responsibleTeam,
         reason:
           data.aiReasoningSummary ||
-          `Intelligently routed to ${responsibleStaffName} (${responsibleStaffRole}): ${itMatch.matchedRule}`,
+          `Routed to ${responsibleStaffName} (${responsibleStaffRole}): ${itMatch.matchedRule}`,
         changed_by: 'it-routing-engine',
         changedByName: 'CampusFix IT Routing Engine',
         changedByRole: 'System AI',
@@ -1717,15 +1753,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newComplaint;
   };
 
-  // 2. Staff: Accept Work (Status changes to In Progress)
+  // 2. Staff: Accept Work (Status changes to Accepted)
   const acceptWork = async (complaintId: string): Promise<void> => {
     if (auth.isSupabaseMode) {
       const collegeId = auth.collegeId || currentTenant.id;
       await transitionSupabaseProblemStatus({
         collegeId,
         problemId: complaintId,
-        newStatus: 'IN_PROGRESS',
-        note: 'Work accepted and inspection started by staff.',
+        newStatus: 'ACCEPTED',
+        note: 'Work order accepted by staff.',
       });
       await refreshData();
       playAudioChime('alert');
@@ -1897,14 +1933,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ): Promise<void> => {
     if (auth.isSupabaseMode) {
       const collegeId = auth.collegeId || currentTenant.id;
+      const resolvedNote = summaryNote || 'Physical repair completed and verified on-site.';
+      await transitionSupabaseProblemStatus({
+        collegeId,
+        problemId: complaintId,
+        newStatus: 'RESOLVED_BY_STAFF',
+        note: summaryNote || 'Physical repair completed.',
+        resolutionNotes: resolvedNote,
+        evidencePhoto: afterPhotoUrl || undefined,
+        evidenceType: 'after',
+      });
       await transitionSupabaseProblemStatus({
         collegeId,
         problemId: complaintId,
         newStatus: 'AWAITING_CONFIRMATION',
-        note: summaryNote || 'Physical repair completed.',
-        resolutionNotes: summaryNote || 'Physical repair completed and verified on-site.',
-        evidencePhoto: afterPhotoUrl || undefined,
-        evidenceType: 'after',
+        note: 'Submitted for reporter verification.',
+        resolutionNotes: resolvedNote,
       });
       await refreshData();
       playAudioChime('success');
@@ -2153,38 +2197,88 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await verifyStudentResolution(complaintId, true);
   };
 
-  // 6. Admin: Update Status Directly
+  // 6. Staff / Reporter: Transition Status via Validated Workflow RPCs
   const updateComplaintStatus = async (
     complaintId: string,
     newStatus: Status,
-    note?: string
+    note?: string,
+    evidencePhoto?: string
   ): Promise<void> => {
     if (auth.isSupabaseMode) {
       const collegeId = auth.collegeId || currentTenant.id;
-      const mappedStatus =
-        newStatus === 'Work Completed'
-          ? 'AWAITING_CONFIRMATION'
-          : newStatus === 'In Progress' || newStatus === 'Accepted'
-          ? 'IN_PROGRESS'
-          : 'IN_PROGRESS';
+      const trimmedNote = note?.trim();
 
-      if (newStatus === 'Resolved') {
+      if (newStatus === 'Accepted') {
+        await transitionSupabaseProblemStatus({
+          collegeId,
+          problemId: complaintId,
+          newStatus: 'ACCEPTED',
+          note: trimmedNote || 'Work order accepted by staff.',
+        });
+      } else if (newStatus === 'In Progress') {
+        await transitionSupabaseProblemStatus({
+          collegeId,
+          problemId: complaintId,
+          newStatus: 'IN_PROGRESS',
+          note: trimmedNote || 'Status updated to In Progress.',
+          evidencePhoto: evidencePhoto || undefined,
+          evidenceType: evidencePhoto ? 'before' : undefined,
+        });
+      } else if (newStatus === 'Work Completed' || newStatus === 'Student Verification') {
+        if (!trimmedNote || trimmedNote.length < 3) {
+          throw new Error(
+            'Resolution notes (at least 3 characters) are required when marking work completed.'
+          );
+        }
+        if (!evidencePhoto) {
+          throw new Error(
+            'Resolution proof photo (after-repair evidence) is required when marking work completed. Use Complete Work & Upload Evidence.'
+          );
+        }
+        await transitionSupabaseProblemStatus({
+          collegeId,
+          problemId: complaintId,
+          newStatus: 'RESOLVED_BY_STAFF',
+          note: trimmedNote,
+          resolutionNotes: trimmedNote,
+          evidencePhoto,
+          evidenceType: 'after',
+        });
+        await transitionSupabaseProblemStatus({
+          collegeId,
+          problemId: complaintId,
+          newStatus: 'AWAITING_CONFIRMATION',
+          note: 'Submitted for reporter verification.',
+          resolutionNotes: trimmedNote,
+        });
+      } else if (newStatus === 'Resolved') {
         await verifySupabaseProblemResolution({
           collegeId,
           problemId: complaintId,
           isFixed: true,
-          feedback: note || 'Marked resolved via reporter confirmation.',
+          feedback: trimmedNote || 'Confirmed resolved by reporter.',
         });
-      } else {
-        await transitionSupabaseProblemStatus({
+      } else if (newStatus === 'Reopened') {
+        if (!trimmedNote || trimmedNote.length < 3) {
+          throw new Error('A reason (at least 3 characters) is required when reopening a complaint.');
+        }
+        await verifySupabaseProblemResolution({
           collegeId,
           problemId: complaintId,
-          newStatus: mappedStatus,
-          note: note || `Status updated to ${newStatus}`,
-          resolutionNotes:
-            mappedStatus === 'AWAITING_CONFIRMATION' ? note || 'Work completed by staff' : undefined,
+          isFixed: false,
+          feedback: trimmedNote,
+          reopenPhoto: evidencePhoto || undefined,
         });
+      } else if (newStatus === 'Assigned') {
+        throw new Error(
+          'Reassigning complaints must use the Assign Staff workflow so team and assignee rules are enforced.'
+        );
+      } else {
+        throw new Error(
+          `Direct transition to "${newStatus}" is not permitted by the workflow state machine.`
+        );
       }
+
       await refreshData();
       return;
     }
@@ -2343,9 +2437,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 8. Override Priority
-  const overridePriority = (complaintId: string, newPriority: Priority, reason: string) => {
+  const overridePriority = async (
+    complaintId: string,
+    newPriority: Priority,
+    reason: string
+  ): Promise<void> => {
+    const trimmedReason = reason.trim();
+    if (trimmedReason.length < 3) {
+      throw new Error('Priority override justification must be at least 3 characters.');
+    }
+
+    if (auth.isSupabaseMode && !hasPermission(auth.canonicalRole, 'override_priority')) {
+      throw new Error('Only coordinators, HODs, or administrators may override priority.');
+    }
+
+    const existing = allComplaints.find((c) => c.id === complaintId);
+    if (!existing) {
+      throw new Error('Complaint could not be found.');
+    }
+    if (existing.status === 'Resolved' || existing.status === 'Rejected') {
+      throw new Error('Cannot override priority for a resolved or rejected complaint.');
+    }
+    if (existing.priority === newPriority) {
+      throw new Error(`Complaint priority is already set to ${newPriority}.`);
+    }
+
     const now = new Date().toISOString();
-    const actorName = currentUser?.name || 'Department Coordinator';
+    const actorName = auth.profile?.name || currentUser?.name || 'Department Coordinator';
+    const actorRole = auth.isSupabaseMode ? auth.canonicalRole : 'Coordinator';
     const newDeadline = calculateDeadline(newPriority);
 
     setAllComplaints((prev) =>
@@ -2365,7 +2484,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           priorityOverride: {
             previousPriority: prevPriority,
             newPriority,
-            reason,
+            reason: trimmedReason,
             updatedBy: actorName,
             updatedAt: now,
           },
@@ -2376,18 +2495,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               id: `t-${Date.now()}`,
               status: c.status,
               title: `Priority Adjusted: ${prevPriority} → ${newPriority}`,
-              description: `Reason: ${reason} (by ${actorName})`,
+              description: `Reason: ${trimmedReason} (by ${actorName})`,
               timestamp: now,
               actorName,
-              actorRole: 'Coordinator',
+              actorRole,
             },
           ],
         };
       })
     );
 
-    logAudit(complaintId, 'Priority Override', undefined, newPriority, reason);
-    broadcastSync('PRIORITY_OVERRIDDEN', { complaintId, newPriority, tenantId: currentTenant.id });
+    if (!auth.isSupabaseMode) {
+      logAudit(complaintId, 'Priority Override', existing.priority, newPriority, trimmedReason);
+      broadcastSync('PRIORITY_OVERRIDDEN', { complaintId, newPriority, tenantId: currentTenant.id });
+    }
+    playAudioChime('alert');
   };
 
   // 9. Add Staff Note
@@ -2615,13 +2737,90 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newRule;
   };
 
-  const updateRoutingRule = (id: string, updates: Partial<RoutingRule>) => {
+  const updateRoutingRule = async (
+    id: string,
+    updates: Partial<RoutingRule> & {
+      categoryId?: string | null;
+      responsibleTeamId?: string;
+      severity?: string | null;
+    }
+  ): Promise<void> => {
+    const existing = routingRules.find((r) => r.id === id);
+    if (!existing) {
+      throw new Error('Routing rule not found.');
+    }
+
+    const nextCategory = updates.category ?? existing.category;
+    const nextPriority = updates.priority ?? existing.priority;
+    const nextTeamName = updates.responsibleTeam ?? existing.responsibleTeam;
+    const nextSubCategory =
+      updates.subCategory !== undefined ? updates.subCategory : existing.subCategory;
+    const nextDescription =
+      updates.description !== undefined ? updates.description : existing.description;
+    const nextLocationKeyword =
+      updates.locationOverride !== undefined
+        ? updates.locationOverride?.buildingKeyword || null
+        : existing.locationOverride?.buildingKeyword || null;
+    const nextIsActive =
+      updates.isActive !== undefined
+        ? updates.isActive
+        : updates.is_active !== undefined
+        ? updates.is_active
+        : existing.isActive !== undefined
+        ? existing.isActive
+        : existing.is_active;
+
+    if (auth.isSupabaseMode) {
+      const teamId =
+        updates.responsibleTeamId ||
+        updates.responsible_team_id ||
+        supabaseRefs?.responsibleTeams.find(
+          (t) =>
+            t.name.toLowerCase() === nextTeamName.toLowerCase() ||
+            t.name.toLowerCase().includes(nextTeamName.toLowerCase())
+        )?.id ||
+        existing.responsible_team_id;
+
+      if (!teamId) {
+        throw new Error('Please select a valid responsible team in Supabase.');
+      }
+
+      const categoryId =
+        updates.categoryId !== undefined
+          ? updates.categoryId
+          : updates.issue_category_id ??
+            supabaseRefs?.categories.find((c) =>
+              c.name.toLowerCase().includes(nextCategory.toLowerCase())
+            )?.id ??
+            existing.issue_category_id ??
+            null;
+
+      const ruleName =
+        (nextSubCategory && nextSubCategory.trim()) ||
+        (nextDescription && nextDescription.trim()) ||
+        `${nextCategory} -> ${nextTeamName}`;
+
+      await updateRoutingRuleRecord({
+        ruleId: id,
+        name: ruleName,
+        locationType: nextLocationKeyword ? nextLocationKeyword.trim() : null,
+        categoryId,
+        severity: updates.severity ?? nextPriority.toUpperCase(),
+        responsibleTeamId: teamId,
+        priority: nextPriority === 'Critical' ? 1 : nextPriority === 'High' ? 5 : 10,
+        isActive: nextIsActive,
+      });
+
+      await refreshData();
+      playAudioChime('success');
+      return;
+    }
+
     setRoutingRules((prev) =>
       prev.map((r) => (r.id === id ? { ...r, ...updates } : r))
     );
-    if (!auth.isSupabaseMode) {
-      broadcastSync('ROUTING_RULE_UPDATED', { ruleId: id });
-    }
+    playAudioChime('success');
+    broadcastSync('ROUTING_RULE_UPDATED', { ruleId: id });
   };
 
   const toggleRoutingRule = async (id: string): Promise<void> => {
@@ -2649,17 +2848,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 14. Manual Department Reassignments & Approvals
-  const requestReassignment = (
+  const requestReassignment = async (
     complaintId: string,
     toDepartment: string,
     toTeam: string,
-    reason: string
-  ) => {
+    reason: string,
+    options?: { toTeamId?: string; toStaffId?: string; toStaffName?: string }
+  ): Promise<void> => {
+    const trimmedReason = reason.trim();
+    if (trimmedReason.length < 5) {
+      throw new Error('Please provide a reassignment reason of at least 5 characters.');
+    }
+
     const complaint = allComplaints.find((c) => c.id === complaintId);
-    if (!complaint) return;
-    const now = new Date().toISOString();
-    const actorName = currentUser?.name || 'Department Admin';
+    if (!complaint) {
+      throw new Error('Complaint could not be found.');
+    }
+    if (
+      complaint.status === 'Resolved' ||
+      complaint.status === 'Work Completed' ||
+      complaint.status === 'Rejected'
+    ) {
+      throw new Error(`Complaints in "${complaint.status}" status cannot be reassigned.`);
+    }
+
     const fromDept = complaint.responsibleDepartment || complaint.department;
+    if (
+      toDepartment.trim().toLowerCase() === fromDept.trim().toLowerCase() &&
+      toTeam.trim().toLowerCase() === (complaint.responsibleTeam || '').trim().toLowerCase()
+    ) {
+      throw new Error('Select a different target department or team for reassignment.');
+    }
+
+    const alreadyPending = reassignmentRequests.some(
+      (r) =>
+        r.complaintId === complaintId &&
+        (r.status === 'Pending' || r.status === 'Pending Approval')
+    );
+    if (alreadyPending) {
+      throw new Error('A reassignment request is already pending approval for this complaint.');
+    }
+
+    const now = new Date().toISOString();
+    const actorName = auth.profile?.name || currentUser?.name || 'Department Admin';
+
+    const resolvedTeamId =
+      options?.toTeamId ||
+      supabaseRefs?.responsibleTeams.find(
+        (t) =>
+          t.name.toLowerCase() === toTeam.toLowerCase() ||
+          t.name.toLowerCase() === toDepartment.toLowerCase()
+      )?.id;
 
     const req: ReassignmentRequest = {
       id: `reassign-${Date.now()}`,
@@ -2668,9 +2907,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       fromDepartment: fromDept,
       toDepartment,
       toTeam,
+      toTeamId: resolvedTeamId,
+      toStaffId: options?.toStaffId,
+      toStaffName: options?.toStaffName,
       requestedBy: actorName,
       requestedAt: now,
-      reason,
+      reason: trimmedReason,
       status: 'Pending',
     };
 
@@ -2688,51 +2930,131 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               id: `t-${Date.now()}`,
               status: c.status,
               title: `Reassignment Requested: ${fromDept} → ${toDepartment}`,
-              description: `Requested by ${actorName}. Reason: "${reason}". Awaiting College Admin approval.`,
+              description: `Requested by ${actorName}. Reason: "${trimmedReason}". Awaiting College Admin approval.`,
               timestamp: now,
               actorName,
-              actorRole: 'Department Admin',
+              actorRole: auth.isSupabaseMode ? auth.canonicalRole : 'Department Admin',
             },
           ],
         };
       })
     );
 
-    logAudit(
-      complaintId,
-      'Reassignment Requested',
-      fromDept,
-      `${toDepartment} (${toTeam})`,
-      reason
-    );
-
-    // Notify College Admin
-    setAllNotifications((prev) => [
-      {
-        id: `notif-${Date.now()}-adm`,
-        tenantId: currentTenant.id,
-        userId: 'admin',
-        targetRole: 'admin',
+    if (!auth.isSupabaseMode) {
+      logAudit(
         complaintId,
-        ticketId: complaintId,
-        title: `Reassignment Request: Ticket ${complaint.ticket_id || complaint.id}`,
-        message: `${actorName} requested transfer from ${fromDept} to ${toDepartment} (${toTeam}). Reason: "${reason}"`,
-        type: 'urgent_alert',
-        read: false,
-        createdAt: now,
-      },
-      ...prev,
-    ]);
+        'Reassignment Requested',
+        fromDept,
+        `${toDepartment} (${toTeam})`,
+        trimmedReason
+      );
+
+      // Notify College Admin in Demo mode
+      setAllNotifications((prev) => [
+        {
+          id: `notif-${Date.now()}-adm`,
+          tenantId: currentTenant.id,
+          userId: 'admin',
+          targetRole: 'admin',
+          complaintId,
+          ticketId: complaintId,
+          title: `Reassignment Request: Ticket ${complaint.ticket_id || complaint.id}`,
+          message: `${actorName} requested transfer from ${fromDept} to ${toDepartment} (${toTeam}). Reason: "${trimmedReason}"`,
+          type: 'urgent_alert',
+          read: false,
+          createdAt: now,
+        },
+        ...prev,
+      ]);
+      broadcastSync('REASSIGNMENT_REQUESTED', { requestId: req.id, complaintId });
+    }
 
     playAudioChime('alert');
-    broadcastSync('REASSIGNMENT_REQUESTED', { requestId: req.id, complaintId });
   };
 
-  const approveReassignment = (requestId: string, notes?: string) => {
+  const approveReassignment = async (
+    requestId: string,
+    notes?: string,
+    overrideAssignee?: { staffId?: string; teamId?: string }
+  ): Promise<void> => {
     const req = reassignmentRequests.find((r) => r.id === requestId);
-    if (!req || req.status !== 'Pending') return;
+    if (!req || (req.status !== 'Pending' && req.status !== 'Pending Approval')) {
+      throw new Error('This reassignment request is no longer pending.');
+    }
+
+    const trimmedNotes = notes?.trim();
     const now = new Date().toISOString();
-    const actorName = currentUser?.name || 'College Administrator';
+    const actorName = auth.profile?.name || currentUser?.name || 'College Administrator';
+
+    if (auth.isSupabaseMode) {
+      if (
+        !hasPermission(auth.canonicalRole, 'assign_staff') &&
+        !hasPermission(auth.canonicalRole, 'reassign_department')
+      ) {
+        throw new Error('Only coordinators, HODs, or administrators may approve reassignments.');
+      }
+
+      const targetTeamId =
+        overrideAssignee?.teamId ||
+        req.toTeamId ||
+        supabaseRefs?.responsibleTeams.find(
+          (t) =>
+            t.name.toLowerCase() === req.toTeam.toLowerCase() ||
+            t.name.toLowerCase() === req.toDepartment.toLowerCase()
+        )?.id ||
+        null;
+
+      const targetStaffId =
+        overrideAssignee?.staffId ||
+        req.toStaffId ||
+        (targetTeamId
+          ? collegeUsers.find(
+              (u) =>
+                u.responsible_team_id === targetTeamId &&
+                u.role.toUpperCase() !== 'STUDENT'
+            )?.id
+          : undefined) ||
+        collegeUsers.find(
+          (u) =>
+            u.role.toUpperCase() === 'RESPONSIBLE_STAFF' ||
+            u.role.toUpperCase() === 'TECHNICIAN'
+        )?.id;
+
+      if (!targetStaffId) {
+        throw new Error(
+          'Select an eligible target staff member before approving reassignment in Supabase mode.'
+        );
+      }
+
+      await assignSupabaseProblem({
+        problemId: req.complaintId,
+        assignedToUserId: targetStaffId,
+        teamId: targetTeamId,
+        note: trimmedNotes
+          ? `Reassignment approved (${req.fromDepartment} -> ${req.toDepartment}): ${trimmedNotes}`
+          : `Reassignment approved (${req.fromDepartment} -> ${req.toDepartment}): ${req.reason}`,
+      });
+
+      setReassignmentRequests((prev) =>
+        prev.map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                status: 'Approved',
+                approvedBy: actorName,
+                approvedAt: now,
+                reviewedBy: actorName,
+                reviewedAt: now,
+                notes: trimmedNotes,
+              }
+            : r
+        )
+      );
+
+      await refreshData();
+      playAudioChime('success');
+      return;
+    }
 
     setReassignmentRequests((prev) =>
       prev.map((r) =>
@@ -2742,7 +3064,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               status: 'Approved',
               approvedBy: actorName,
               approvedAt: now,
-              notes,
+              reviewedBy: actorName,
+              reviewedAt: now,
+              notes: trimmedNotes,
             }
           : r
       )
@@ -2760,7 +3084,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           toDepartment: req.toDepartment,
           to_team: req.toTeam,
           toTeam: req.toTeam,
-          reason: `Reassignment approved by Admin: ${notes || req.reason}`,
+          reason: `Reassignment approved by Admin: ${trimmedNotes || req.reason}`,
           status: 'Transferred',
           initiated_by: actorName,
           initiatedBy: actorName,
@@ -2792,7 +3116,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               id: `t-${Date.now()}`,
               status: 'Assigned',
               title: `Reassignment Approved: Transferred to ${req.toDepartment}`,
-              description: `Admin ${actorName} approved transfer to ${req.toDepartment} (${req.toTeam}). ${notes ? `Note: ${notes}` : ''}`,
+              description: `Admin ${actorName} approved transfer to ${req.toDepartment} (${req.toTeam}). ${trimmedNotes ? `Note: ${trimmedNotes}` : ''}`,
               timestamp: now,
               actorName,
               actorRole: 'College Admin',
@@ -2807,7 +3131,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       'Reassignment Approved',
       req.fromDepartment,
       `${req.toDepartment} (${req.toTeam})`,
-      notes || req.reason
+      trimmedNotes || req.reason
     );
 
     setAllNotifications((prev) => [
@@ -2831,11 +3155,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     broadcastSync('REASSIGNMENT_APPROVED', { requestId, complaintId: req.complaintId });
   };
 
-  const rejectReassignment = (requestId: string, notes?: string) => {
+  const rejectReassignment = async (requestId: string, notes?: string): Promise<void> => {
     const req = reassignmentRequests.find((r) => r.id === requestId);
-    if (!req || req.status !== 'Pending') return;
+    if (!req || (req.status !== 'Pending' && req.status !== 'Pending Approval')) {
+      throw new Error('This reassignment request is no longer pending.');
+    }
+
+    if (
+      auth.isSupabaseMode &&
+      !hasPermission(auth.canonicalRole, 'assign_staff') &&
+      !hasPermission(auth.canonicalRole, 'reassign_department')
+    ) {
+      throw new Error('Only coordinators, HODs, or administrators may reject reassignments.');
+    }
+
+    const trimmedNotes = notes?.trim();
     const now = new Date().toISOString();
-    const actorName = currentUser?.name || 'College Administrator';
+    const actorName = auth.profile?.name || currentUser?.name || 'College Administrator';
 
     setReassignmentRequests((prev) =>
       prev.map((r) =>
@@ -2845,7 +3181,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               status: 'Rejected',
               approvedBy: actorName,
               approvedAt: now,
-              notes: notes || 'Rejected by administrator',
+              reviewedBy: actorName,
+              reviewedAt: now,
+              notes: trimmedNotes || 'Rejected by administrator',
             }
           : r
       )
@@ -2863,34 +3201,102 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               id: `t-${Date.now()}`,
               status: c.status,
               title: `Reassignment Rejected by Admin`,
-              description: `Transfer to ${req.toDepartment} was rejected. Note: ${notes || 'Retained in current department'}.`,
+              description: `Transfer to ${req.toDepartment} was rejected. Note: ${trimmedNotes || 'Retained in current department'}.`,
               timestamp: now,
               actorName,
-              actorRole: 'College Admin',
+              actorRole: auth.isSupabaseMode ? auth.canonicalRole : 'College Admin',
             },
           ],
         };
       })
     );
 
-    logAudit(
-      req.complaintId,
-      'Reassignment Rejected',
-      req.fromDepartment,
-      req.fromDepartment,
-      notes || 'Rejected by Admin'
-    );
+    if (!auth.isSupabaseMode) {
+      logAudit(
+        req.complaintId,
+        'Reassignment Rejected',
+        req.fromDepartment,
+        req.fromDepartment,
+        trimmedNotes || 'Rejected by Admin'
+      );
+      broadcastSync('REASSIGNMENT_REJECTED', { requestId, complaintId: req.complaintId });
+    }
 
     playAudioChime('alert');
-    broadcastSync('REASSIGNMENT_REJECTED', { requestId, complaintId: req.complaintId });
   };
 
-  const directReassign = (
+  const directReassign = async (
     complaintId: string,
     toDepartment: string,
     toTeam: string,
-    reason: string
-  ) => {
+    reason: string,
+    options?: { toTeamId?: string; toStaffId?: string }
+  ): Promise<void> => {
+    const trimmedReason = reason.trim();
+    if (trimmedReason.length < 5) {
+      throw new Error('Please provide a reassignment reason of at least 5 characters.');
+    }
+
+    const complaint = allComplaints.find((c) => c.id === complaintId);
+    if (!complaint) {
+      throw new Error('Complaint could not be found.');
+    }
+    if (
+      complaint.status === 'Resolved' ||
+      complaint.status === 'Work Completed' ||
+      complaint.status === 'Rejected'
+    ) {
+      throw new Error(`Complaints in "${complaint.status}" status cannot be reassigned.`);
+    }
+
+    if (auth.isSupabaseMode) {
+      if (
+        !hasPermission(auth.canonicalRole, 'assign_staff') &&
+        !hasPermission(auth.canonicalRole, 'reassign_department')
+      ) {
+        throw new Error('Only coordinators, HODs, or administrators may reassign complaints.');
+      }
+
+      const targetTeamId =
+        options?.toTeamId ||
+        supabaseRefs?.responsibleTeams.find(
+          (t) =>
+            t.name.toLowerCase() === toTeam.toLowerCase() ||
+            t.name.toLowerCase() === toDepartment.toLowerCase()
+        )?.id ||
+        null;
+
+      const targetStaffId =
+        options?.toStaffId ||
+        (targetTeamId
+          ? collegeUsers.find(
+              (u) =>
+                u.responsible_team_id === targetTeamId &&
+                u.role.toUpperCase() !== 'STUDENT'
+            )?.id
+          : undefined) ||
+        collegeUsers.find(
+          (u) =>
+            u.role.toUpperCase() === 'RESPONSIBLE_STAFF' ||
+            u.role.toUpperCase() === 'TECHNICIAN'
+        )?.id;
+
+      if (!targetStaffId) {
+        throw new Error('Please select a registered staff member for direct reassignment.');
+      }
+
+      await assignSupabaseProblem({
+        problemId: complaintId,
+        assignedToUserId: targetStaffId,
+        teamId: targetTeamId,
+        note: `Direct reassign (${toDepartment} - ${toTeam}): ${trimmedReason}`,
+      });
+
+      await refreshData();
+      playAudioChime('success');
+      return;
+    }
+
     const now = new Date().toISOString();
     const actorName = currentUser?.name || 'College Administrator';
 
@@ -2907,7 +3313,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           toDepartment,
           to_team: toTeam,
           toTeam,
-          reason: `Direct reassign by Admin: ${reason}`,
+          reason: `Direct reassign by Admin: ${trimmedReason}`,
           status: 'Transferred',
           initiated_by: actorName,
           initiatedBy: actorName,
@@ -2939,7 +3345,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               id: `t-${Date.now()}`,
               status: 'Assigned',
               title: `Admin Reassigned: ${prevDept} → ${toDepartment}`,
-              description: `Transferred to ${toDepartment} (${toTeam}) by ${actorName}. Reason: "${reason}"`,
+              description: `Transferred to ${toDepartment} (${toTeam}) by ${actorName}. Reason: "${trimmedReason}"`,
               timestamp: now,
               actorName,
               actorRole: 'College Admin',
@@ -2954,7 +3360,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       'Direct Reassignment',
       undefined,
       `${toDepartment} (${toTeam})`,
-      reason
+      trimmedReason
     );
 
     playAudioChime('success');

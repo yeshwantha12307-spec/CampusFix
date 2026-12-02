@@ -28,3 +28,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local database backups & Playwright browser scratch artifacts
+backups/
+.playwright-mcp/

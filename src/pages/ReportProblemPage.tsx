@@ -321,26 +321,34 @@ export const ReportProblemPage: React.FC<ReportProblemPageProps> = ({ onNavigate
   // Start AI Analysis (Section 10)
   const handleStartAnalysis = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !description.trim()) return;
+    if (!title.trim() || !description.trim()) {
+      setSubmitError('Please provide both a problem title and a detailed description before submitting.');
+      return;
+    }
 
     setSubmitError(null);
     setIsAnalyzing(true);
     setSubmittedComplaint(null);
 
-    const primaryImageUrl = photos[0]?.url;
-    const originDept = reportedDept || currentUser?.department || 'Information Technology (IT)';
+    try {
+      const primaryImageUrl = photos[0]?.url;
+      const originDept = reportedDept || currentUser?.department || 'Information Technology (IT)';
 
-    // AI Engine analyzes text + location + photo + reporter department + routing rules
-    const analysis = await analyzeComplaint(
-      title,
-      description,
-      { campus: `${currentTenant.shortName} Campus`, building, floor, room },
-      primaryImageUrl,
-      originDept,
-      routingRules,
-      reporterYear
-    );
-    setPendingAnalysis(analysis);
+      // AI Engine analyzes text + location + photo + reporter department + routing rules
+      const analysis = await analyzeComplaint(
+        title.trim(),
+        description.trim(),
+        { campus: `${currentTenant.shortName} Campus`, building, floor, room },
+        primaryImageUrl,
+        originDept,
+        routingRules,
+        reporterYear
+      );
+      setPendingAnalysis(analysis);
+    } catch (err) {
+      setIsAnalyzing(false);
+      setSubmitError(err instanceof Error ? err.message : 'Unable to analyze complaint details.');
+    }
   };
 
   // When AI Analysis Animation Finishes -> Registers Real Ticket

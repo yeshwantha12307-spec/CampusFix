@@ -1,28 +1,97 @@
 import React, { useState } from 'react';
-import { ArrowRightLeft, Check, X, Clock, AlertCircle, Building2, User } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  Check,
+  X,
+  Clock,
+  AlertCircle,
+  User,
+  CheckCircle2,
+  Loader2,
+} from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { formatDate } from '../../utils/formatters';
 
 interface ReassignmentApprovalsCardProps {
   onNavigate?: (view: string, complaintId?: string) => void;
 }
 
-export const ReassignmentApprovalsCard: React.FC<ReassignmentApprovalsCardProps> = ({ onNavigate }) => {
-  const { reassignmentRequests, approveReassignment, rejectReassignment, getComplaintById } =
-    useApp();
+export const ReassignmentApprovalsCard: React.FC<ReassignmentApprovalsCardProps> = ({
+  onNavigate,
+}) => {
+  const {
+    reassignmentRequests,
+    approveReassignment,
+    rejectReassignment,
+    getComplaintById,
+    collegeUsers,
+  } = useApp();
+  const { isSupabaseMode } = useAuth();
 
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [selectedRequest, setSelectedRequest] = useState<string | null>(null);
+  const [selectedStaffByReq, setSelectedStaffByReq] = useState<Record<string, string>>({});
+  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  const pendingRequests = reassignmentRequests.filter((r) => r.status === 'Pending' || r.status === 'Pending Approval');
-  const pastRequests = reassignmentRequests.filter((r) => r.status === 'Approved' || r.status === 'Rejected');
+  const eligibleStaff = collegeUsers.filter((u) => u.role.toUpperCase() !== 'STUDENT');
 
-  const handleApprove = (id: string) => {
-    approveReassignment(id, notes[id]);
+  const pendingRequests = reassignmentRequests.filter(
+    (r) => r.status === 'Pending' || r.status === 'Pending Approval'
+  );
+  const pastRequests = reassignmentRequests.filter(
+    (r) => r.status === 'Approved' || r.status === 'Rejected'
+  );
+
+  const handleApprove = async (id: string, defaultStaffId?: string, teamId?: string) => {
+    if (processingRequestId) return;
+    setActionError(null);
+    setActionSuccess(null);
+
+    const chosenStaffId = selectedStaffByReq[id] || defaultStaffId || '';
+    if (isSupabaseMode && !chosenStaffId) {
+      setActionError('Select an eligible target staff member before approving reassignment.');
+      return;
+    }
+
+    setProcessingRequestId(id);
+    try {
+      await approveReassignment(
+        id,
+        notes[id]?.trim() || undefined,
+        isSupabaseMode
+          ? { staffId: chosenStaffId || undefined, teamId: teamId || undefined }
+          : undefined
+      );
+      setActionSuccess('Reassignment request approved and complaint transferred.');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to approve reassignment.');
+    } finally {
+      setProcessingRequestId(null);
+    }
   };
 
-  const handleReject = (id: string) => {
-    rejectReassignment(id, notes[id]);
+  const handleReject = async (id: string) => {
+    if (processingRequestId) return;
+    setActionError(null);
+    setActionSuccess(null);
+
+    const trimmedNote = (notes[id] || '').trim();
+    if (trimmedNote.length < 3) {
+      setActionError('Please enter a rejection reason (at least 3 characters) before rejecting.');
+      return;
+    }
+
+    setProcessingRequestId(id);
+    try {
+      await rejectReassignment(id, trimmedNote);
+      setActionSuccess('Reassignment request rejected; ticket retained in current team.');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to reject reassignment.');
+    } finally {
+      setProcessingRequestId(null);
+    }
   };
 
   return (
@@ -49,6 +118,44 @@ export const ReassignmentApprovalsCard: React.FC<ReassignmentApprovalsCardProps>
         </div>
       </div>
 
+      {actionError && (
+        <div
+          role="alert"
+          className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center justify-between gap-2"
+        >
+          <span className="flex items-center gap-1.5">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+            {actionError}
+          </span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="text-red-600 hover:text-red-800 font-bold cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {actionSuccess && (
+        <div
+          role="status"
+          className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between gap-2"
+        >
+          <span className="flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            {actionSuccess}
+          </span>
+          <button
+            type="button"
+            onClick={() => setActionSuccess(null)}
+            className="text-emerald-600 hover:text-emerald-800 font-bold cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Pending List */}
       {pendingRequests.length === 0 ? (
         <div className="p-8 text-center rounded-2xl bg-slate-50 border border-slate-100 text-slate-400 text-xs">
@@ -59,7 +166,18 @@ export const ReassignmentApprovalsCard: React.FC<ReassignmentApprovalsCardProps>
           {pendingRequests.map((req) => {
             const complaint = getComplaintById(req.complaintId);
             const requesterName =
-              typeof req.requestedBy === 'string' ? req.requestedBy : req.requestedBy?.name || 'Department Admin';
+              typeof req.requestedBy === 'string'
+                ? req.requestedBy
+                : req.requestedBy?.name || 'Department Admin';
+            const isProcessing = processingRequestId === req.id;
+            const defaultStaff =
+              req.toStaffId ||
+              (req.toTeamId
+                ? eligibleStaff.find((u) => u.responsible_team_id === req.toTeamId)?.id
+                : undefined) ||
+              eligibleStaff[0]?.id ||
+              '';
+            const activeStaffSelection = selectedStaffByReq[req.id] ?? defaultStaff;
 
             return (
               <div
@@ -68,9 +186,13 @@ export const ReassignmentApprovalsCard: React.FC<ReassignmentApprovalsCardProps>
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded-md border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.('complaint-detail', req.complaintId)}
+                      className="font-mono font-bold text-blue-700 hover:text-blue-900 bg-white px-2 py-0.5 rounded-md border border-slate-200 cursor-pointer"
+                    >
                       {req.ticketNumber || req.ticketId || req.complaintId}
-                    </span>
+                    </button>
                     <span className="font-semibold text-slate-800">
                       {complaint?.title || 'Campus Problem'}
                     </span>
@@ -104,33 +226,75 @@ export const ReassignmentApprovalsCard: React.FC<ReassignmentApprovalsCardProps>
                 </div>
 
                 {/* Reason & Requester */}
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-slate-600">
-                  <div>
-                    <span className="font-semibold text-slate-900">Reason: </span>
-                    <span className="italic">"{req.reason}"</span>
-                    <div className="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
-                      <User className="w-3 h-3" />
-                      Requested by <span className="font-medium text-slate-700">{requesterName}</span>
-                    </div>
+                <div className="text-slate-600">
+                  <span className="font-semibold text-slate-900">Reason: </span>
+                  <span className="italic">&ldquo;{req.reason}&rdquo;</span>
+                  <div className="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
+                    <User className="w-3 h-3" />
+                    Requested by <span className="font-medium text-slate-700">{requesterName}</span>
                   </div>
+                </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => handleReject(req.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors"
+                {/* Reviewer Note & Assignee Selection */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <input
+                    type="text"
+                    disabled={isProcessing}
+                    value={notes[req.id] || ''}
+                    onChange={(e) => {
+                      setNotes((prev) => ({ ...prev, [req.id]: e.target.value }));
+                      if (actionError) setActionError(null);
+                    }}
+                    placeholder="Admin decision note (required if rejecting)..."
+                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+
+                  {isSupabaseMode && eligibleStaff.length > 0 && (
+                    <select
+                      disabled={isProcessing}
+                      value={activeStaffSelection}
+                      onChange={(e) =>
+                        setSelectedStaffByReq((prev) => ({
+                          ...prev,
+                          [req.id]: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     >
-                      <X className="w-3.5 h-3.5" />
-                      Reject
-                    </button>
-                    <button
-                      onClick={() => handleApprove(req.id)}
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-all"
-                    >
+                      <option value="">Select target assignee...</option>
+                      {eligibleStaff.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          Assign to: {u.full_name} ({u.role})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => void handleReject(req.id)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-60 border border-rose-200 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={() => void handleApprove(req.id, activeStaffSelection, req.toTeamId)}
+                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 shadow-sm transition-all cursor-pointer"
+                  >
+                    {isProcessing ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
                       <Check className="w-3.5 h-3.5" />
-                      Approve &amp; Reassign
-                    </button>
-                  </div>
+                    )}
+                    {isProcessing ? 'Processing...' : 'Approve & Reassign'}
+                  </button>
                 </div>
               </div>
             );
@@ -166,6 +330,11 @@ export const ReassignmentApprovalsCard: React.FC<ReassignmentApprovalsCardProps>
                   <span className="text-slate-600">
                     {req.fromDepartment} → {req.toDepartment}
                   </span>
+                  {req.notes && (
+                    <span className="text-slate-400 italic hidden sm:inline">
+                      ({req.notes})
+                    </span>
+                  )}
                 </div>
                 <div className="text-[11px] text-slate-400 font-mono">
                   {formatDate(req.approvedAt || req.reviewedAt || req.requestedAt)}

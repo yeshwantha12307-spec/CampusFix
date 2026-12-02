@@ -176,7 +176,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, init
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Real-time infrastructure telemetry, critical hazard alerting, SLA compliance monitoring, and incident command.
+            Infrastructure oversight, SLA compliance tracking, campus problem mapping, and incident coordination.
           </p>
         </div>
 
@@ -211,7 +211,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, init
             id: 'routing',
             label: 'Cross-Department Routing',
             icon: ArrowRightLeft,
-            badge: reassignmentRequests.filter((r) => r.status === 'Pending').length || undefined,
+            badge: reassignmentRequests.filter((r) => r.status === 'Pending' || r.status === 'Pending Approval').length || undefined,
           },
           { id: 'map', label: 'Campus Problem Map', icon: MapPin },
           { id: 'incidents', label: `Campus Incidents (${incidents.length})`, icon: Flame },
@@ -431,7 +431,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, init
                       High Priority Hazard Alert ({criticalIssues.length} active emergency orders)
                     </h3>
                     <p className="text-xs text-red-700">
-                      Immediate life safety, fire, or high-voltage risks flagged by AI neural inspection.
+                      Safety, fire, or high-voltage risks flagged during complaint priority triage.
                     </p>
                   </div>
                 </div>

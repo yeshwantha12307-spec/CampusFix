@@ -33,7 +33,9 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => {
   const { activeRole, currentUser, unreadNotificationCount, currentTenant, logout, reassignmentRequests } = useApp();
 
-  const pendingReassignments = (reassignmentRequests || []).filter((r) => r.status === 'Pending').length;
+  const pendingReassignments = (reassignmentRequests || []).filter(
+    (r) => r.status === 'Pending' || r.status === 'Pending Approval'
+  ).length;
 
   interface NavItem {
     id: string;
@@ -72,7 +74,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
     if (activeRole === 'coordinator') {
       return [
         { id: 'staff-dashboard', label: 'Department Triage', icon: Inbox },
-        { id: 'admin-routing', label: 'Cross-Dept Routing', icon: ArrowRightLeft },
+        { id: 'admin-routing', label: 'Cross-Dept Routing', icon: ArrowRightLeft, badge: pendingReassignments || undefined },
         { id: 'ewaste-prediction', label: 'E-Waste Prediction Hub', icon: Recycle, highlight: true },
         { id: 'admin-complaints', label: 'Campus Tickets', icon: ListFilter },
         { id: 'admin-locations', label: 'Campus Locations', icon: MapPin },
@@ -177,13 +179,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onNavigate }) => 
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <Icon
-                    className={`w-4 h-4 ${
+                    className={`w-4 h-4 shrink-0 ${
                       isActive ? 'text-white' : item.highlight ? 'text-blue-600' : 'text-slate-500'
                     }`}
                   />
-                  <span>{item.label}</span>
+                  <span className="truncate whitespace-nowrap">{item.label}</span>
                 </div>
                 {item.badge !== undefined && item.badge > 0 && (
                   <span

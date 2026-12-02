@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Clock, CircleAlert, Sparkles, UserCheck, Wrench, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Sparkles, UserCheck, Wrench, ShieldCheck } from 'lucide-react';
 import { Complaint, Status } from '../../types';
 import { formatDate } from '../../utils/formatters';
 
@@ -23,11 +23,25 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   onStudentConfirm,
   canConfirm = false,
 }) => {
-  // Determine progress position
+  // Determine progress position (supports all workflow statuses cleanly within the 6-stage layout)
   const isRejected = complaint.status === 'Rejected';
   const isResolved = complaint.status === 'Resolved';
+  const isAwaitingVerification =
+    complaint.status === 'Work Completed' || complaint.status === 'Student Verification';
   const isInProgress = complaint.status === 'In Progress';
-  const isAssigned = complaint.status === 'Assigned' || isInProgress || isResolved;
+  const isAssigned =
+    complaint.status === 'Assigned' ||
+    complaint.status === 'Accepted' ||
+    complaint.status === 'Reopened' ||
+    complaint.status === 'Escalated' ||
+    isInProgress ||
+    isAwaitingVerification ||
+    isResolved;
+  const canShowConfirmPrompt =
+    Boolean(onStudentConfirm) &&
+    canConfirm &&
+    !complaint.studentConfirmed &&
+    (isAwaitingVerification || isResolved);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6">
@@ -48,24 +62,28 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           let isComplete = false;
           let isCurrent = false;
 
-          if (stage.key === 'Submitted') isComplete = true;
-          if (stage.key === 'Analyzed') isComplete = true;
+          if (stage.key === 'Submitted') isComplete = !isRejected;
+          if (stage.key === 'Analyzed') isComplete = !isRejected;
           if (stage.key === 'Assigned') {
-            if (isAssigned) isComplete = true;
-            if (complaint.status === 'Assigned') isCurrent = true;
+            if (!isRejected && isAssigned) isComplete = true;
+            if (complaint.status === 'Assigned' || complaint.status === 'Accepted' || complaint.status === 'Reopened') {
+              isCurrent = true;
+            }
           }
           if (stage.key === 'In Progress') {
             if (isInProgress) isCurrent = true;
-            if (isResolved) isComplete = true;
+            if (isAwaitingVerification || isResolved) isComplete = true;
           }
           if (stage.key === 'Resolved') {
-            if (isResolved) {
+            if (isAwaitingVerification) {
+              isCurrent = true;
+            } else if (isResolved) {
               isComplete = true;
               if (!complaint.studentConfirmed) isCurrent = true;
             }
           }
           if (stage.key === 'Confirmed') {
-            if (complaint.studentConfirmed) isComplete = true;
+            if (complaint.studentConfirmed || isResolved) isComplete = true;
           }
 
           const IconComponent = stage.icon;
@@ -105,53 +123,59 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
       </div>
 
       {/* Detailed Chronological Event Logs */}
-      <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-        {complaint.timeline.map((event, idx) => {
-          const isLatest = idx === complaint.timeline.length - 1;
+      {complaint.timeline.length === 0 ? (
+        <div className="py-6 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+          No status timeline entries have been recorded yet.
+        </div>
+      ) : (
+        <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+          {complaint.timeline.map((event, idx) => {
+            const isLatest = idx === complaint.timeline.length - 1;
 
-          return (
-            <div key={event.id || idx} className="relative">
-              {/* Bullet */}
-              <div
-                className={`absolute -left-6 top-1.5 w-3.5 h-3.5 rounded-full border-2 border-white ring-2 ${
-                  isLatest
-                    ? 'bg-blue-600 ring-blue-200'
-                    : event.status === 'Resolved'
-                    ? 'bg-emerald-600 ring-emerald-200'
-                    : 'bg-slate-400 ring-slate-100'
-                }`}
-              />
+            return (
+              <div key={event.id || idx} className="relative">
+                {/* Bullet */}
+                <div
+                  className={`absolute -left-6 top-1.5 w-3.5 h-3.5 rounded-full border-2 border-white ring-2 ${
+                    isLatest
+                      ? 'bg-blue-600 ring-blue-200'
+                      : event.status === 'Resolved'
+                      ? 'bg-emerald-600 ring-emerald-200'
+                      : 'bg-slate-400 ring-slate-100'
+                  }`}
+                />
 
-              <div className="bg-slate-50/80 rounded-xl p-3.5 border border-slate-200/70">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                  <span className="text-sm font-semibold text-slate-900">
-                    {event.title}
-                  </span>
-                  <span className="text-xs font-mono text-slate-400">
-                    {formatDate(event.timestamp)}
-                  </span>
-                </div>
+                <div className="bg-slate-50/80 rounded-xl p-3.5 border border-slate-200/70">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <span className="text-sm font-semibold text-slate-900">
+                      {event.title}
+                    </span>
+                    <span className="text-xs font-mono text-slate-400">
+                      {formatDate(event.timestamp)}
+                    </span>
+                  </div>
 
-                <p className="text-xs text-slate-600 mb-2 leading-relaxed">
-                  {event.description}
-                </p>
+                  <p className="text-xs text-slate-600 mb-2 leading-relaxed">
+                    {event.description}
+                  </p>
 
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-white border border-slate-200 text-slate-700">
-                    {event.actorName} ({event.actorRole})
-                  </span>
-                  <span className="text-[11px] font-mono text-slate-400">
-                    Status: <strong className="text-slate-700">{event.status}</strong>
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-white border border-slate-200 text-slate-700">
+                      {event.actorName} ({event.actorRole})
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-400">
+                      Status: <strong className="text-slate-700">{event.status}</strong>
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
-      {/* Student Confirmation Banner when Resolved */}
-      {complaint.status === 'Resolved' && !complaint.studentConfirmed && canConfirm && (
+      {/* Student Confirmation Banner when Awaiting Verification / Resolved */}
+      {canShowConfirmPrompt && (
         <div className="mt-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-emerald-600 text-white">

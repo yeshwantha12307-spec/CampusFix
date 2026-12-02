@@ -122,7 +122,7 @@ export interface DbUser {
   full_name: string;
   role: string;
   is_email_verified: boolean | null;
-  verification_token: string | null;
+  verification_token?: string | null;
   responsible_team_id: string | null;
   created_at: string | null;
   updated_at: string | null;

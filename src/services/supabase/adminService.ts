@@ -1,13 +1,16 @@
 import { getSupabaseClient } from '../../lib/supabase';
 import { DbLocation, DbRoutingRule, DbUser } from '../../types/database';
 
+const SAFE_USER_COLUMNS =
+  'id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at, updated_at';
+
 export async function fetchCollegeUsers(): Promise<DbUser[]> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase client is not configured.');
 
   const { data, error } = await client
     .from('users')
-    .select('*')
+    .select(SAFE_USER_COLUMNS)
     .order('full_name', { ascending: true });
 
   if (error) {
@@ -22,6 +25,8 @@ export async function updateCollegeUserAccount(params: {
   role: string;
   departmentId?: string | null;
   responsibleTeamId?: string | null;
+  clearDepartment?: boolean;
+  clearResponsibleTeam?: boolean;
 }): Promise<DbUser> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase client is not configured.');
@@ -31,6 +36,8 @@ export async function updateCollegeUserAccount(params: {
     p_role: params.role,
     p_department_id: params.departmentId ?? null,
     p_responsible_team_id: params.responsibleTeamId ?? null,
+    p_clear_department: params.clearDepartment ?? params.departmentId === null,
+    p_clear_responsible_team: params.clearResponsibleTeam ?? params.responsibleTeamId === null,
   });
 
   if (error) {
@@ -113,6 +120,41 @@ export async function createRoutingRuleRecord(params: {
 
   if (error) {
     throw new Error(`Failed to create routing rule: ${error.message}`);
+  }
+
+  return data as DbRoutingRule;
+}
+
+export async function updateRoutingRuleRecord(params: {
+  ruleId: string;
+  name: string;
+  locationType?: string | null;
+  categoryId?: string | null;
+  severity?: string | null;
+  responsibleTeamId: string;
+  priority?: number;
+  isActive: boolean;
+}): Promise<DbRoutingRule> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase client is not configured.');
+
+  const { data, error } = await client
+    .from('routing_rules')
+    .update({
+      name: params.name.trim(),
+      location_type: params.locationType ?? null,
+      category_id: params.categoryId ?? null,
+      severity: params.severity ?? null,
+      responsible_team_id: params.responsibleTeamId,
+      priority: params.priority ?? 10,
+      is_active: params.isActive,
+    })
+    .eq('id', params.ruleId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(`Failed to update routing rule: ${error.message}`);
   }
 
   return data as DbRoutingRule;

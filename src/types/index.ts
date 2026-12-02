@@ -301,6 +301,9 @@ export interface ReassignmentRequest {
   fromDepartment: string;
   toDepartment: string;
   toTeam: string;
+  toTeamId?: string;
+  toStaffId?: string;
+  toStaffName?: string;
   reason: string;
   status: 'Pending' | 'Pending Approval' | 'Approved' | 'Rejected';
   requestedAt: string;

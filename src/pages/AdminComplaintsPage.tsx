@@ -12,8 +12,11 @@ import {
   Camera,
   Maximize2,
   X,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { PriorityBadge, StatusBadge, DemoDataBadge } from '../components/complaints/StatusBadge';
 import { formatDate, timeAgo, getCategoryBadge } from '../utils/formatters';
 import { Category, Department, Priority, Status } from '../types';
@@ -24,7 +27,8 @@ interface AdminComplaintsPageProps {
 }
 
 export const AdminComplaintsPage: React.FC<AdminComplaintsPageProps> = ({ onNavigate }) => {
-  const { complaints, updateComplaintStatus, currentTenant } = useApp();
+  const { complaints, updateComplaintStatus, currentTenant, isDataLoading, dataError } = useApp();
+  const { isSupabaseMode } = useAuth();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | Status>('All');
@@ -32,6 +36,8 @@ export const AdminComplaintsPage: React.FC<AdminComplaintsPageProps> = ({ onNavi
   const [priorityFilter, setPriorityFilter] = useState<'All' | Priority>('All');
   const [departmentFilter, setDepartmentFilter] = useState<'All' | Department>('All');
   const [adminPhotoModal, setAdminPhotoModal] = useState<string | null>(null);
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const filteredComplaints = complaints.filter((c) => {
     // Search
@@ -54,13 +60,45 @@ export const AdminComplaintsPage: React.FC<AdminComplaintsPageProps> = ({ onNavi
     return true;
   });
 
-  const handleQuickResolve = (e: React.MouseEvent, id: string) => {
+  const handleQuickResolve = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    updateComplaintStatus(id, 'Resolved', 'Marked resolved by Administrator quick action.');
+    if (resolvingId) return;
+    setActionError(null);
+    setResolvingId(id);
+    try {
+      await updateComplaintStatus(id, 'Resolved', 'Marked resolved by Administrator quick action.');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to resolve complaint.');
+    } finally {
+      setResolvingId(null);
+    }
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {(dataError || actionError) && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <span>{dataError || actionError}</span>
+          </div>
+          {actionError && (
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-red-600 underline font-bold cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
+      {isSupabaseMode && isDataLoading && (
+        <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-700 font-semibold flex items-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
+          <span>Syncing campus complaints from Supabase...</span>
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -131,10 +169,17 @@ export const AdminComplaintsPage: React.FC<AdminComplaintsPageProps> = ({ onNavi
               className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700 outline-none focus:border-blue-500"
             >
               <option value="All">All Statuses</option>
+              <option value="Submitted">Submitted</option>
+              <option value="AI Analyzed">AI Analyzed</option>
               <option value="Open">Open</option>
               <option value="Assigned">Assigned</option>
+              <option value="Accepted">Accepted</option>
               <option value="In Progress">In Progress</option>
+              <option value="Work Completed">Work Completed</option>
+              <option value="Student Verification">Student Verification</option>
               <option value="Resolved">Resolved</option>
+              <option value="Reopened">Reopened</option>
+              <option value="Escalated">Escalated</option>
               <option value="Rejected">Rejected</option>
             </select>
           </div>
@@ -298,13 +343,19 @@ export const AdminComplaintsPage: React.FC<AdminComplaintsPageProps> = ({ onNavi
 
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {c.status !== 'Resolved' && (
+                          {!isSupabaseMode && c.status !== 'Resolved' && c.status !== 'Rejected' && (
                             <button
+                              type="button"
+                              disabled={resolvingId === c.id}
                               onClick={(e) => handleQuickResolve(e, c.id)}
                               title="Mark as Resolved"
-                              className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-emerald-700 transition-colors cursor-pointer"
                             >
-                              <CheckCircle2 className="w-4 h-4" />
+                              {resolvingId === c.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <CheckCircle2 className="w-4 h-4" />
+                              )}
                             </button>
                           )}
                           <span className="text-blue-600 font-semibold group-hover:underline inline-flex items-center gap-0.5 ml-1">

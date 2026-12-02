@@ -233,9 +233,9 @@ export const AIProcessAnimation: React.FC<AIProcessAnimationProps> = ({
         </div>
 
         {/* Footer Info */}
-        <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400 font-medium">
-          <span>CampusFix Neural Routing v2.6 • Problem Dept ≠ Responsible Dept</span>
-          <span className="font-mono text-blue-600 font-semibold">Zero-Delay Cross-Routing</span>
+        <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400 font-medium gap-2">
+          <span>CampusFix Routing Engine • Reporter Dept ≠ Responsible Team</span>
+          <span className="font-mono text-blue-600 font-semibold whitespace-nowrap">Rule-Based Dispatch</span>
         </div>
       </div>
     </div>

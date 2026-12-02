@@ -139,6 +139,9 @@ function mapDatabaseUserRecord(
  * Fetches the authenticated user's profile from `public.users` bound to `auth.uid()`.
  * Never trusts client-provided roles or falls back to demo users.
  */
+const SAFE_USER_COLUMNS =
+  'id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at, updated_at';
+
 export async function fetchAuthenticatedUserProfile(
   authUser: SupabaseAuthUser
 ): Promise<AuthenticatedProfileResult> {
@@ -155,9 +158,21 @@ export async function fetchAuthenticatedUserProfile(
     };
   }
 
+  if (!authUser.email_confirmed_at) {
+    return {
+      user: null,
+      canonicalRole: 'STUDENT',
+      collegeId: null,
+      departmentId: null,
+      responsibleTeamId: null,
+      profileMissing: false,
+      error: 'Please verify your institutional email address before accessing CampusFix.',
+    };
+  }
+
   const { data: byIdData, error: byIdError } = await client
     .from('users')
-    .select('*')
+    .select(SAFE_USER_COLUMNS)
     .eq('id', authUser.id)
     .maybeSingle();
 
@@ -168,7 +183,7 @@ export async function fetchAuthenticatedUserProfile(
   if (!resolvedData && !resolvedError && authUser.email) {
     const emailFallback = await client
       .from('users')
-      .select('*')
+      .select(SAFE_USER_COLUMNS)
       .ilike('email', authUser.email)
       .maybeSingle();
 

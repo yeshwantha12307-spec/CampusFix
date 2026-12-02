@@ -467,7 +467,7 @@ export async function createSupabaseComplaint(params: {
 export async function transitionSupabaseProblemStatus(params: {
   collegeId: string;
   problemId: string;
-  newStatus: 'IN_PROGRESS' | 'RESOLVED_BY_STAFF' | 'AWAITING_CONFIRMATION';
+  newStatus: 'ACCEPTED' | 'IN_PROGRESS' | 'RESOLVED_BY_STAFF' | 'AWAITING_CONFIRMATION';
   note?: string;
   resolutionNotes?: string;
   evidencePhoto?: File | Blob | string;

@@ -43,50 +43,50 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
   const features = [
     {
       icon: Cpu,
-      title: 'AI-Powered Complaint Analysis',
-      desc: 'Deep multi-modal inspection classifies category, severity (1-10), priority, and confidence in under 800ms.',
-      tag: 'Neural Engine',
+      title: 'Automated Complaint Analysis',
+      desc: 'Inspects issue text and location context to classify category, severity (1-10), priority, and routing team.',
+      tag: 'Classification',
     },
     {
       icon: Zap,
-      title: 'Real-Time Campus Issue Tracking',
-      desc: 'Zero-refresh multi-tab WebSocket & Broadcast synchronization across student, staff, and admin portals.',
-      tag: 'Real-time Sync',
+      title: 'Live Campus Issue Tracking',
+      desc: 'Updates ticket states and department notifications across student, staff, and admin portals.',
+      tag: 'Status Sync',
     },
     {
       icon: Layers,
-      title: 'Smart Responsibility Routing',
-      desc: 'Intelligent dispatch automatically routes tickets according to configured IT department responsibility mappings.',
+      title: 'Responsibility-Based Routing',
+      desc: 'Dispatches tickets to the mapped technical team or coordinator using IT department responsibility rules.',
       tag: 'Auto-Dispatch',
     },
     {
       icon: QrCode,
-      title: 'Location-Aware & QR Reporting',
-      desc: 'Scan classroom door QR codes or browse campus structure (Building → Floor → Room) with zero reporting friction.',
+      title: 'Location & Door QR Reporting',
+      desc: 'Scan classroom door QR codes or select Building, Floor, and Room directly from the campus structure.',
       tag: 'Physical QR',
     },
     {
       icon: Users,
       title: 'Duplicate Issue Detection',
-      desc: 'Detects simultaneous reports in the same classroom/hall and merges affected students into a unified ticket.',
-      tag: 'Anti-Spam',
+      desc: 'Detects active reports in the same classroom or hall so reporters can merge into an open ticket.',
+      tag: 'Deduplication',
     },
     {
       icon: Clock,
-      title: 'Dynamic SLA Escalation',
-      desc: 'Configurable countdown timers (Critical 2h, High 8h) with automated alerts to coordinators and deans.',
+      title: 'SLA Tracking & Escalation',
+      desc: 'Configurable countdown timers (Critical 2h, High 8h) with automated alerts to coordinators and department heads.',
       tag: 'SLA Engine',
     },
     {
       icon: Camera,
       title: 'Evidence-Based Resolution',
-      desc: 'Staff capture Before and After repair photos using the actual device camera for student verification.',
+      desc: 'Staff capture Before and After repair photos using the device camera for student verification.',
       tag: 'Visual Proof',
     },
     {
       icon: TrendingUp,
       title: 'Campus Analytics & Hotspots',
-      desc: 'Identifies chronic failure clusters, high-risk buildings, and technician turnaround telemetry.',
+      desc: 'Highlights recurring failure clusters, high-priority buildings, and department resolution history.',
       tag: 'Analytics',
     },
   ];
@@ -124,22 +124,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
 
               {/* Subheading */}
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
-                Real-time campus issue resolution platform for <strong>M.A.M. College of Engineering and Technology (MAMCET)</strong>. Built with intelligent responsibility-aware routing across the Information Technology (IT) Department.
+                Campus issue reporting, department routing, and verified resolution platform for <strong>M.A.M. College of Engineering and Technology (MAMCET)</strong> across the Information Technology (IT) Department.
               </p>
 
               {/* Primary & Secondary CTAs */}
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
                 <button
                   onClick={() => onNavigate('login')}
-                  className="px-7 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/30 transition-all flex items-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-95"
+                  className="px-7 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/30 transition-all flex items-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-95 whitespace-nowrap"
                 >
-                  <span>Sign In &amp; Launch Portal</span>
+                  <span>Sign In &amp; Open Portal</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
                 <button
                   onClick={handleOpenMamDemo}
-                  className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm border-2 border-slate-300 hover:border-blue-600 shadow-2xs transition-all flex items-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-95"
+                  className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm border-2 border-slate-300 hover:border-blue-600 shadow-2xs transition-all flex items-center gap-2 cursor-pointer hover:scale-[1.02] active:scale-95 whitespace-nowrap"
                 >
                   <Sparkles className="w-4 h-4 text-blue-600" />
                   <span>Student Issue Portal</span>
@@ -207,7 +207,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 {/* Responsibility Routing Highlights */}
                 <div className="space-y-2.5 bg-slate-50 rounded-2xl p-4 border border-slate-100 text-xs">
                   <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                    <span>Intelligent IT Routing Engine</span>
+                    <span>IT Department Routing Map</span>
                     <span className="text-blue-600 font-mono">5 Staff Mappings</span>
                   </div>
 
@@ -389,13 +389,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-              Core Platform Capabilities
+              Platform Capabilities
             </span>
             <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight mt-3">
-              Engineered for Real Campus Realities
+              Structured Issue Tracking for Campus Operations
             </h2>
             <p className="text-sm text-slate-500 mt-2">
-              From hardware failure to plumbing leaks, CampusFix AI manages the entire incident lifecycle end-to-end.
+              From network faults to facility maintenance, CampusFix AI tracks each ticket from submission to reporter verification.
             </p>
           </div>
 

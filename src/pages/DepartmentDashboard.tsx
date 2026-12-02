@@ -88,6 +88,9 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
   const [afterPhoto, setAfterPhoto] = useState<string>('');
   const [completeSummary, setCompleteSummary] = useState<string>('');
   const [isCameraActive, setIsCameraActive] = useState<'before' | 'after' | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [isModalSubmitting, setIsModalSubmitting] = useState(false);
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
 
   // In Supabase mode, RLS already scopes visible complaints to the authenticated user's college/role;
   // staff/technicians additionally default to their own / team queue while HOD/Coordinator/Admin see all.
@@ -247,39 +250,64 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
     return list;
   }, [itComplaints, selectedStaffFilter, isHod, currentUser, activeTab, isSupabaseMode]);
 
+  const handleAcceptWorkClick = async (complaintId: string) => {
+    if (acceptingId) return;
+    setActionError(null);
+    setAcceptingId(complaintId);
+    try {
+      await acceptWork(complaintId);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to accept work order.');
+    } finally {
+      setAcceptingId(null);
+    }
+  };
+
   const handleStartWorkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!startWorkModalTicket) return;
+    if (!startWorkModalTicket || isModalSubmitting) return;
     setActionError(null);
+    setModalError(null);
+    setIsModalSubmitting(true);
     try {
       await startWork(startWorkModalTicket.id, beforePhoto || undefined, startWorkNote.trim() || undefined);
       setStartWorkModalTicket(null);
       setBeforePhoto('');
       setStartWorkNote('');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to start work on ticket.');
+      const msg = err instanceof Error ? err.message : 'Failed to start work on ticket.';
+      setModalError(msg);
+      setActionError(msg);
+    } finally {
+      setIsModalSubmitting(false);
     }
   };
 
   const handleCompleteWorkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!completeWorkModalTicket) return;
-    if (!afterPhoto) {
-      setActionError('A post-repair verification photo proof is required.');
+    if (!completeWorkModalTicket || isModalSubmitting) return;
+    if (!afterPhoto.trim()) {
+      setModalError('A post-repair verification photo proof is required.');
       return;
     }
     setActionError(null);
+    setModalError(null);
+    setIsModalSubmitting(true);
     try {
       await completeWork(
         completeWorkModalTicket.id,
-        afterPhoto,
+        afterPhoto.trim(),
         completeSummary.trim() || 'Work completed and verified on-site'
       );
       setCompleteWorkModalTicket(null);
       setAfterPhoto('');
       setCompleteSummary('');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to mark work completed.');
+      const msg = err instanceof Error ? err.message : 'Failed to mark work completed.';
+      setModalError(msg);
+      setActionError(msg);
+    } finally {
+      setIsModalSubmitting(false);
     }
   };
 
@@ -333,7 +361,7 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
               Information Technology (IT) Department
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-              Intelligent cross-responsibility issue resolution hub. Every complaint is matched to the exact responsible IT staff member.
+              Tracks assigned IT department complaints, work order acceptance, repair proof uploads, and escalations.
             </p>
           </div>
 
@@ -858,18 +886,24 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
                       {(c.status === 'Submitted' || c.status === 'Assigned' || c.status === 'Reopened') && (
                         <button
                           type="button"
-                          onClick={() => acceptWork(c.id)}
-                          className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                          disabled={acceptingId === c.id}
+                          onClick={() => handleAcceptWorkClick(c.id)}
+                          className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          Accept Work Order
+                          {acceptingId === c.id ? 'Accepting...' : 'Accept Work Order'}
                         </button>
                       )}
 
-                      {(c.status === 'Submitted' || c.status === 'Assigned' || c.status === 'Accepted' || c.status === 'Reopened') && (
+                      {c.status === 'Accepted' && (
                         <button
                           type="button"
-                          onClick={() => setStartWorkModalTicket(c)}
+                          onClick={() => {
+                            setModalError(null);
+                            setBeforePhoto('');
+                            setStartWorkNote('');
+                            setStartWorkModalTicket(c);
+                          }}
                           className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Play className="w-3.5 h-3.5" />
@@ -880,22 +914,32 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
                       {c.status === 'In Progress' && (
                         <button
                           type="button"
-                          onClick={() => setCompleteWorkModalTicket(c)}
+                          onClick={() => {
+                            setModalError(null);
+                            setAfterPhoto('');
+                            setCompleteSummary('');
+                            setCompleteWorkModalTicket(c);
+                          }}
                           className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Complete Work & Upload Evidence
+                          Complete Work &amp; Upload Evidence
                         </button>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={() => setReassignModalTicket(c)}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <ArrowRightLeft className="w-3.5 h-3.5" />
-                        Reassign
-                      </button>
+                      {c.status !== 'Resolved' &&
+                        c.status !== 'Rejected' &&
+                        c.status !== 'Work Completed' &&
+                        c.status !== 'Student Verification' && (
+                          <button
+                            type="button"
+                            onClick={() => setReassignModalTicket(c)}
+                            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <ArrowRightLeft className="w-3.5 h-3.5" />
+                            Reassign
+                          </button>
+                        )}
                     </div>
 
                     <button
@@ -929,6 +973,12 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
             </div>
 
             <form onSubmit={handleStartWorkSubmit} className="space-y-4">
+              {modalError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <span>{modalError}</span>
+                </div>
+              )}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">Pre-Repair Notes</label>
                 <textarea
@@ -967,16 +1017,21 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setStartWorkModalTicket(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
+                  disabled={isModalSubmitting}
+                  onClick={() => {
+                    setModalError(null);
+                    setStartWorkModalTicket(null);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white"
+                  disabled={isModalSubmitting}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white cursor-pointer"
                 >
-                  Commence Work
+                  {isModalSubmitting ? 'Starting Work...' : 'Commence Work'}
                 </button>
               </div>
             </form>
@@ -999,6 +1054,12 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
             </div>
 
             <form onSubmit={handleCompleteWorkSubmit} className="space-y-4">
+              {modalError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <span>{modalError}</span>
+                </div>
+              )}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">Resolution Summary</label>
                 <textarea
@@ -1042,13 +1103,15 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
                         onChange={(e) => setAfterPhoto(e.target.value)}
                         className="w-full text-xs p-2.5 rounded-xl border border-slate-200 outline-none focus:border-emerald-500"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setAfterPhoto('https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=80')}
-                        className="shrink-0 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
-                      >
-                        Sample Proof
-                      </button>
+                      {!isSupabaseMode && (
+                        <button
+                          type="button"
+                          onClick={() => setAfterPhoto('https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=80')}
+                          className="shrink-0 px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                        >
+                          Sample Proof
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1057,16 +1120,21 @@ export const DepartmentDashboard: React.FC<DepartmentDashboardProps> = ({ onNavi
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setCompleteWorkModalTicket(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
+                  disabled={isModalSubmitting}
+                  onClick={() => {
+                    setModalError(null);
+                    setCompleteWorkModalTicket(null);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                  disabled={isModalSubmitting || !afterPhoto.trim()}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white cursor-pointer"
                 >
-                  Submit For Verification
+                  {isModalSubmitting ? 'Submitting Proof...' : 'Submit For Verification'}
                 </button>
               </div>
             </form>

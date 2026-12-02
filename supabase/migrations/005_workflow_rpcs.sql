@@ -256,7 +256,7 @@ BEGIN
     v_team_id,
     v_assigned_staff_id,
     v_assigned_staff_name,
-    'REPORTED',
+    CASE WHEN v_assigned_staff_id IS NOT NULL THEN 'ASSIGNED' ELSE 'SUBMITTED' END,
     'UNRESOLVED',
     'NOT_APPLICABLE',
     0
@@ -274,11 +274,11 @@ BEGIN
   ) VALUES (
     v_problem.id,
     NULL,
-    'REPORTED',
+    'SUBMITTED',
     v_user.id,
     v_user.full_name,
     v_user.role,
-    'Complaint submitted and routed automatically.'
+    'Complaint submitted and validated.'
   );
 
   IF v_assigned_staff_id IS NOT NULL THEN
@@ -294,6 +294,24 @@ BEGIN
       v_assigned_staff_id,
       v_team_id,
       'Initial automatic routing assignment.'
+    );
+
+    INSERT INTO public.problem_status_history (
+      problem_id,
+      previous_status,
+      new_status,
+      changed_by_user_id,
+      changed_by_name,
+      changed_by_role,
+      note
+    ) VALUES (
+      v_problem.id,
+      'SUBMITTED',
+      'ASSIGNED',
+      v_user.id,
+      v_user.full_name,
+      v_user.role,
+      format('Automatically assigned to %s.', v_assigned_staff_name)
     );
   END IF;
 
@@ -372,6 +390,8 @@ DECLARE
   v_target record;
   v_problem_college uuid;
   v_effective_team uuid;
+  v_prev_status character varying;
+  v_next_status character varying;
   v_note text;
 BEGIN
   IF auth.uid() IS NULL THEN
@@ -403,8 +423,17 @@ BEGIN
     RAISE EXCEPTION 'Complaint not found.';
   END IF;
 
-  IF v_problem.status IN ('CLOSED', 'REJECTED') THEN
-    RAISE EXCEPTION 'Closed or rejected complaints cannot be reassigned.';
+  v_prev_status := upper(trim(v_problem.status));
+  IF v_prev_status IN ('CLOSED', 'CONFIRMED', 'REJECTED') THEN
+    RAISE EXCEPTION 'Closed, confirmed, or rejected complaints cannot be reassigned.';
+  END IF;
+
+  IF v_prev_status IN ('RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') THEN
+    RAISE EXCEPTION 'Complaints in % status cannot be reassigned until confirmed or reopened by the reporter.', v_prev_status;
+  END IF;
+
+  IF v_prev_status NOT IN ('REPORTED', 'SUBMITTED', 'ASSIGNED', 'REOPENED', 'ACCEPTED', 'IN_PROGRESS') THEN
+    RAISE EXCEPTION 'Complaints in % status cannot be reassigned.', v_prev_status;
   END IF;
 
   v_problem_college := public.problem_college_id(p_problem_id);
@@ -447,6 +476,10 @@ BEGIN
     END IF;
   END IF;
 
+  IF p_team_id IS NULL AND v_target.responsible_team_id IS NULL AND v_problem.responsible_team_id IS NULL THEN
+    RAISE EXCEPTION 'A valid responsible team is required for complaint assignment.';
+  END IF;
+
   v_effective_team := COALESCE(p_team_id, v_target.responsible_team_id, v_problem.responsible_team_id);
 
   IF v_effective_team IS NULL OR NOT EXISTS (
@@ -459,10 +492,12 @@ BEGIN
   END IF;
 
   v_note := left(NULLIF(trim(COALESCE(p_note, '')), ''), 1000);
+  v_next_status := 'ASSIGNED';
 
-  -- Idempotent repeat check: avoid duplicate notifications/history if already assigned identically
+  -- Idempotent repeat check: avoid duplicate notifications/history if already ASSIGNED identically
   IF v_problem.assigned_staff_id = v_target.id
      AND v_problem.responsible_team_id = v_effective_team
+     AND v_prev_status = 'ASSIGNED'
      AND v_note IS NULL THEN
     RETURN v_problem;
   END IF;
@@ -471,6 +506,16 @@ BEGIN
   SET assigned_staff_id = v_target.id,
       assigned_staff_name = v_target.full_name,
       responsible_team_id = v_effective_team,
+      status = v_next_status,
+      resolution_status = 'UNRESOLVED',
+      reporter_confirmation = CASE
+        WHEN reporter_confirmation = 'PENDING' THEN 'NOT_APPLICABLE'
+        ELSE reporter_confirmation
+      END,
+      resolution_notes = NULL,
+      resolution_proof_url = NULL,
+      resolved_at = NULL,
+      resolved_by_staff_name = NULL,
       updated_at = NOW()
   WHERE id = p_problem_id
   RETURNING * INTO v_problem;
@@ -499,8 +544,8 @@ BEGIN
     note
   ) VALUES (
     p_problem_id,
-    v_problem.status,
-    v_problem.status,
+    v_prev_status,
+    v_next_status,
     v_actor.id,
     v_actor.full_name,
     v_actor.role,
@@ -607,11 +652,11 @@ BEGIN
   v_prev_status := upper(trim(v_problem.status));
   v_next_status := upper(trim(COALESCE(p_new_status, '')));
 
-  IF v_prev_status IN ('CLOSED', 'REJECTED') THEN
-    RAISE EXCEPTION 'Closed or rejected complaints cannot be modified.';
+  IF v_prev_status IN ('CLOSED', 'CONFIRMED', 'REJECTED') THEN
+    RAISE EXCEPTION 'Closed, confirmed, or rejected complaints cannot be modified.';
   END IF;
 
-  IF v_next_status NOT IN ('IN_PROGRESS', 'RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') THEN
+  IF v_next_status NOT IN ('ACCEPTED', 'IN_PROGRESS', 'RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') THEN
     RAISE EXCEPTION 'Invalid staff status target: "%".', p_new_status;
   END IF;
 
@@ -619,30 +664,65 @@ BEGIN
   v_res_notes := left(NULLIF(trim(COALESCE(p_resolution_notes, '')), ''), 4000);
   v_proof_path := NULLIF(trim(COALESCE(p_resolution_proof_url, '')), '');
 
-  -- Idempotent repeat check on IN_PROGRESS when no new evidence is attached
-  IF v_prev_status = 'IN_PROGRESS' AND v_next_status = 'IN_PROGRESS' AND v_proof_path IS NULL THEN
+  -- Only the assigned staff member may accept an assigned complaint (unassigned complaints may be accepted by active team staff)
+  IF v_next_status = 'ACCEPTED' THEN
+    IF v_problem.assigned_staff_id IS NOT NULL AND v_problem.assigned_staff_id <> v_actor.id THEN
+      RAISE EXCEPTION 'Only the assigned staff member may accept this complaint.';
+    END IF;
+  END IF;
+
+  -- Enforce strict assigned_staff_id ownership for non-coordinator/non-admin staff on IN_PROGRESS, RESOLVED_BY_STAFF, and AWAITING_CONFIRMATION
+  IF v_next_status IN ('IN_PROGRESS', 'RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION')
+     AND v_actor.role NOT IN ('IT_ADMIN', 'SUPER_ADMIN', 'COORDINATOR', 'HOD')
+     AND v_problem.assigned_staff_id IS DISTINCT FROM v_actor.id THEN
+    RAISE EXCEPTION 'Only the assigned staff member (or an authorized coordinator/admin) may progress or resolve this complaint.';
+  END IF;
+
+  -- Idempotent repeat check when already in the target status and no new evidence is attached
+  IF v_prev_status = v_next_status AND v_proof_path IS NULL THEN
     RETURN v_problem;
   END IF;
 
   -- Explicit previous -> next transition state machine
   v_transition_allowed := (
-    (v_next_status = 'IN_PROGRESS' AND v_prev_status IN ('REPORTED', 'ASSIGNED', 'ACCEPTED', 'REOPENED', 'IN_PROGRESS'))
-    OR (v_next_status IN ('RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') AND v_prev_status IN ('IN_PROGRESS', 'ACCEPTED'))
+    (v_next_status = 'ACCEPTED' AND v_prev_status IN ('REPORTED', 'SUBMITTED', 'ASSIGNED', 'REOPENED'))
+    OR (v_next_status = 'IN_PROGRESS' AND v_prev_status = 'ACCEPTED')
+    OR (v_next_status = 'RESOLVED_BY_STAFF' AND v_prev_status = 'IN_PROGRESS')
+    OR (v_next_status = 'AWAITING_CONFIRMATION' AND v_prev_status = 'RESOLVED_BY_STAFF')
   );
 
   IF NOT v_transition_allowed THEN
     RAISE EXCEPTION 'Invalid workflow transition from % to %.', v_prev_status, v_next_status;
   END IF;
 
-  IF v_next_status IN ('RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') THEN
+  IF v_next_status = 'RESOLVED_BY_STAFF' THEN
     IF v_res_notes IS NULL OR char_length(v_res_notes) < 3 THEN
       RAISE EXCEPTION 'Resolution notes (at least 3 characters) are required when completing work.';
+    END IF;
+    IF v_proof_path IS NULL THEN
+      RAISE EXCEPTION 'After-repair evidence photo is required when marking a complaint resolved.';
+    END IF;
+  END IF;
+
+  IF v_next_status = 'AWAITING_CONFIRMATION' THEN
+    IF COALESCE(v_res_notes, v_problem.resolution_notes) IS NULL
+       OR char_length(COALESCE(v_res_notes, v_problem.resolution_notes)) < 3 THEN
+      RAISE EXCEPTION 'Resolution notes are required before awaiting reporter confirmation.';
+    END IF;
+    IF COALESCE(v_proof_path, v_problem.resolution_proof_url) IS NULL THEN
+      RAISE EXCEPTION 'Resolution evidence photo is required before awaiting reporter confirmation.';
     END IF;
   END IF;
 
   IF v_proof_path IS NOT NULL THEN
     IF v_proof_path LIKE '%..%'
+       OR v_proof_path LIKE '/%'
+       OR v_proof_path LIKE '%/'
+       OR v_proof_path LIKE '%//%'
+       OR array_length(string_to_array(v_proof_path, '/'), 1) <> 4
        OR v_proof_path NOT LIKE (v_problem_college::text || '/' || p_problem_id::text || '/%')
+       OR (v_next_status = 'IN_PROGRESS' AND v_proof_path NOT LIKE '%/before/%')
+       OR (v_next_status IN ('RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') AND v_proof_path NOT LIKE '%/after/%')
        OR (v_proof_path NOT LIKE '%/before/%' AND v_proof_path NOT LIKE '%/after/%') THEN
       RAISE EXCEPTION 'Evidence path must reference a valid before/after folder for this complaint.';
     END IF;
@@ -651,7 +731,11 @@ BEGIN
       SELECT 1 FROM storage.objects o
       WHERE o.bucket_id = 'ticket-attachments'
         AND o.name = v_proof_path
-        AND (o.owner = auth.uid() OR v_actor.role IN ('IT_ADMIN', 'SUPER_ADMIN'))
+        AND (
+          o.owner_id = auth.uid()::text
+          OR (o.owner_id IS NULL AND o.owner = auth.uid())
+          OR v_actor.role IN ('IT_ADMIN', 'SUPER_ADMIN')
+        )
     ) THEN
       RAISE EXCEPTION 'Referenced evidence file does not exist or is not owned by the uploader in ticket-attachments.';
     END IF;
@@ -666,7 +750,8 @@ BEGIN
         ELSE 'UNRESOLVED'
       END,
       reporter_confirmation = CASE
-        WHEN v_next_status IN ('RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') THEN 'PENDING'
+        WHEN v_next_status = 'AWAITING_CONFIRMATION' THEN 'PENDING'
+        WHEN v_next_status = 'ACCEPTED' AND reporter_confirmation = 'REOPENED' THEN 'NOT_APPLICABLE'
         ELSE reporter_confirmation
       END,
       resolution_notes = COALESCE(v_res_notes, resolution_notes),
@@ -675,11 +760,11 @@ BEGIN
         ELSE resolution_proof_url
       END,
       resolved_at = CASE
-        WHEN v_next_status IN ('RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') THEN NOW()
+        WHEN v_next_status IN ('RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') THEN COALESCE(resolved_at, NOW())
         ELSE resolved_at
       END,
       resolved_by_staff_name = CASE
-        WHEN v_next_status IN ('RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') THEN v_actor.full_name
+        WHEN v_next_status IN ('RESOLVED_BY_STAFF', 'AWAITING_CONFIRMATION') THEN COALESCE(resolved_by_staff_name, v_actor.full_name)
         ELSE resolved_by_staff_name
       END,
       updated_at = NOW()
@@ -818,14 +903,19 @@ BEGIN
   END IF;
 
   v_prev_status := v_problem.status;
-  v_next_status := CASE WHEN p_is_satisfied THEN 'CLOSED' ELSE 'REOPENED' END;
+  v_next_status := CASE WHEN p_is_satisfied THEN 'CONFIRMED' ELSE 'REOPENED' END;
 
   UPDATE public.problems
   SET status = v_next_status,
       resolution_status = CASE WHEN p_is_satisfied THEN 'CONFIRMED_RESOLVED' ELSE 'UNRESOLVED' END,
       reporter_confirmation = CASE WHEN p_is_satisfied THEN 'CONFIRMED' ELSE 'REOPENED' END,
       confirmation_feedback = v_feedback,
-      confirmed_at = NOW(),
+      confirmed_at = CASE WHEN p_is_satisfied THEN NOW() ELSE NULL END,
+      -- Clear stale resolution data on reopen while preserving all history/attachments/confirmations
+      resolution_notes = CASE WHEN p_is_satisfied THEN resolution_notes ELSE NULL END,
+      resolution_proof_url = CASE WHEN p_is_satisfied THEN resolution_proof_url ELSE NULL END,
+      resolved_at = CASE WHEN p_is_satisfied THEN resolved_at ELSE NULL END,
+      resolved_by_staff_name = CASE WHEN p_is_satisfied THEN resolved_by_staff_name ELSE NULL END,
       reopened_count = CASE
         WHEN p_is_satisfied THEN COALESCE(reopened_count, 0)
         ELSE COALESCE(reopened_count, 0) + 1
@@ -872,7 +962,7 @@ BEGIN
   VALUES (
     v_actor.id,
     v_actor.email,
-    CASE WHEN p_is_satisfied THEN 'PROBLEM_CONFIRMED_CLOSED' ELSE 'PROBLEM_REOPENED' END,
+    CASE WHEN p_is_satisfied THEN 'PROBLEM_CONFIRMED' ELSE 'PROBLEM_REOPENED' END,
     'problems',
     p_problem_id::text,
     jsonb_build_object('is_satisfied', p_is_satisfied, 'feedback', v_feedback)
@@ -1088,9 +1178,23 @@ BEGIN
     RAISE EXCEPTION 'Invalid attachment type "%".', p_attachment_type;
   END IF;
 
-  -- Non-staff users cannot register repair proof ('BEFORE' / 'AFTER')
-  IF v_att_type IN ('BEFORE', 'AFTER') AND NOT public.auth_is_staff() THEN
-    RAISE EXCEPTION 'Only staff may register BEFORE or AFTER repair evidence.';
+  -- Non-staff or unrelated reporters cannot register repair proof ('BEFORE' / 'AFTER')
+  IF v_att_type IN ('BEFORE', 'AFTER') THEN
+    IF NOT (
+      v_actor.role IN ('SUPER_ADMIN', 'IT_ADMIN', 'COORDINATOR', 'HOD')
+      OR v_problem.assigned_staff_id = v_actor.id
+      OR (
+        v_actor.role IN ('RESPONSIBLE_STAFF', 'TECHNICIAN')
+        AND v_actor.responsible_team_id IS NOT NULL
+        AND v_problem.responsible_team_id = v_actor.responsible_team_id
+      )
+    ) THEN
+      RAISE EXCEPTION 'Only assigned or team staff, coordinators, or admins may register BEFORE or AFTER repair evidence.';
+    END IF;
+  ELSIF v_att_type = 'REOPEN' THEN
+    IF NOT (v_problem.reporter_id = v_actor.id OR v_actor.role IN ('IT_ADMIN', 'SUPER_ADMIN')) THEN
+      RAISE EXCEPTION 'Only the complaint reporter or an administrator may register REOPEN evidence.';
+    END IF;
   END IF;
 
   v_file_name := trim(COALESCE(p_file_name, ''));
@@ -1109,6 +1213,10 @@ BEGIN
   v_file_path := trim(COALESCE(p_file_path, ''));
   IF v_file_path = ''
      OR v_file_path LIKE '%..%'
+     OR v_file_path LIKE '/%'
+     OR v_file_path LIKE '%/'
+     OR v_file_path LIKE '%//%'
+     OR array_length(string_to_array(v_file_path, '/'), 1) <> 4
      OR v_file_path NOT LIKE (v_problem_college::text || '/' || p_problem_id::text || '/' || lower(v_att_type) || '/%') THEN
     RAISE EXCEPTION 'Attachment storage path does not match the expected complaint folder structure.';
   END IF;
@@ -1131,7 +1239,11 @@ BEGIN
     SELECT 1 FROM storage.objects o
     WHERE o.bucket_id = 'ticket-attachments'
       AND o.name = v_file_path
-      AND (o.owner = auth.uid() OR v_actor.role IN ('IT_ADMIN', 'SUPER_ADMIN'))
+      AND (
+        o.owner_id = auth.uid()::text
+        OR (o.owner_id IS NULL AND o.owner = auth.uid())
+        OR v_actor.role IN ('IT_ADMIN', 'SUPER_ADMIN')
+      )
   ) THEN
     RAISE EXCEPTION 'Uploaded object could not be verified in private bucket ticket-attachments.';
   END IF;
@@ -1175,11 +1287,14 @@ END;
 $$;
 
 -- 7. Trusted Admin User Account & Role Management RPC
+DROP FUNCTION IF EXISTS public.admin_update_user_account(uuid, character varying, uuid, uuid);
 CREATE OR REPLACE FUNCTION public.admin_update_user_account(
   p_target_user_id uuid,
   p_role character varying,
   p_department_id uuid DEFAULT NULL,
-  p_responsible_team_id uuid DEFAULT NULL
+  p_responsible_team_id uuid DEFAULT NULL,
+  p_clear_department boolean DEFAULT FALSE,
+  p_clear_responsible_team boolean DEFAULT FALSE
 )
 RETURNS public.users
 LANGUAGE plpgsql
@@ -1191,6 +1306,8 @@ DECLARE
   v_actor record;
   v_target public.users;
   v_next_role character varying;
+  v_next_dept uuid;
+  v_next_team uuid;
   v_prev_role character varying;
   v_prev_dept uuid;
   v_prev_team uuid;
@@ -1237,20 +1354,30 @@ BEGIN
     RAISE EXCEPTION 'College admins cannot alter their own role directly.';
   END IF;
 
-  IF p_department_id IS NOT NULL THEN
+  -- Preserve existing department/team when omitted (NULL) unless explicit clear flag is true
+  v_next_dept := CASE
+    WHEN COALESCE(p_clear_department, FALSE) THEN NULL
+    ELSE COALESCE(p_department_id, v_target.department_id)
+  END;
+  v_next_team := CASE
+    WHEN COALESCE(p_clear_responsible_team, FALSE) THEN NULL
+    ELSE COALESCE(p_responsible_team_id, v_target.responsible_team_id)
+  END;
+
+  IF v_next_dept IS NOT NULL THEN
     IF NOT EXISTS (
       SELECT 1 FROM public.departments d
-      WHERE d.id = p_department_id
+      WHERE d.id = v_next_dept
         AND d.college_id = v_target.college_id
     ) THEN
       RAISE EXCEPTION 'Department does not exist or belongs to another college.';
     END IF;
   END IF;
 
-  IF p_responsible_team_id IS NOT NULL THEN
+  IF v_next_team IS NOT NULL THEN
     IF NOT EXISTS (
       SELECT 1 FROM public.responsible_teams rt
-      WHERE rt.id = p_responsible_team_id
+      WHERE rt.id = v_next_team
         AND rt.college_id = v_target.college_id
         AND COALESCE(rt.is_active, TRUE) = TRUE
     ) THEN
@@ -1260,8 +1387,9 @@ BEGIN
 
   -- Idempotent repeat check
   IF v_target.role = v_next_role
-     AND v_target.department_id IS NOT DISTINCT FROM p_department_id
-     AND v_target.responsible_team_id IS NOT DISTINCT FROM p_responsible_team_id THEN
+     AND v_target.department_id IS NOT DISTINCT FROM v_next_dept
+     AND v_target.responsible_team_id IS NOT DISTINCT FROM v_next_team THEN
+    v_target.verification_token := NULL;
     RETURN v_target;
   END IF;
 
@@ -1271,8 +1399,8 @@ BEGIN
 
   UPDATE public.users
   SET role = v_next_role,
-      department_id = p_department_id,
-      responsible_team_id = p_responsible_team_id,
+      department_id = v_next_dept,
+      responsible_team_id = v_next_team,
       updated_at = NOW()
   WHERE id = p_target_user_id
   RETURNING * INTO v_target;
@@ -1288,12 +1416,13 @@ BEGIN
       'previous_role', v_prev_role,
       'new_role', v_next_role,
       'previous_department_id', v_prev_dept,
-      'new_department_id', p_department_id,
+      'new_department_id', v_next_dept,
       'previous_team_id', v_prev_team,
-      'new_team_id', p_responsible_team_id
+      'new_team_id', v_next_team
     )
   );
 
+  v_target.verification_token := NULL;
   RETURN v_target;
 END;
 $$;
@@ -1304,7 +1433,7 @@ REVOKE ALL ON FUNCTION public.staff_transition_problem(uuid, character varying, 
 REVOKE ALL ON FUNCTION public.reporter_confirm_problem(uuid, boolean, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.add_campus_comment(uuid, text, boolean) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.register_problem_attachment(uuid, character varying, character varying, text, character varying, integer) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.admin_update_user_account(uuid, character varying, uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_update_user_account(uuid, character varying, uuid, uuid, boolean, boolean) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.submit_campus_problem(uuid, uuid, character varying, text, uuid, uuid, character varying, character varying, numeric, text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.assign_campus_problem(uuid, uuid, uuid, text) TO authenticated;
@@ -1312,4 +1441,4 @@ GRANT EXECUTE ON FUNCTION public.staff_transition_problem(uuid, character varyin
 GRANT EXECUTE ON FUNCTION public.reporter_confirm_problem(uuid, boolean, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.add_campus_comment(uuid, text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.register_problem_attachment(uuid, character varying, character varying, text, character varying, integer) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.admin_update_user_account(uuid, character varying, uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_update_user_account(uuid, character varying, uuid, uuid, boolean, boolean) TO authenticated;

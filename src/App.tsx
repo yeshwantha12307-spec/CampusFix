@@ -23,7 +23,7 @@ import { Sparkles, X, Loader2, ShieldAlert } from 'lucide-react';
 const PUBLIC_VIEWS = new Set(['landing', 'login']);
 
 const AppContent: React.FC = () => {
-  const { switchRole, switchTenant } = useApp();
+  const { activeRole, switchRole, switchTenant } = useApp();
   const {
     isSupabaseMode,
     isAuthenticated,
@@ -31,6 +31,7 @@ const AppContent: React.FC = () => {
     canonicalRole,
     isPasswordRecovery,
   } = useAuth();
+  const effectiveRole = isSupabaseMode ? canonicalRole : activeRole;
 
   const [currentView, setCurrentView] = useState<string>('landing');
   const [selectedComplaintId, setSelectedComplaintId] = useState<string>('CF-MAM-2026-000001');
@@ -115,7 +116,7 @@ const AppContent: React.FC = () => {
           <LoginPage onNavigate={handleNavigate} />
         </main>
       ) : (
-        <div className="flex-1 flex max-w-7xl w-full mx-auto pb-16 md:pb-0">
+        <div className="flex-1 flex max-w-7xl w-full mx-auto pb-20 md:pb-0">
           {/* Desktop Left Sidebar */}
           <Sidebar currentView={currentView} onNavigate={handleNavigate} />
 
@@ -145,23 +146,23 @@ const AppContent: React.FC = () => {
             {currentView === 'complaint-detail' && (
               <ComplaintDetailsPage complaintId={selectedComplaintId} onNavigate={handleNavigate} />
             )}
-            {currentView === 'admin-dashboard' && canAccessView(canonicalRole, 'admin-dashboard') && (
+            {currentView === 'admin-dashboard' && canAccessView(effectiveRole, 'admin-dashboard') && (
               <AdminDashboard onNavigate={handleNavigate} />
             )}
-            {currentView === 'admin-routing' && canAccessView(canonicalRole, 'admin-routing') && (
+            {currentView === 'admin-routing' && canAccessView(effectiveRole, 'admin-routing') && (
               <AdminDashboard initialTab="routing" onNavigate={handleNavigate} />
             )}
-            {currentView === 'admin-complaints' && canAccessView(canonicalRole, 'admin-complaints') && (
+            {currentView === 'admin-complaints' && canAccessView(effectiveRole, 'admin-complaints') && (
               <AdminComplaintsPage onNavigate={handleNavigate} />
             )}
-            {currentView === 'admin-locations' && canAccessView(canonicalRole, 'admin-locations') && (
+            {currentView === 'admin-locations' && canAccessView(effectiveRole, 'admin-locations') && (
               <AdminLocationsPage onNavigate={handleNavigate} />
             )}
             {currentView === 'superadmin-dashboard' &&
-              canAccessView(canonicalRole, 'superadmin-dashboard') && (
+              canAccessView(effectiveRole, 'superadmin-dashboard') && (
                 <SuperAdminDashboard onNavigate={handleNavigate} />
               )}
-            {currentView === 'staff-dashboard' && canAccessView(canonicalRole, 'staff-dashboard') && (
+            {currentView === 'staff-dashboard' && canAccessView(effectiveRole, 'staff-dashboard') && (
               <DepartmentDashboard onNavigate={handleNavigate} />
             )}
             {currentView === 'ewaste-prediction' && <EWastePredictionPage onNavigate={handleNavigate} />}

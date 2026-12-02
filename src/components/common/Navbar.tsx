@@ -122,7 +122,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
       )}
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+        <div className="flex items-center justify-between gap-2 sm:gap-4 h-16">
           {/* Brand Logo & Current Tenant Badge */}
           <div className="flex items-center gap-3 shrink-0">
             <div
@@ -153,8 +153,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                     AI
                   </span>
                 </div>
-                <p className="text-[10px] font-bold text-slate-500 tracking-tight hidden sm:block">
-                  Intelligent Campus Management
+                <p className="text-[10px] font-bold text-slate-500 tracking-tight hidden sm:block whitespace-nowrap">
+                  Campus Issue Management
                 </p>
               </div>
             </div>
@@ -201,10 +201,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
 
           {/* Center Navigation if on Landing */}
           {currentView === 'landing' ? (
-            <nav className="hidden md:flex items-center space-x-1 lg:space-x-3 text-sm font-medium text-slate-600">
+            <nav className="hidden md:flex items-center space-x-1 lg:space-x-3 text-sm font-medium text-slate-600 shrink-0">
               <button
                 onClick={() => onNavigate('landing')}
-                className="px-3 py-2 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition-colors cursor-pointer"
+                className="px-3 py-2 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
               >
                 Home
               </button>
@@ -219,13 +219,13 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                   }
                   onNavigate('dashboard');
                 }}
-                className="px-3 py-2 rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold transition-colors cursor-pointer"
+                className="px-3 py-2 rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 font-bold transition-colors cursor-pointer whitespace-nowrap"
               >
-                {isSupabaseMode ? 'Open Portal' : 'M.A.M. CET Demo'}
+                {isSupabaseMode ? 'Open Portal' : 'M.A.M. CET Portal'}
               </button>
               <button
                 onClick={() => onNavigate('login')}
-                className="px-3 py-2 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition-colors cursor-pointer font-semibold text-slate-700"
+                className="px-3 py-2 rounded-lg hover:text-blue-600 hover:bg-slate-50 transition-colors cursor-pointer font-semibold text-slate-700 whitespace-nowrap"
               >
                 Sign In
               </button>
@@ -258,19 +258,19 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
               </div>
             </div>
           ) : (
-            <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700">
-              <Shield className="w-3.5 h-3.5 text-blue-600" />
+            <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 whitespace-nowrap shrink-0">
+              <Shield className="w-3.5 h-3.5 text-blue-600 shrink-0" />
               <span>Role: {canonicalRole}</span>
             </div>
           )}
 
           {/* Right Header Controls */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {/* Audio Chime Mute/Unmute Toggle */}
             <button
               onClick={toggleAudioMute}
               title={isAudioMuted ? 'Unmute Audio Chimes' : 'Mute Audio Chimes'}
-              className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+              className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
                 isAudioMuted
                   ? 'bg-slate-100 border-slate-200 text-slate-400'
                   : 'bg-blue-50 border-blue-200 text-blue-700'
@@ -289,9 +289,9 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                   }
                 }}
                 title="Reset Demo Data"
-                className="hidden lg:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="hidden lg:flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                 <span>Reset</span>
               </button>
             )}
@@ -455,7 +455,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
             ) : (
               <button
                 onClick={() => onNavigate('login')}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-sm"
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Sign In
               </button>
@@ -476,7 +476,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">MAMCET IT Department Staff Directory</h3>
                   <p className="text-[11px] text-slate-500">
-                    Switch between configured staff to verify role-scoped responsibility routing
+                    Select a staff role to verify responsibility-based routing
                   </p>
                 </div>
               </div>

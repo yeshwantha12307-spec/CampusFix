@@ -14,10 +14,12 @@ import {
   Shield,
   AlertTriangle,
   Play,
-  RotateCcw,
+  Loader2,
+  MapPin,
 } from 'lucide-react';
 import { Category, Priority, RoutingRule } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { routeComplaint } from '../../services/routing/routingEngine';
 import { classifyIssue } from '../../services/routing/issueClassifier';
 import { evaluateSmartPriority } from '../../services/routing/priorityEngine';
@@ -30,10 +32,24 @@ import { PriorityBadge } from '../complaints/StatusBadge';
 import { CrossDepartmentTag } from '../complaints/CrossDepartmentBadge';
 
 export const RoutingRulesManager: React.FC = () => {
-  const { routingRules, addRoutingRule, updateRoutingRule, toggleRoutingRule, deleteRoutingRule } =
-    useApp();
+  const {
+    routingRules,
+    addRoutingRule,
+    updateRoutingRule,
+    toggleRoutingRule,
+    deleteRoutingRule,
+    supabaseRefs,
+  } = useApp();
+  const { isSupabaseMode } = useAuth();
 
   const [ruleError, setRuleError] = useState<string | null>(null);
+  const [ruleSuccess, setRuleSuccess] = useState<string | null>(null);
+  const [ruleModalError, setRuleModalError] = useState<string | null>(null);
+  const [isSavingRule, setIsSavingRule] = useState(false);
+  const [togglingRuleId, setTogglingRuleId] = useState<string | null>(null);
+  const [deletingRuleId, setDeletingRuleId] = useState<string | null>(null);
+  const [pendingDeleteRuleId, setPendingDeleteRuleId] = useState<string | null>(null);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [activeTab, setActiveTab] = useState<'rules' | 'test'>('rules');
@@ -45,11 +61,13 @@ export const RoutingRulesManager: React.FC = () => {
   // Form State
   const [formCategory, setFormCategory] = useState<Category>('Plumbing');
   const [formSubCategory, setFormSubCategory] = useState('');
+  const [formLocationKeyword, setFormLocationKeyword] = useState('');
   const [formKeywords, setFormKeywords] = useState('');
   const [formResponsibleDept, setFormResponsibleDept] = useState(SERVICE_DEPARTMENTS[0].name);
   const [formResponsibleTeam, setFormResponsibleTeam] = useState(
     SERVICE_DEPARTMENTS[0].teams[0]?.name || 'General Maintenance'
   );
+  const [formResponsibleTeamId, setFormResponsibleTeamId] = useState('');
   const [formPriority, setFormPriority] = useState<Priority>('High');
   const [formSlaHours, setFormSlaHours] = useState(4);
   const [formDescription, setFormDescription] = useState('');
@@ -81,13 +99,25 @@ export const RoutingRulesManager: React.FC = () => {
     setTestResult({ classification, priorityEval, routing });
   };
 
+  const supabaseTeams = supabaseRefs?.responsibleTeams || [];
+
   const handleOpenAdd = () => {
+    const defaultTeam = supabaseTeams[0];
     setEditingRule(null);
+    setRuleModalError(null);
     setFormCategory('Plumbing');
     setFormSubCategory('');
+    setFormLocationKeyword('');
     setFormKeywords('');
-    setFormResponsibleDept(SERVICE_DEPARTMENTS[0].name);
-    setFormResponsibleTeam(SERVICE_DEPARTMENTS[0].teams[0]?.name || 'General Team');
+    setFormResponsibleDept(
+      isSupabaseMode && defaultTeam ? defaultTeam.name : SERVICE_DEPARTMENTS[0].name
+    );
+    setFormResponsibleTeam(
+      isSupabaseMode && defaultTeam
+        ? defaultTeam.name
+        : SERVICE_DEPARTMENTS[0].teams[0]?.name || 'General Team'
+    );
+    setFormResponsibleTeamId(defaultTeam?.id || '');
     setFormPriority('High');
     setFormSlaHours(4);
     setFormDescription('');
@@ -97,11 +127,14 @@ export const RoutingRulesManager: React.FC = () => {
 
   const handleOpenEdit = (rule: RoutingRule) => {
     setEditingRule(rule);
+    setRuleModalError(null);
     setFormCategory(rule.category);
     setFormSubCategory(rule.subCategory || '');
+    setFormLocationKeyword(rule.locationOverride?.buildingKeyword || '');
     setFormKeywords((rule.keywords || []).join(', '));
     setFormResponsibleDept(rule.responsibleDepartment);
     setFormResponsibleTeam(rule.responsibleTeam);
+    setFormResponsibleTeamId(rule.responsible_team_id || '');
     setFormPriority(rule.priority);
     setFormSlaHours(rule.slaHours || rule.sla_hours || 4);
     setFormDescription(rule.description || '');
@@ -111,55 +144,149 @@ export const RoutingRulesManager: React.FC = () => {
 
   const handleDeptChange = (dept: string) => {
     setFormResponsibleDept(dept);
+    if (isSupabaseMode && supabaseTeams.length > 0) {
+      const matched =
+        supabaseTeams.find((t) => t.name.toLowerCase() === dept.toLowerCase()) || supabaseTeams[0];
+      setFormResponsibleTeam(matched.name);
+      setFormResponsibleTeamId(matched.id);
+      return;
+    }
     const teams = getTeamNamesForDepartment(dept);
     setFormResponsibleTeam(teams[0] || 'General Service Team');
   };
 
   const handleSaveRule = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingRule) return;
+
+    setRuleModalError(null);
     setRuleError(null);
+    setRuleSuccess(null);
+
+    const trimmedSub = formSubCategory.trim();
+    const trimmedLoc = formLocationKeyword.trim();
+    const trimmedDesc = formDescription.trim();
+    const trimmedTeam = formResponsibleTeam.trim();
     const keywordsArray = formKeywords
       .split(',')
       .map((k) => k.trim().toLowerCase())
       .filter((k) => k.length > 0);
+    const sla = Number(formSlaHours);
+
+    if (!trimmedTeam) {
+      setRuleModalError('Responsible team is required.');
+      return;
+    }
+    if (isSupabaseMode && !formResponsibleTeamId && supabaseTeams.length > 0) {
+      setRuleModalError('Please select a valid registered responsible team.');
+      return;
+    }
+    if (!Number.isFinite(sla) || sla < 1 || sla > 72) {
+      setRuleModalError('Target SLA must be between 1 and 72 hours.');
+      return;
+    }
+    if (!trimmedSub && !trimmedLoc && keywordsArray.length === 0 && !trimmedDesc) {
+      setRuleModalError(
+        'Provide at least a rule name/subcategory, location scope, trigger keyword, or description.'
+      );
+      return;
+    }
+    if (trimmedSub.length > 100 || trimmedLoc.length > 100) {
+      setRuleModalError('Subcategory and location scope must each be 100 characters or fewer.');
+      return;
+    }
+
+    setIsSavingRule(true);
+    const locationOverride = trimmedLoc
+      ? {
+          buildingKeyword: trimmedLoc,
+          department: formResponsibleDept,
+          team: trimmedTeam,
+        }
+      : undefined;
 
     try {
       if (editingRule) {
-        updateRoutingRule(editingRule.id, {
+        await updateRoutingRule(editingRule.id, {
           category: formCategory,
-          subCategory: formSubCategory || undefined,
+          subCategory: trimmedSub || undefined,
           keywords: keywordsArray,
           responsible_department_id: formResponsibleDept,
           responsibleDepartment: formResponsibleDept,
-          responsible_team_id: formResponsibleTeam,
-          responsibleTeam: formResponsibleTeam,
+          responsible_team_id: formResponsibleTeamId || trimmedTeam,
+          responsibleTeam: trimmedTeam,
+          responsibleTeamId: formResponsibleTeamId || undefined,
           priority: formPriority,
-          sla_hours: Number(formSlaHours),
-          slaHours: Number(formSlaHours),
-          description: formDescription,
+          severity: formPriority.toUpperCase(),
+          sla_hours: sla,
+          slaHours: sla,
+          description: trimmedDesc,
           is_active: formIsActive,
           isActive: formIsActive,
+          locationOverride,
         });
+        setRuleSuccess(`Routing rule "${trimmedSub || formCategory}" updated successfully.`);
       } else {
         await addRoutingRule({
           category: formCategory,
-          subCategory: formSubCategory || undefined,
+          subCategory: trimmedSub || undefined,
           keywords: keywordsArray,
           responsible_department_id: formResponsibleDept,
           responsibleDepartment: formResponsibleDept,
-          responsible_team_id: formResponsibleTeam,
-          responsibleTeam: formResponsibleTeam,
+          responsible_team_id: formResponsibleTeamId || trimmedTeam,
+          responsibleTeam: trimmedTeam,
+          responsibleTeamId: formResponsibleTeamId || undefined,
           priority: formPriority,
-          sla_hours: Number(formSlaHours),
-          slaHours: Number(formSlaHours),
-          description: formDescription,
+          severity: formPriority.toUpperCase(),
+          sla_hours: sla,
+          slaHours: sla,
+          description: trimmedDesc,
           is_active: formIsActive,
           isActive: formIsActive,
+          locationOverride,
         });
+        setRuleSuccess(`New routing rule for "${formCategory}" created successfully.`);
       }
       setIsModalOpen(false);
     } catch (err) {
-      setRuleError(err instanceof Error ? err.message : 'Failed to save routing rule.');
+      setRuleModalError(err instanceof Error ? err.message : 'Failed to save routing rule.');
+    } finally {
+      setIsSavingRule(false);
+    }
+  };
+
+  const handleToggleRule = async (id: string) => {
+    if (togglingRuleId || deletingRuleId) return;
+    setRuleError(null);
+    setRuleSuccess(null);
+    setTogglingRuleId(id);
+    try {
+      await toggleRoutingRule(id);
+      setRuleSuccess('Routing rule status updated.');
+    } catch (err) {
+      setRuleError(err instanceof Error ? err.message : 'Failed to toggle routing rule.');
+    } finally {
+      setTogglingRuleId(null);
+    }
+  };
+
+  const handleDeleteRule = async (id: string) => {
+    if (deletingRuleId || togglingRuleId) return;
+    if (pendingDeleteRuleId !== id) {
+      setPendingDeleteRuleId(id);
+      return;
+    }
+    setRuleError(null);
+    setRuleSuccess(null);
+    setDeletingRuleId(id);
+    try {
+      await deleteRoutingRule(id);
+      setPendingDeleteRuleId(null);
+      setRuleSuccess('Routing rule deleted.');
+    } catch (err) {
+      setRuleError(err instanceof Error ? err.message : 'Failed to delete routing rule.');
+    } finally {
+      setDeletingRuleId(null);
     }
   };
 
@@ -196,7 +323,7 @@ export const RoutingRulesManager: React.FC = () => {
             </div>
             <div>
               <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-                Intelligent Cross-Department Routing Rules
+                Cross-Department Routing Rules
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Core Principle: <span className="font-semibold text-slate-700">Problem Department ≠ Responsible Department</span>.
@@ -246,8 +373,30 @@ export const RoutingRulesManager: React.FC = () => {
 
       {/* Metrics Row */}
       {ruleError && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
-          {ruleError}
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-center justify-between gap-2">
+          <span>{ruleError}</span>
+          <button
+            type="button"
+            onClick={() => setRuleError(null)}
+            className="text-red-500 hover:text-red-700 font-bold cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+      {ruleSuccess && (
+        <div
+          role="status"
+          className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold flex items-center justify-between gap-2"
+        >
+          <span>{ruleSuccess}</span>
+          <button
+            type="button"
+            onClick={() => setRuleSuccess(null)}
+            className="text-emerald-600 hover:text-emerald-800 font-bold cursor-pointer"
+          >
+            Dismiss
+          </button>
         </div>
       )}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -340,6 +489,12 @@ export const RoutingRulesManager: React.FC = () => {
                             {rule.subCategory}
                           </div>
                         )}
+                        {rule.locationOverride?.buildingKeyword && (
+                          <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-semibold">
+                            <MapPin className="w-3 h-3" />
+                            <span>{rule.locationOverride.buildingKeyword}</span>
+                          </div>
+                        )}
                         {rule.description && (
                           <div className="text-[10px] text-slate-400 font-normal italic mt-0.5">
                             {rule.description}
@@ -390,14 +545,20 @@ export const RoutingRulesManager: React.FC = () => {
                       {/* Status Toggle */}
                       <td className="py-3.5 px-4 text-center">
                         <button
-                          onClick={() => toggleRoutingRule(rule.id)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase transition-all ${
+                          type="button"
+                          disabled={togglingRuleId === rule.id}
+                          onClick={() => void handleToggleRule(rule.id)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase transition-all disabled:opacity-60 cursor-pointer ${
                             isActive
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                               : 'bg-slate-100 text-slate-400 border border-slate-200 hover:bg-slate-200'
                           }`}
                         >
-                          {isActive ? (
+                          {togglingRuleId === rule.id ? (
+                            <>
+                              <Loader2 className="w-3 h-3 animate-spin" /> Updating...
+                            </>
+                          ) : isActive ? (
                             <>
                               <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Active
                             </>
@@ -413,19 +574,41 @@ export const RoutingRulesManager: React.FC = () => {
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
+                            type="button"
                             onClick={() => handleOpenEdit(rule)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
                             title="Edit Rule"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
-                          <button
-                            onClick={() => deleteRoutingRule(rule.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                            title="Delete Rule"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {pendingDeleteRuleId === rule.id ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={deletingRuleId === rule.id}
+                                onClick={() => void handleDeleteRule(rule.id)}
+                                className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                {deletingRuleId === rule.id ? 'Deleting...' : 'Confirm'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPendingDeleteRuleId(null)}
+                                className="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-semibold cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteRule(rule.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Delete Rule"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -654,7 +837,7 @@ export const RoutingRulesManager: React.FC = () => {
                   <GitFork className="w-4 h-4" />
                 </div>
                 <h3 className="font-bold text-slate-900 text-sm">
-                  {editingRule ? 'Edit Routing Rule' : 'Create Intelligent Routing Rule'}
+                  {editingRule ? 'Edit Routing Rule' : 'Create Routing Rule'}
                 </h3>
               </div>
               <button
@@ -665,11 +848,21 @@ export const RoutingRulesManager: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveRule} className="p-5 space-y-4 text-xs">
+            <form onSubmit={handleSaveRule} noValidate className="p-5 space-y-4 text-xs">
+              {ruleModalError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium"
+                >
+                  {ruleModalError}
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Issue Category</label>
                   <select
+                    disabled={isSavingRule}
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value as Category)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -686,9 +879,10 @@ export const RoutingRulesManager: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Subcategory (Optional)</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Subcategory / Rule Name</label>
                   <input
                     type="text"
+                    disabled={isSavingRule}
                     placeholder="e.g. Lathe / CNC Machinery"
                     value={formSubCategory}
                     onChange={(e) => setFormSubCategory(e.target.value)}
@@ -697,50 +891,102 @@ export const RoutingRulesManager: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Trigger Keywords (Comma separated)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. leak, pipe, tap, washroom, flush"
-                  value={formKeywords}
-                  onChange={(e) => setFormKeywords(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-[11px]"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Location Type / Building Scope
+                  </label>
+                  <input
+                    type="text"
+                    disabled={isSavingRule}
+                    placeholder="e.g. LABORATORY, IT Block, Hostel"
+                    value={formLocationKeyword}
+                    onChange={(e) => setFormLocationKeyword(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Trigger Keywords (Comma separated)
+                  </label>
+                  <input
+                    type="text"
+                    disabled={isSavingRule}
+                    placeholder="e.g. leak, pipe, tap, flush"
+                    value={formKeywords}
+                    onChange={(e) => setFormKeywords(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-[11px]"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Responsible Department (Service Unit)
+                    {isSupabaseMode && supabaseTeams.length > 0
+                      ? 'Service Team Unit'
+                      : 'Responsible Department (Service Unit)'}
                   </label>
-                  <select
-                    value={formResponsibleDept}
-                    onChange={(e) => handleDeptChange(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    {SERVICE_DEPARTMENTS.map((dept) => (
-                      <option key={dept.id} value={dept.name}>
-                        {dept.name}
-                      </option>
-                    ))}
-                  </select>
+                  {isSupabaseMode && supabaseTeams.length > 0 ? (
+                    <select
+                      disabled={isSavingRule}
+                      value={formResponsibleTeamId}
+                      onChange={(e) => {
+                        const team = supabaseTeams.find((t) => t.id === e.target.value);
+                        setFormResponsibleTeamId(e.target.value);
+                        if (team) {
+                          setFormResponsibleTeam(team.name);
+                          setFormResponsibleDept(team.name);
+                        }
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      {supabaseTeams.map((team) => (
+                        <option key={team.id} value={team.id}>
+                          {team.name} ({team.code})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <select
+                      disabled={isSavingRule}
+                      value={formResponsibleDept}
+                      onChange={(e) => handleDeptChange(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      {SERVICE_DEPARTMENTS.map((dept) => (
+                        <option key={dept.id} value={dept.name}>
+                          {dept.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Responsible Team</label>
-                  <select
-                    value={formResponsibleTeam}
-                    onChange={(e) => setFormResponsibleTeam(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    {getTeamNamesForDepartment(formResponsibleDept).map((team) => (
-                      <option key={team} value={team}>
-                        {team}
-                      </option>
-                    ))}
-                  </select>
+                  {isSupabaseMode && supabaseTeams.length > 0 ? (
+                    <input
+                      type="text"
+                      readOnly
+                      value={formResponsibleTeam}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 focus:outline-none"
+                    />
+                  ) : (
+                    <select
+                      disabled={isSavingRule}
+                      value={formResponsibleTeam}
+                      onChange={(e) => setFormResponsibleTeam(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      {getTeamNamesForDepartment(formResponsibleDept).map((team) => (
+                        <option key={team} value={team}>
+                          {team}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               </div>
 
@@ -799,16 +1045,21 @@ export const RoutingRulesManager: React.FC = () => {
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
+                  disabled={isSavingRule}
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-all"
+                  disabled={isSavingRule}
+                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 shadow-sm transition-all cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  {editingRule ? 'Save Changes' : 'Create Rule'}
+                  {isSavingRule && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>
+                    {isSavingRule ? 'Saving...' : editingRule ? 'Save Changes' : 'Create Rule'}
+                  </span>
                 </button>
               </div>
             </form>
