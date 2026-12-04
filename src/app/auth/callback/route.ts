@@ -10,6 +10,7 @@ import { cookies } from 'next/headers';
 import { getSupabaseAnonKey, getSupabaseUrl, hasSupabaseConfig } from '@/lib/supabase/config';
 import { ensureSupabaseUserProfile } from '@/lib/supabase/service';
 import {
+  ADMIN_EMAILS,
   getRoleDashboardPath,
   inferRoleFromMamcetEmail,
   validateMamcetDomain,
@@ -234,11 +235,12 @@ export async function GET(req: NextRequest) {
       (typeof meta.name === 'string' && meta.name.trim()) ||
       email.split('@')[0] ||
       'MAMCET User';
+    const isSingleAdmin = (ADMIN_EMAILS as readonly string[]).includes(email);
     syncedProfile = serverDb.upsertUser({
       id: authUser.id,
       email,
       fullName,
-      role: inferRoleFromMamcetEmail(email),
+      role: isSingleAdmin ? 'ADMIN' : inferRoleFromMamcetEmail(email),
       departmentId: 'dept-it',
       departmentName: 'Department of Information Technology',
       isEmailVerified: true,

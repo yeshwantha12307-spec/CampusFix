@@ -32,6 +32,7 @@ import {
   INITIAL_ROUTING_RULES,
 } from './constants';
 import {
+  inferRoleFromMamcetEmail,
   isConfiguredAdminEmail,
   normalizeRole,
   normalizeTicketStatus,
@@ -58,16 +59,10 @@ declare global {
 
 function initializeStore(): ServerDataStore {
   const adminUser: User = {
-    id: 'user-admin-analraj',
-    email: (
-      process.env.ADMIN_EMAIL ||
-      process.env.NEXT_PUBLIC_ADMIN_EMAIL ||
-      DEFAULT_ADMIN_CONFIG.email
-    )
-      .toLowerCase()
-      .trim(),
+    id: 'user-admin-yeshwanth',
+    email: DEFAULT_ADMIN_CONFIG.email.toLowerCase().trim(),
     fullName: DEFAULT_ADMIN_CONFIG.name,
-    role: DEFAULT_ADMIN_CONFIG.role,
+    role: 'ADMIN',
     departmentId: 'dept-it',
     departmentName: DEFAULT_ADMIN_CONFIG.departmentName,
     isEmailVerified: true,
@@ -141,15 +136,21 @@ class ServerDatabaseService {
     if (existing) {
       return {
         ...existing,
-        role: normalizeRole(existing.role),
+        role: inferRoleFromMamcetEmail(cleanEmail, existing.role),
       };
     }
 
-    let assignedRole: UserRole = 'STUDENT';
+    let assignedRole: UserRole;
     if (isConfiguredAdminEmail(cleanEmail)) {
       assignedRole = 'ADMIN';
     } else if (data.role) {
-      assignedRole = normalizeRole(data.role);
+      const candidate = normalizeRole(data.role);
+      assignedRole =
+        candidate === 'ADMIN'
+          ? inferRoleFromMamcetEmail(cleanEmail)
+          : candidate;
+    } else {
+      assignedRole = inferRoleFromMamcetEmail(cleanEmail);
     }
 
     const newUser: User = {
@@ -184,7 +185,7 @@ class ServerDatabaseService {
     const normalizedUser: User = {
       ...userData,
       email: cleanEmail,
-      role: normalizeRole(userData.role),
+      role: inferRoleFromMamcetEmail(cleanEmail, userData.role),
     };
 
     const existingIdx = store.users.findIndex(

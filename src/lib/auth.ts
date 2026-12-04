@@ -5,9 +5,15 @@
 // ==============================================================================
 
 import { User, UserRole, ProblemTicket, TicketStatus } from '@/types';
-import { DEFAULT_ADMIN_CONFIG, INSTITUTION } from './constants';
+import { INSTITUTION } from './constants';
 
 export const MANDATORY_DOMAIN = INSTITUTION.domain; // 'mamcet.com'
+
+/**
+ * Strictly hardcoded single authorized Administrator account.
+ * Every other @mamcet.com user is provisioned solely as a Reporter (STUDENT or FACULTY).
+ */
+export const ADMIN_EMAILS = ['yeshwanth.it24@mamcet.com'] as const;
 
 const ADMIN_ROLE_ALIASES = new Set([
   'ADMIN',
@@ -54,40 +60,24 @@ export function normalizeTicketStatus(
 }
 
 /**
- * Returns configured admin emails from environment + institutional default.
+ * Returns the single hardcoded administrator email allowlist.
  */
 export function getConfiguredAdminEmails(): string[] {
-  const rawList = [
-    process.env.ADMIN_EMAIL,
-    process.env.NEXT_PUBLIC_ADMIN_EMAIL,
-    process.env.ADMIN_EMAILS,
-    process.env.NEXT_PUBLIC_ADMIN_EMAILS,
-    DEFAULT_ADMIN_CONFIG.email,
-  ]
-    .filter(Boolean)
-    .join(',');
-
-  return Array.from(
-    new Set(
-      rawList
-        .split(',')
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean)
-    )
-  );
+  return [...ADMIN_EMAILS];
 }
 
 export function isConfiguredAdminEmail(email?: string | null): boolean {
   if (!email) return false;
   const clean = email.trim().toLowerCase();
-  return getConfiguredAdminEmails().includes(clean);
+  return (ADMIN_EMAILS as readonly string[]).includes(clean);
 }
 
 /**
- * Infers institutional role from verified @mamcet.com email:
- * 1. Configured admin email list -> 'ADMIN'
- * 2. Local-part contains batch digits (e.g., it24a01, 24cs10, 2024...) -> 'STUDENT'
- * 3. Otherwise -> 'FACULTY'
+ * Infers institutional role strictly from verified @mamcet.com email:
+ * 1. ONLY ADMIN_EMAILS ('yeshwanth.it24@mamcet.com') -> 'ADMIN'
+ * 2. All other @mamcet.com accounts NEVER resolve to 'ADMIN' — strictly 'STUDENT' or 'FACULTY':
+ *    - If explicit non-admin DB role is 'FACULTY' or 'STUDENT', respect it (unless upgrading trigger default)
+ *    - Otherwise local-part containing digits (e.g., it24, 24) -> 'STUDENT', else 'FACULTY'
  */
 export function inferRoleFromMamcetEmail(email: string, existingDbRole?: string | null): UserRole {
   const clean = (email || '').trim().toLowerCase();
@@ -98,16 +88,13 @@ export function inferRoleFromMamcetEmail(email: string, existingDbRole?: string 
 
   if (existingDbRole) {
     const normalizedDb = normalizeRole(existingDbRole);
-    if (normalizedDb === 'ADMIN') return 'ADMIN';
     if (normalizedDb === 'FACULTY') return 'FACULTY';
-    // Only return STUDENT from existingDbRole if email looks like student OR db wasn't just trigger-defaulted?
-    // Respect explicit DB row when present!
-    return normalizedDb;
+    if (normalizedDb === 'STUDENT') return 'STUDENT';
+    // Non-admin emails holding legacy/admin DB roles fall through to Reporter inference
   }
 
   const localPart = clean.split('@')[0] || '';
-  // Match batch/admission digits such as it24, 24, 22cs01, etc.
-  if (/\d{2}/.test(localPart)) {
+  if (/\d/.test(localPart)) {
     return 'STUDENT';
   }
 

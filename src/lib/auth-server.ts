@@ -8,7 +8,12 @@ import type { SupabaseClient, User as SupabaseAuthUser } from '@supabase/supabas
 import { cookies } from 'next/headers';
 import { User } from '@/types';
 import { getSessionFromRequest, SESSION_COOKIE_NAME, verifySessionToken } from './session';
-import { inferRoleFromMamcetEmail, normalizeRole, validateMamcetDomain } from './auth';
+import {
+  ADMIN_EMAILS,
+  inferRoleFromMamcetEmail,
+  isConfiguredAdminEmail,
+  validateMamcetDomain,
+} from './auth';
 import { serverDb } from './server-db';
 import { createSupabaseServerClient } from './supabase/server';
 import { hasSupabaseConfig } from './supabase/config';
@@ -35,14 +40,21 @@ function buildFallbackUserFromAuth(authUser: SupabaseAuthUser): User {
     (typeof meta.picture === 'string' && meta.picture) ||
     undefined;
 
+  const resolvedRole = isConfiguredAdminEmail(cleanEmail)
+    ? 'ADMIN'
+    : inferRoleFromMamcetEmail(
+        cleanEmail,
+        typeof meta.campusfix_role === 'string' ? meta.campusfix_role : null
+      );
+
   const fallbackUser: User = {
     id: authUser.id,
     email: cleanEmail,
     fullName,
-    role: inferRoleFromMamcetEmail(
-      cleanEmail,
-      typeof meta.campusfix_role === 'string' ? meta.campusfix_role : null
-    ),
+    role:
+      resolvedRole === 'ADMIN' && !ADMIN_EMAILS.includes(cleanEmail as (typeof ADMIN_EMAILS)[number])
+        ? inferRoleFromMamcetEmail(cleanEmail)
+        : resolvedRole,
     departmentId:
       (typeof meta.department_id === 'string' && meta.department_id) || 'dept-it',
     departmentName: 'Department of Information Technology',
@@ -136,10 +148,13 @@ export async function resolveServerAuthContext(
       };
     }
 
-    const role = normalizeRole(session.role);
+    const role = inferRoleFromMamcetEmail(session.email, session.role);
     const userFromDb = serverDb.findUserByEmail(session.email);
     const resolvedUser: User = userFromDb
-      ? { ...userFromDb, role: normalizeRole(userFromDb.role) }
+      ? {
+          ...userFromDb,
+          role: inferRoleFromMamcetEmail(session.email, userFromDb.role),
+        }
       : serverDb.upsertUser({
           id: session.userId,
           email: session.email,

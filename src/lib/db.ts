@@ -31,7 +31,11 @@ import {
   INITIAL_RESPONSIBLE_TEAMS,
   INITIAL_ROUTING_RULES,
 } from './constants';
-import { normalizeRole, normalizeTicketStatus } from './auth';
+import {
+  isConfiguredAdminEmail,
+  normalizeRole,
+  normalizeTicketStatus,
+} from './auth';
 
 const DB_KEYS = {
   PROBLEMS: 'campusfix_prod_problems_v2',
@@ -98,12 +102,12 @@ class DatabaseService {
       localStorage.setItem(DB_KEYS.NOTIFICATIONS, JSON.stringify([]));
     }
 
-    // Provision designated MAMCET IT Administrator (Analraj) if not present
+    // Provision designated MAMCET IT Administrator (yeshwanth.it24@mamcet.com) if not present
     const usersRaw = localStorage.getItem(DB_KEYS.USERS);
     let usersList: User[] = usersRaw ? JSON.parse(usersRaw) : [];
-    if (!usersList.some((u) => normalizeRole(u.role) === 'ADMIN')) {
+    if (!usersList.some((u) => isConfiguredAdminEmail(u.email))) {
       const adminUser: User = {
-        id: 'user-admin-analraj',
+        id: 'user-admin-yeshwanth',
         email: DEFAULT_ADMIN_CONFIG.email,
         fullName: DEFAULT_ADMIN_CONFIG.name,
         role: DEFAULT_ADMIN_CONFIG.role,

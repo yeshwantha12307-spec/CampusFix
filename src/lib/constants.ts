@@ -18,15 +18,14 @@ import {
 } from '@/types';
 
 // ==============================================================================
-// 0. IT ADMINISTRATION CONFIGURATION (Analraj - IT_ADMIN)
-// Dedicated official MAMCET IT Administrator
+// 0. IT ADMINISTRATION CONFIGURATION (Yeshwanth - ADMIN / IT_ADMIN)
+// Strictly reserved for the single designated MAMCET IT Administrator
 // ==============================================================================
 export const DEFAULT_ADMIN_CONFIG = {
-  name: 'Analraj',
+  name: 'Yeshwanth',
   role: 'ADMIN' as const,
   departmentName: 'Department of Information Technology',
-  // Official MAMCET email is configurable; uses secure environment setting or institutional placeholder
-  email: process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'analraj@mamcet.com',
+  email: 'yeshwanth.it24@mamcet.com',
 };
 
 export const INSTITUTION = {

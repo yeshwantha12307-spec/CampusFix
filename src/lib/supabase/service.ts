@@ -166,12 +166,13 @@ export async function ensureSupabaseUserProfile(
       }
     }
 
-    // 2. Resolve authoritative role using configured admins, existing DB row, or email inference
+    // 2. Resolve authoritative role: ONLY ADMIN_EMAILS ('yeshwanth.it24@mamcet.com') can be ADMIN
+    const rawDbRole =
+      existingRow && typeof existingRow.role === 'string' ? existingRow.role : null;
+
     if (isAdminEmail) {
       resolvedRole = 'ADMIN';
     } else if (existingRow) {
-      const rawDbRole = typeof existingRow.role === 'string' ? existingRow.role : null;
-      const normalizedExisting = normalizeRole(rawDbRole);
       const createdAtMs =
         typeof existingRow.created_at === 'string'
           ? Date.parse(existingRow.created_at)
@@ -179,39 +180,39 @@ export async function ensureSupabaseUserProfile(
       const createdRecently =
         Number.isFinite(createdAtMs) && Date.now() - createdAtMs < 5 * 60 * 1000;
 
-      // If a Postgres auth signup trigger just auto-created `'STUDENT'` seconds ago
-      // for a faculty email (no batch digits), upgrade cleanly to inferred role.
-      if (
-        rawDbRole?.toUpperCase() === 'STUDENT' &&
-        createdRecently &&
-        !preferredRole
-      ) {
+      if (preferredRole) {
+        const safePreferred = normalizeRole(preferredRole);
+        resolvedRole =
+          safePreferred === 'ADMIN'
+            ? inferRoleFromMamcetEmail(cleanEmail)
+            : safePreferred;
+      } else if (rawDbRole?.toUpperCase() === 'STUDENT' && createdRecently) {
         resolvedRole = inferRoleFromMamcetEmail(cleanEmail);
-      } else if (preferredRole && rawDbRole?.toUpperCase() === 'STUDENT' && createdRecently) {
-        resolvedRole = normalizeRole(preferredRole);
       } else {
-        resolvedRole = normalizedExisting;
+        // Strictly reject ADMIN for any email outside ADMIN_EMAILS
+        resolvedRole = inferRoleFromMamcetEmail(cleanEmail, rawDbRole);
       }
+    } else if (typeof meta.campusfix_role === 'string' && !preferredRole) {
+      const metaRole = normalizeRole(meta.campusfix_role);
+      resolvedRole =
+        metaRole === 'ADMIN' ? inferRoleFromMamcetEmail(cleanEmail) : metaRole;
+    } else if (preferredRole) {
+      const safePreferred = normalizeRole(preferredRole);
+      resolvedRole =
+        safePreferred === 'ADMIN'
+          ? inferRoleFromMamcetEmail(cleanEmail)
+          : safePreferred;
+    }
 
+    // Keep public.users synced with resolvedRole ('IT_ADMIN' for ADMIN, else 'STUDENT' | 'FACULTY')
+    if (existingRow && serviceClient) {
       const dbRoleToWrite = resolvedRole === 'ADMIN' ? 'IT_ADMIN' : resolvedRole;
-      if (
-        serviceClient &&
-        rawDbRole?.toUpperCase() !== dbRoleToWrite &&
-        normalizedExisting !== 'ADMIN'
-      ) {
+      if (rawDbRole?.toUpperCase() !== dbRoleToWrite) {
         await serviceClient
           .from('users')
           .update({ role: dbRoleToWrite, is_email_verified: true })
           .eq('id', existingRow.id as string);
       }
-    } else if (
-      typeof meta.campusfix_role === 'string' &&
-      !preferredRole
-    ) {
-      // Allow non-privileged role from previously synced auth metadata (never self-escalate ADMIN)
-      const metaRole = normalizeRole(meta.campusfix_role);
-      resolvedRole =
-        metaRole === 'ADMIN' ? inferRoleFromMamcetEmail(cleanEmail) : metaRole;
     }
 
     // 3. Provision missing user row in public.users when permitted (service role / permissive policy)

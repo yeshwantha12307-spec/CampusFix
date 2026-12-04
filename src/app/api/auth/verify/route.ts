@@ -6,7 +6,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { serverDb } from '@/lib/server-db';
 import { createSessionToken, getSessionCookieOptions } from '@/lib/session';
-import { normalizeRole, validateMamcetDomain } from '@/lib/auth';
+import {
+  inferRoleFromMamcetEmail,
+  isConfiguredAdminEmail,
+  validateMamcetDomain,
+} from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
@@ -47,7 +51,9 @@ export async function POST(req: NextRequest) {
 
     const user = {
       ...verification.user,
-      role: normalizeRole(verification.user.role),
+      role: isConfiguredAdminEmail(cleanEmail)
+        ? ('ADMIN' as const)
+        : inferRoleFromMamcetEmail(cleanEmail, verification.user.role),
     };
 
     const sessionToken = await createSessionToken(user);

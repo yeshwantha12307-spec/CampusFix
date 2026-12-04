@@ -15,7 +15,7 @@ import {
   validateMamcetDomain,
   setStoredUser,
   getRoleDashboardPath,
-  normalizeRole,
+  inferRoleFromMamcetEmail,
 } from '@/lib/auth';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { UserRole } from '@/types';
@@ -98,7 +98,7 @@ export default function LoginPage() {
           if (data.success && data.user) {
             const normalized = {
               ...data.user,
-              role: normalizeRole(data.user.role),
+              role: inferRoleFromMamcetEmail(data.user.email, data.user.role),
             };
             setStoredUser(normalized);
             router.replace(getRoleDashboardPath(normalized.role));
@@ -185,17 +185,24 @@ export default function LoginPage() {
 
       const user = {
         ...data.user,
-        role: normalizeRole(data.user.role),
+        role: inferRoleFromMamcetEmail(data.user.email, data.user.role),
       };
       setStoredUser(user);
-      const targetDashboard = getRoleDashboardPath(user.role);
+      const defaultDest = getRoleDashboardPath(user.role);
+      const targetDashboard =
+        user.role === 'ADMIN'
+          ? redirectTarget.startsWith('/admin')
+            ? redirectTarget
+            : '/admin'
+          : redirectTarget && !redirectTarget.startsWith('/admin')
+          ? redirectTarget
+          : defaultDest;
       setSuccessMsg(
         `Welcome, ${user.fullName} (${user.role}). Routing to your portal...`
       );
 
-      setTimeout(() => {
-        router.push(targetDashboard);
-      }, 400);
+      router.replace(targetDashboard);
+      router.refresh();
     } catch {
       setLoading(false);
       setError('Unable to reach CampusFix authentication server.');
@@ -245,10 +252,11 @@ export default function LoginPage() {
       if (data.autoActivated && data.user) {
         const user = {
           ...data.user,
-          role: normalizeRole(data.user.role),
+          role: inferRoleFromMamcetEmail(data.user.email, data.user.role),
         };
         setStoredUser(user);
-        router.push(getRoleDashboardPath(user.role));
+        router.replace(getRoleDashboardPath(user.role));
+        router.refresh();
         return;
       }
 
@@ -301,7 +309,7 @@ export default function LoginPage() {
 
       const user = {
         ...data.user,
-        role: normalizeRole(data.user.role),
+        role: inferRoleFromMamcetEmail(data.user.email, data.user.role),
       };
       setStoredUser(user);
       const targetDashboard = getRoleDashboardPath(user.role);
@@ -309,9 +317,8 @@ export default function LoginPage() {
         `MAMCET institutional email verified successfully! Activating account as ${user.role}...`
       );
 
-      setTimeout(() => {
-        router.push(targetDashboard);
-      }, 400);
+      router.replace(targetDashboard);
+      router.refresh();
     } catch {
       setLoading(false);
       setError('Verification failed. Please retry.');
@@ -544,16 +551,21 @@ export default function LoginPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Institutional Role
+                    Reporter Account Type
                   </label>
                   <select
-                    value={regRole}
-                    onChange={(e) => setRegRole(e.target.value as UserRole)}
+                    value={regRole === 'FACULTY' ? 'FACULTY' : 'STUDENT'}
+                    onChange={(e) =>
+                      setRegRole(e.target.value === 'FACULTY' ? 'FACULTY' : 'STUDENT')
+                    }
                     className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
                   >
                     <option value="STUDENT">Student (Reporter Portal)</option>
                     <option value="FACULTY">Faculty (Reporter Portal)</option>
                   </select>
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    All self-registered accounts provision Reporter Portal access on /dashboard.
+                  </p>
                 </div>
 
                 <div>

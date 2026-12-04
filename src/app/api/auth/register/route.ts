@@ -1,18 +1,27 @@
 // ==============================================================================
 // CAMPUSFIX AI — SERVER-SIDE REGISTRATION & OTP INTAKE API
-// Strictly enforces @mamcet.com domain & 2-Portal role model (STUDENT | FACULTY | ADMIN)
+// Strictly enforces @mamcet.com domain & guarantees new public registrations
+// ONLY create Reporter accounts (STUDENT or FACULTY); ADMIN is strictly locked
+// to ADMIN_EMAILS ('yeshwanth.it24@mamcet.com').
 // ==============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
+import { cookies } from 'next/headers';
 import {
+  ADMIN_EMAILS,
   inferRoleFromMamcetEmail,
   isConfiguredAdminEmail,
   normalizeRole,
   validateMamcetDomain,
 } from '@/lib/auth';
 import { serverDb } from '@/lib/server-db';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { hasSupabaseConfig } from '@/lib/supabase/config';
+import { createSessionToken, getSessionCookieOptions } from '@/lib/session';
+import {
+  getSupabaseAnonKey,
+  getSupabaseUrl,
+  hasSupabaseConfig,
+} from '@/lib/supabase/config';
 import { ensureSupabaseUserProfile } from '@/lib/supabase/service';
 
 export async function POST(req: NextRequest) {
@@ -46,61 +55,105 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = (email || '').toLowerCase().trim();
-    const resolvedRole = isConfiguredAdminEmail(cleanEmail)
+    const isDesignatedAdmin =
+      isConfiguredAdminEmail(cleanEmail) &&
+      (ADMIN_EMAILS as readonly string[]).includes(cleanEmail);
+
+    // Public registration strictly creates Reporter accounts (STUDENT or FACULTY);
+    // only ADMIN_EMAILS can ever resolve to ADMIN.
+    const requestedNormalized = role ? normalizeRole(role) : undefined;
+    const safeRole = isDesignatedAdmin
       ? 'ADMIN'
-      : role
-      ? normalizeRole(role)
+      : requestedNormalized === 'FACULTY' || requestedNormalized === 'STUDENT'
+      ? requestedNormalized
       : inferRoleFromMamcetEmail(cleanEmail);
 
-    // Prevent self-escalation to ADMIN unless email is configured as an admin email
-    const safeRole =
-      resolvedRole === 'ADMIN' && !isConfiguredAdminEmail(cleanEmail)
-        ? 'STUDENT'
-        : resolvedRole;
-
     if (hasSupabaseConfig() && typeof password === 'string' && password.length >= 6) {
-      const supabase = await createSupabaseServerClient();
-      if (supabase) {
-        const origin = new URL(req.url).origin;
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: {
-            emailRedirectTo: `${origin}/auth/callback`,
-            data: {
-              full_name: fullName.trim(),
-            },
+      const cookieStore = await cookies();
+      const pendingCookies = new Map<
+        string,
+        { name: string; value: string; options?: Record<string, unknown> }
+      >();
+
+      const supabase = createServerClient(getSupabaseUrl(), getSupabaseAnonKey(), {
+        cookies: {
+          getAll() {
+            return cookieStore.getAll();
           },
-        });
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              pendingCookies.set(name, { name, value, options });
+              try {
+                cookieStore.set(name, value, options);
+              } catch {
+                // Attached onto response below
+              }
+            });
+          },
+        },
+      });
 
-        if (error) {
-          return NextResponse.json(
-            { success: false, error: error.message },
-            { status: 400 }
-          );
-        }
+      const origin = new URL(req.url).origin;
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          emailRedirectTo: `${origin}/auth/callback`,
+          data: {
+            full_name: fullName.trim(),
+            campusfix_role: safeRole,
+          },
+        },
+      });
 
-        if (data.user && data.session) {
-          const profile = await ensureSupabaseUserProfile(
-            supabase,
-            data.user,
-            safeRole
-          );
-          return NextResponse.json({
-            success: true,
-            autoActivated: true,
-            user: profile,
-            message: 'Account created and authenticated successfully.',
-          });
-        }
-
-        return NextResponse.json({
-          success: true,
-          requiresEmailLink: true,
-          email: cleanEmail,
-          message: `Confirmation link sent to ${cleanEmail}. Check your MAMCET inbox or sign in with Google (@mamcet.com).`,
-        });
+      if (error) {
+        return NextResponse.json(
+          { success: false, error: error.message },
+          { status: 400 }
+        );
       }
+
+      if (data.user && data.session) {
+        const profile = await ensureSupabaseUserProfile(
+          supabase,
+          data.user,
+          safeRole,
+          { syncAuthMetadata: true }
+        );
+
+        const sessionToken = await createSessionToken(profile);
+        const cookieOptions = getSessionCookieOptions();
+
+        const response = NextResponse.json({
+          success: true,
+          autoActivated: true,
+          user: profile,
+          message: 'Account created and authenticated successfully.',
+        });
+
+        for (const c of pendingCookies.values()) {
+          response.cookies.set(c.name, c.value, c.options);
+        }
+
+        response.cookies.set({
+          name: cookieOptions.name,
+          value: sessionToken,
+          maxAge: cookieOptions.maxAge,
+          httpOnly: cookieOptions.httpOnly,
+          secure: cookieOptions.secure,
+          sameSite: cookieOptions.sameSite,
+          path: cookieOptions.path,
+        });
+
+        return response;
+      }
+
+      return NextResponse.json({
+        success: true,
+        requiresEmailLink: true,
+        email: cleanEmail,
+        message: `Confirmation link sent to ${cleanEmail}. Check your MAMCET inbox or sign in with Google (@mamcet.com).`,
+      });
     }
 
     const existing = serverDb.findUserByEmail(cleanEmail);

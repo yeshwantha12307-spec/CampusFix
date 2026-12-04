@@ -1,20 +1,28 @@
 // ==============================================================================
 // CAMPUSFIX AI — SERVER-SIDE AUTHENTICATION (LOGIN) API
-// Strictly enforces @mamcet.com domain & supports Supabase Auth + Institutional Session
+// Strictly enforces @mamcet.com domain & single ADMIN_EMAILS allowlist
+// ('yeshwanth.it24@mamcet.com' -> ADMIN/IT_ADMIN; all others -> Reporter)
+// Supports Supabase Auth password login (including yeshwanth.it24@mamcet.com / ADMIN@IT)
 // ==============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
+import { cookies } from 'next/headers';
 import {
+  ADMIN_EMAILS,
   inferRoleFromMamcetEmail,
   isConfiguredAdminEmail,
-  normalizeRole,
   validateMamcetDomain,
 } from '@/lib/auth';
 import { serverDb } from '@/lib/server-db';
 import { createSessionToken, getSessionCookieOptions } from '@/lib/session';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { hasSupabaseConfig } from '@/lib/supabase/config';
+import {
+  getSupabaseAnonKey,
+  getSupabaseUrl,
+  hasSupabaseConfig,
+} from '@/lib/supabase/config';
 import { ensureSupabaseUserProfile } from '@/lib/supabase/service';
+import { User } from '@/types';
 
 export async function POST(req: NextRequest) {
   try {
@@ -36,36 +44,80 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = (email || '').toLowerCase().trim();
-    let user = null;
+    const isDesignatedAdmin =
+      isConfiguredAdminEmail(cleanEmail) &&
+      (ADMIN_EMAILS as readonly string[]).includes(cleanEmail);
+
+    let user: User | null = null;
+    const pendingCookies = new Map<
+      string,
+      { name: string; value: string; options?: Record<string, unknown> }
+    >();
 
     // 2. Authenticate against Supabase Auth when password + Supabase config are present
     if (hasSupabaseConfig() && typeof password === 'string' && password.length > 0) {
-      const supabase = await createSupabaseServerClient();
-      if (supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
+      const cookieStore = await cookies();
+      const cookieJar = new Map<string, string>();
+      for (const c of req.cookies.getAll()) {
+        cookieJar.set(c.name, c.value);
+      }
+      for (const c of cookieStore.getAll()) {
+        if (!cookieJar.has(c.name)) {
+          cookieJar.set(c.name, c.value);
+        }
+      }
+
+      const supabase = createServerClient(getSupabaseUrl(), getSupabaseAnonKey(), {
+        cookies: {
+          getAll() {
+            return Array.from(cookieJar.entries()).map(([name, value]) => ({
+              name,
+              value,
+            }));
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              if (value === '') {
+                cookieJar.delete(name);
+              } else {
+                cookieJar.set(name, value);
+              }
+              pendingCookies.set(name, { name, value, options });
+              try {
+                cookieStore.set(name, value, options);
+              } catch {
+                // Attached onto NextResponse below
+              }
+            });
+          },
+        },
+      });
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
+
+      if (error) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              error.message ||
+              'Invalid credentials or unverified @mamcet.com account. You can also use Continue with MAMCET Google.',
+          },
+          { status: 401 }
+        );
+      }
+
+      if (data.user) {
+        user = await ensureSupabaseUserProfile(supabase, data.user, undefined, {
+          syncAuthMetadata: true,
         });
-
-        if (error) {
-          return NextResponse.json(
-            {
-              success: false,
-              error:
-                error.message ||
-                'Invalid credentials or unverified @mamcet.com account. You can also use Continue with MAMCET Google.',
-            },
-            { status: 401 }
-          );
-        }
-
-        if (data.user) {
-          user = await ensureSupabaseUserProfile(supabase, data.user);
-        }
       }
     }
 
-    // 3. Institutional profile lookup (for registered accounts / non-Supabase fallback)
+    // 3. Institutional fallback store lookup (when Supabase config/password not used)
     if (!user) {
       const existing = serverDb.findUserByEmail(cleanEmail);
       if (!existing) {
@@ -73,7 +125,7 @@ export async function POST(req: NextRequest) {
           {
             success: false,
             error: hasSupabaseConfig()
-              ? 'Please sign in with "Continue with MAMCET Google (@mamcet.com)" or register your account first.'
+              ? 'Please enter your password, use "Continue with MAMCET Google (@mamcet.com)", or register your account first.'
               : 'No registered account found for this @mamcet.com email. Please register your profile first.',
           },
           { status: 404 }
@@ -93,14 +145,21 @@ export async function POST(req: NextRequest) {
 
       user = {
         ...existing,
-        role: isConfiguredAdminEmail(cleanEmail)
+        role: isDesignatedAdmin
           ? 'ADMIN'
-          : normalizeRole(existing.role || inferRoleFromMamcetEmail(cleanEmail)),
+          : inferRoleFromMamcetEmail(cleanEmail, existing.role),
       };
       serverDb.upsertUser(user);
     }
 
-    // 4. Mint Aligned Server Session Token
+    // Enforce single-admin rule cleanly before issuing session token
+    user = {
+      ...user,
+      role: isDesignatedAdmin ? 'ADMIN' : inferRoleFromMamcetEmail(cleanEmail, user.role),
+    };
+    serverDb.upsertUser(user);
+
+    // 4. Mint Aligned Server Session Token + forward Supabase cookies
     const sessionToken = await createSessionToken(user);
     const cookieOptions = getSessionCookieOptions();
 
@@ -109,6 +168,10 @@ export async function POST(req: NextRequest) {
       user,
       message: `Authenticated successfully as ${user.role}.`,
     });
+
+    for (const c of pendingCookies.values()) {
+      response.cookies.set(c.name, c.value, c.options);
+    }
 
     response.cookies.set({
       name: cookieOptions.name,
