@@ -102,13 +102,14 @@ function isRpcMissingError(error: { code?: string; message?: string } | null): b
 
 /**
  * Ensures an authenticated @mamcet.com user has a valid profile in `public.users`
- * (auto-provisioning/syncing before any ticket mutation so students are never
- * blocked by missing foreign keys or trigger lag).
+ * (auto-provisioning/syncing via service role, auth user metadata, and server store
+ * without ever failing when `public.users` blocks direct INSERT under Supabase RLS).
  */
 export async function ensureSupabaseUserProfile(
   supabase: SupabaseClient,
   authUser: SupabaseAuthUser,
-  preferredRole?: UserRole
+  preferredRole?: UserRole,
+  options?: { syncAuthMetadata?: boolean }
 ): Promise<User> {
   const cleanEmail = (authUser.email || '').trim().toLowerCase();
   const domainCheck = validateMamcetDomain(cleanEmail);
@@ -130,148 +131,214 @@ export async function ensureSupabaseUserProfile(
     (typeof meta.picture === 'string' && meta.picture) ||
     undefined;
 
-  // 1. Lookup existing profile by auth.uid() first, then email fallback
   let existingRow: Record<string, unknown> | null = null;
-  const { data: byId } = await dbClient
-    .from('users')
-    .select(
-      'id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at'
-    )
-    .eq('id', authUser.id)
-    .maybeSingle();
+  let resolvedRole: UserRole = preferredRole
+    ? normalizeRole(preferredRole)
+    : inferRoleFromMamcetEmail(cleanEmail);
+  const isAdminEmail = isConfiguredAdminEmail(cleanEmail);
 
-  if (byId) {
-    existingRow = byId as Record<string, unknown>;
-  } else {
-    const { data: byEmail } = await dbClient
+  try {
+    // 1. Lookup existing profile by auth.uid() first, then email fallback
+    const { data: byId, error: byIdError } = await dbClient
       .from('users')
       .select(
         'id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at'
       )
-      .ilike('email', cleanEmail)
+      .eq('id', authUser.id)
       .maybeSingle();
-    if (byEmail) {
-      existingRow = byEmail as Record<string, unknown>;
-    }
-  }
 
-  // 2. Resolve role using configured admins, existing DB role, or email inference
-  let resolvedRole: UserRole;
-  const isAdminEmail = isConfiguredAdminEmail(cleanEmail);
-
-  if (isAdminEmail) {
-    resolvedRole = 'ADMIN';
-  } else if (existingRow) {
-    const rawDbRole = typeof existingRow.role === 'string' ? existingRow.role : null;
-    const normalizedExisting = normalizeRole(rawDbRole);
-    const createdAtMs =
-      typeof existingRow.created_at === 'string'
-        ? Date.parse(existingRow.created_at)
-        : NaN;
-    const createdRecently =
-      Number.isFinite(createdAtMs) && Date.now() - createdAtMs < 5 * 60 * 1000;
-
-    // If a Postgres auth signup trigger just auto-created `'STUDENT'` seconds ago
-    // for a faculty email (no batch digits), upgrade cleanly to inferred role.
-    if (
-      rawDbRole?.toUpperCase() === 'STUDENT' &&
-      createdRecently &&
-      !preferredRole
-    ) {
-      resolvedRole = inferRoleFromMamcetEmail(cleanEmail);
-    } else if (preferredRole && rawDbRole?.toUpperCase() === 'STUDENT' && createdRecently) {
-      resolvedRole = normalizeRole(preferredRole);
+    if (byIdError) {
+      console.warn('[ensureSupabaseUserProfile] users lookup by id skipped:', byIdError.message);
+    } else if (byId) {
+      existingRow = byId as Record<string, unknown>;
     } else {
-      resolvedRole = normalizedExisting;
-    }
-
-    // If service client exists and role needs syncing in DB
-    const dbRoleToWrite = resolvedRole === 'ADMIN' ? 'IT_ADMIN' : resolvedRole;
-    if (
-      serviceClient &&
-      rawDbRole?.toUpperCase() !== dbRoleToWrite &&
-      normalizedExisting !== 'ADMIN'
-    ) {
-      await serviceClient
+      const { data: byEmail, error: byEmailError } = await dbClient
         .from('users')
-        .update({ role: dbRoleToWrite, is_email_verified: true })
-        .eq('id', existingRow.id as string);
-    }
-  } else {
-    resolvedRole = preferredRole
-      ? normalizeRole(preferredRole)
-      : inferRoleFromMamcetEmail(cleanEmail);
-  }
-
-  // 3. Provision missing user row if none exists in public.users
-  if (!existingRow) {
-    const { data: colleges } = await dbClient
-      .from('colleges')
-      .select('id, short_code')
-      .limit(5);
-
-    const collegeList = (colleges || []) as Array<{ id: string; short_code?: string }>;
-    const mamcetCollege =
-      collegeList.find((c) => (c.short_code || '').toUpperCase() === 'MAMCET') ||
-      collegeList[0];
-
-    const { data: depts } = await dbClient
-      .from('departments')
-      .select('id, short_code')
-      .limit(5);
-
-    const deptList = (depts || []) as Array<{ id: string; short_code?: string }>;
-    const itDept =
-      deptList.find((d) => (d.short_code || '').toUpperCase() === 'IT') ||
-      deptList[0];
-
-    const dbRoleValue = resolvedRole === 'ADMIN' ? 'IT_ADMIN' : resolvedRole;
-
-    if (mamcetCollege?.id) {
-      const insertPayload: Record<string, unknown> = {
-        id: authUser.id,
-        college_id: mamcetCollege.id,
-        department_id: itDept?.id || null,
-        email: cleanEmail,
-        full_name: rawMetaName,
-        role: dbRoleValue,
-        is_email_verified: true,
-      };
-
-      const { data: inserted, error: insertError } = await dbClient
-        .from('users')
-        .upsert(insertPayload, { onConflict: 'id' })
         .select(
           'id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at'
         )
+        .ilike('email', cleanEmail)
         .maybeSingle();
+      if (byEmailError) {
+        console.warn('[ensureSupabaseUserProfile] users lookup by email skipped:', byEmailError.message);
+      } else if (byEmail) {
+        existingRow = byEmail as Record<string, unknown>;
+      }
+    }
 
-      if (!insertError && inserted) {
-        existingRow = inserted as Record<string, unknown>;
+    // 2. Resolve authoritative role using configured admins, existing DB row, or email inference
+    if (isAdminEmail) {
+      resolvedRole = 'ADMIN';
+    } else if (existingRow) {
+      const rawDbRole = typeof existingRow.role === 'string' ? existingRow.role : null;
+      const normalizedExisting = normalizeRole(rawDbRole);
+      const createdAtMs =
+        typeof existingRow.created_at === 'string'
+          ? Date.parse(existingRow.created_at)
+          : NaN;
+      const createdRecently =
+        Number.isFinite(createdAtMs) && Date.now() - createdAtMs < 5 * 60 * 1000;
+
+      // If a Postgres auth signup trigger just auto-created `'STUDENT'` seconds ago
+      // for a faculty email (no batch digits), upgrade cleanly to inferred role.
+      if (
+        rawDbRole?.toUpperCase() === 'STUDENT' &&
+        createdRecently &&
+        !preferredRole
+      ) {
+        resolvedRole = inferRoleFromMamcetEmail(cleanEmail);
+      } else if (preferredRole && rawDbRole?.toUpperCase() === 'STUDENT' && createdRecently) {
+        resolvedRole = normalizeRole(preferredRole);
       } else {
-        // Re-check once in case trigger or concurrent insert succeeded
-        const { data: retryRow } = await dbClient
+        resolvedRole = normalizedExisting;
+      }
+
+      const dbRoleToWrite = resolvedRole === 'ADMIN' ? 'IT_ADMIN' : resolvedRole;
+      if (
+        serviceClient &&
+        rawDbRole?.toUpperCase() !== dbRoleToWrite &&
+        normalizedExisting !== 'ADMIN'
+      ) {
+        await serviceClient
           .from('users')
+          .update({ role: dbRoleToWrite, is_email_verified: true })
+          .eq('id', existingRow.id as string);
+      }
+    } else if (
+      typeof meta.campusfix_role === 'string' &&
+      !preferredRole
+    ) {
+      // Allow non-privileged role from previously synced auth metadata (never self-escalate ADMIN)
+      const metaRole = normalizeRole(meta.campusfix_role);
+      resolvedRole =
+        metaRole === 'ADMIN' ? inferRoleFromMamcetEmail(cleanEmail) : metaRole;
+    }
+
+    // 3. Provision missing user row in public.users when permitted (service role / permissive policy)
+    if (!existingRow && serviceClient) {
+      const { data: colleges } = await serviceClient
+        .from('colleges')
+        .select('id, short_code')
+        .limit(5);
+
+      const collegeList = (colleges || []) as Array<{ id: string; short_code?: string }>;
+      const mamcetCollege =
+        collegeList.find((c) => (c.short_code || '').toUpperCase() === 'MAMCET') ||
+        collegeList[0];
+
+      const { data: depts } = await serviceClient
+        .from('departments')
+        .select('id, short_code')
+        .limit(5);
+
+      const deptList = (depts || []) as Array<{ id: string; short_code?: string }>;
+      const itDept =
+        deptList.find((d) => (d.short_code || '').toUpperCase() === 'IT') ||
+        deptList[0];
+
+      const dbRoleValue = resolvedRole === 'ADMIN' ? 'IT_ADMIN' : resolvedRole;
+
+      if (mamcetCollege?.id) {
+        const insertPayload: Record<string, unknown> = {
+          id: authUser.id,
+          college_id: mamcetCollege.id,
+          department_id: itDept?.id || null,
+          email: cleanEmail,
+          full_name: rawMetaName,
+          role: dbRoleValue,
+          is_email_verified: true,
+        };
+
+        const { data: inserted, error: insertError } = await serviceClient
+          .from('users')
+          .upsert(insertPayload, { onConflict: 'id' })
           .select(
             'id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at'
           )
-          .eq('id', authUser.id)
           .maybeSingle();
-        if (retryRow) {
-          existingRow = retryRow as Record<string, unknown>;
+
+        if (!insertError && inserted) {
+          existingRow = inserted as Record<string, unknown>;
+        } else {
+          if (insertError) {
+            console.warn(
+              '[ensureSupabaseUserProfile] serviceClient upsert non-fatal error:',
+              insertError.message
+            );
+          }
+          const { data: retryRow } = await serviceClient
+            .from('users')
+            .select(
+              'id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at'
+            )
+            .ilike('email', cleanEmail)
+            .maybeSingle();
+          if (retryRow) {
+            existingRow = retryRow as Record<string, unknown>;
+          }
         }
       }
+    }
+  } catch (dbErr) {
+    console.warn(
+      '[ensureSupabaseUserProfile] Non-fatal public.users RLS/DB fallback:',
+      dbErr instanceof Error ? dbErr.message : dbErr
+    );
+  }
+
+  if (isAdminEmail) {
+    resolvedRole = 'ADMIN';
+  }
+
+  const resolvedDeptId =
+    (typeof existingRow?.department_id === 'string' && existingRow.department_id) ||
+    (typeof meta.department_id === 'string' && meta.department_id) ||
+    'dept-it';
+
+  const resolvedFullName =
+    (typeof existingRow?.full_name === 'string' && existingRow.full_name.trim()) ||
+    rawMetaName;
+
+  // 4. Sync normalized profile onto Supabase Auth user metadata when needed (RLS-independent)
+  const shouldSyncAuthMeta =
+    options?.syncAuthMetadata === true &&
+    (meta.campusfix_role !== resolvedRole ||
+      meta.full_name !== resolvedFullName ||
+      meta.domain !== 'mamcet.com' ||
+      meta.department_id !== resolvedDeptId);
+
+  if (shouldSyncAuthMeta) {
+    try {
+      const { error: metaUpdateError } = await supabase.auth.updateUser({
+        data: {
+          full_name: resolvedFullName,
+          campusfix_role: resolvedRole,
+          department_id: resolvedDeptId,
+          department_name: 'Department of Information Technology',
+          domain: 'mamcet.com',
+          profile_synced: true,
+        },
+      });
+      if (metaUpdateError) {
+        console.warn(
+          '[ensureSupabaseUserProfile] auth metadata sync warning:',
+          metaUpdateError.message
+        );
+      }
+    } catch (metaErr) {
+      console.warn(
+        '[ensureSupabaseUserProfile] auth metadata sync skipped:',
+        metaErr instanceof Error ? metaErr.message : metaErr
+      );
     }
   }
 
   const syncedUser: User = {
     id: (existingRow?.id as string) || authUser.id,
     email: cleanEmail,
-    fullName:
-      (typeof existingRow?.full_name === 'string' && existingRow.full_name.trim()) ||
-      rawMetaName,
+    fullName: resolvedFullName,
     role: resolvedRole,
-    departmentId: (existingRow?.department_id as string) || 'dept-it',
+    departmentId: resolvedDeptId,
     departmentName: 'Department of Information Technology',
     responsibleTeamId:
       typeof existingRow?.responsible_team_id === 'string'

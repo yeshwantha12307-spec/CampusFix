@@ -31,16 +31,33 @@ function getSecretKey(): string {
   );
 }
 
-function base64UrlEncode(str: string): string {
-  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function base64UrlDecode(str: string): string {
+function base64UrlToBytes(str: string): Uint8Array {
   let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
   while (base64.length % 4) {
     base64 += '=';
   }
-  return atob(base64);
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function base64UrlEncode(str: string): string {
+  return bytesToBase64Url(new TextEncoder().encode(str));
+}
+
+function base64UrlDecode(str: string): string {
+  return new TextDecoder().decode(base64UrlToBytes(str));
 }
 
 async function getCryptoKey(): Promise<CryptoKey> {
@@ -91,8 +108,7 @@ export async function createSessionToken(
 
   const key = await getCryptoKey();
   const signatureBuffer = await crypto.subtle.sign('HMAC', key, enc.encode(encodedPayload));
-  const signatureBytes = String.fromCharCode(...new Uint8Array(signatureBuffer));
-  const encodedSignature = base64UrlEncode(signatureBytes);
+  const encodedSignature = bytesToBase64Url(new Uint8Array(signatureBuffer));
 
   return `${encodedPayload}.${encodedSignature}`;
 }
@@ -113,16 +129,12 @@ export async function verifySessionToken(token: string | null | undefined): Prom
     const key = await getCryptoKey();
     const enc = new TextEncoder();
 
-    const signatureDecoded = base64UrlDecode(encodedSignature);
-    const signatureBytes = new Uint8Array(signatureDecoded.length);
-    for (let i = 0; i < signatureDecoded.length; i++) {
-      signatureBytes[i] = signatureDecoded.charCodeAt(i);
-    }
+    const signatureBytes = base64UrlToBytes(encodedSignature);
 
     const isValid = await crypto.subtle.verify(
       'HMAC',
       key,
-      signatureBytes,
+      signatureBytes.buffer as ArrayBuffer,
       enc.encode(encodedPayload)
     );
 

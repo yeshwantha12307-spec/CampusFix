@@ -5,9 +5,10 @@
 // ==============================================================================
 
 import type { SupabaseClient, User as SupabaseAuthUser } from '@supabase/supabase-js';
+import { cookies } from 'next/headers';
 import { User } from '@/types';
-import { getSessionFromRequest } from './session';
-import { normalizeRole, validateMamcetDomain } from './auth';
+import { getSessionFromRequest, SESSION_COOKIE_NAME, verifySessionToken } from './session';
+import { inferRoleFromMamcetEmail, normalizeRole, validateMamcetDomain } from './auth';
 import { serverDb } from './server-db';
 import { createSupabaseServerClient } from './supabase/server';
 import { hasSupabaseConfig } from './supabase/config';
@@ -21,6 +22,38 @@ export interface ServerAuthContext {
   domainError?: string;
 }
 
+function buildFallbackUserFromAuth(authUser: SupabaseAuthUser): User {
+  const cleanEmail = (authUser.email || '').trim().toLowerCase();
+  const meta = (authUser.user_metadata || {}) as Record<string, unknown>;
+  const fullName =
+    (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
+    (typeof meta.name === 'string' && meta.name.trim()) ||
+    cleanEmail.split('@')[0] ||
+    'MAMCET User';
+  const avatarUrl =
+    (typeof meta.avatar_url === 'string' && meta.avatar_url) ||
+    (typeof meta.picture === 'string' && meta.picture) ||
+    undefined;
+
+  const fallbackUser: User = {
+    id: authUser.id,
+    email: cleanEmail,
+    fullName,
+    role: inferRoleFromMamcetEmail(
+      cleanEmail,
+      typeof meta.campusfix_role === 'string' ? meta.campusfix_role : null
+    ),
+    departmentId:
+      (typeof meta.department_id === 'string' && meta.department_id) || 'dept-it',
+    departmentName: 'Department of Information Technology',
+    isEmailVerified: true,
+    avatarUrl,
+    createdAt: authUser.created_at || new Date().toISOString(),
+  };
+
+  return serverDb.upsertUser(fallbackUser);
+}
+
 export async function resolveServerAuthContext(
   req?: Request
 ): Promise<ServerAuthContext> {
@@ -30,7 +63,15 @@ export async function resolveServerAuthContext(
     try {
       const {
         data: { user: authUser },
+        error: authError,
       } = await supabase.auth.getUser();
+
+      if (
+        authError &&
+        !authError.message?.toLowerCase().includes('session missing')
+      ) {
+        console.warn('[auth-server] supabase.auth.getUser warning:', authError.message);
+      }
 
       if (authUser) {
         const domainCheck = validateMamcetDomain(authUser.email || '');
@@ -46,7 +87,17 @@ export async function resolveServerAuthContext(
           };
         }
 
-        const syncedUser = await ensureSupabaseUserProfile(supabase, authUser);
+        let syncedUser: User;
+        try {
+          syncedUser = await ensureSupabaseUserProfile(supabase, authUser);
+        } catch (profileErr) {
+          console.warn(
+            '[auth-server] ensureSupabaseUserProfile fallback:',
+            profileErr instanceof Error ? profileErr.message : profileErr
+          );
+          syncedUser = buildFallbackUserFromAuth(authUser);
+        }
+
         return {
           user: syncedUser,
           authUser,
@@ -54,48 +105,59 @@ export async function resolveServerAuthContext(
           isSupabaseSession: true,
         };
       }
-    } catch {
-      // Fall through to signed session cookie check if Supabase session check fails
+    } catch (err) {
+      console.warn(
+        '[auth-server] Supabase session check fallback:',
+        err instanceof Error ? err.message : err
+      );
     }
   }
 
-  if (req) {
-    const session = await getSessionFromRequest(req);
-    if (session) {
-      const domainCheck = validateMamcetDomain(session.email);
-      if (!domainCheck.isValid) {
-        return {
-          user: null,
-          authUser: null,
-          supabase,
-          isSupabaseSession: false,
-          domainError: domainCheck.error,
-        };
-      }
+  let session = req ? await getSessionFromRequest(req) : null;
+  if (!session && !req) {
+    try {
+      const cookieStore = await cookies();
+      const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+      session = await verifySessionToken(token);
+    } catch {
+      session = null;
+    }
+  }
 
-      const role = normalizeRole(session.role);
-      const userFromDb = serverDb.findUserByEmail(session.email);
-      const resolvedUser: User = userFromDb
-        ? { ...userFromDb, role: normalizeRole(userFromDb.role) }
-        : serverDb.upsertUser({
-            id: session.userId,
-            email: session.email,
-            fullName: session.fullName,
-            role,
-            departmentId: session.departmentId || 'dept-it',
-            departmentName:
-              session.departmentName || 'Department of Information Technology',
-            isEmailVerified: session.isEmailVerified,
-            createdAt: new Date(session.iat * 1000).toISOString(),
-          });
-
+  if (session) {
+    const domainCheck = validateMamcetDomain(session.email);
+    if (!domainCheck.isValid) {
       return {
-        user: resolvedUser,
+        user: null,
         authUser: null,
         supabase,
         isSupabaseSession: false,
+        domainError: domainCheck.error,
       };
     }
+
+    const role = normalizeRole(session.role);
+    const userFromDb = serverDb.findUserByEmail(session.email);
+    const resolvedUser: User = userFromDb
+      ? { ...userFromDb, role: normalizeRole(userFromDb.role) }
+      : serverDb.upsertUser({
+          id: session.userId,
+          email: session.email,
+          fullName: session.fullName,
+          role,
+          departmentId: session.departmentId || 'dept-it',
+          departmentName:
+            session.departmentName || 'Department of Information Technology',
+          isEmailVerified: session.isEmailVerified,
+          createdAt: new Date(session.iat * 1000).toISOString(),
+        });
+
+    return {
+      user: resolvedUser,
+      authUser: null,
+      supabase,
+      isSupabaseSession: false,
+    };
   }
 
   return {

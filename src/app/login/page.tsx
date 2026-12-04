@@ -56,7 +56,13 @@ export default function LoginPage() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      const errCode = params.get('error');
+      const hashParams = window.location.hash.startsWith('#')
+        ? new URLSearchParams(window.location.hash.slice(1))
+        : null;
+
+      const errCode = params.get('error') || hashParams?.get('error');
+      const errDesc =
+        params.get('error_description') || hashParams?.get('error_description');
       const redir = params.get('redirect') || '';
       if (redir.startsWith('/') && !redir.startsWith('//')) {
         setRedirectTarget(redir);
@@ -64,16 +70,22 @@ export default function LoginPage() {
 
       if (errCode === 'invalid_domain' || errCode === 'domain_restricted') {
         setError(
-          'Access denied: Only official @mamcet.com Google accounts are permitted. Personal accounts (such as @gmail.com) are blocked and signed out automatically.'
+          errDesc ||
+            'Access denied: Only official @mamcet.com Google accounts are permitted. Personal accounts (such as @gmail.com) are blocked and signed out automatically.'
         );
-      } else if (errCode === 'oauth_failed') {
+      } else if (errCode === 'auth_failed' || errCode === 'oauth_failed') {
         setError(
-          'Google authentication could not be completed. Please try again using your official @mamcet.com Google Workspace account.'
+          errDesc
+            ? `Google authentication failed: ${errDesc}`
+            : 'Google authentication could not be completed. Please try again using your official @mamcet.com Google Workspace account.'
         );
       } else if (errCode === 'unverified_email') {
         setError(
-          'Your @mamcet.com institutional email requires verification before accessing the portal.'
+          errDesc ||
+            'Your @mamcet.com institutional email requires verification before accessing the portal.'
         );
+      } else if (errDesc) {
+        setError(errDesc);
       }
     }
 
