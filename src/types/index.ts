@@ -3,13 +3,17 @@
 // M.A.M. College of Engineering & Technology (MAMCET) - IT Department
 // ==============================================================================
 
-export type UserRole =
-  | 'STUDENT'
-  | 'FACULTY'
+export type UserRole = 'STUDENT' | 'FACULTY' | 'ADMIN';
+
+export type LegacyUserRole =
+  | UserRole
   | 'IT_ADMIN'
   | 'RESPONSIBLE_STAFF'
   | 'TECHNICIAN'
-  | 'SUPER_ADMIN';
+  | 'SUPER_ADMIN'
+  | 'HOD'
+  | 'COORDINATOR'
+  | 'STAFF';
 
 export type LocationType =
   | 'LAB'
@@ -23,21 +27,30 @@ export type LocationType =
 export type SeverityLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
 export type TicketStatus =
+  | 'SUBMITTED'
+  | 'IN_PROGRESS'
+  | 'AWAITING_CONFIRMATION'
+  | 'CONFIRMED'
+  | 'REOPENED'
+  // Legacy aliases retained for seamless compatibility with older rows/logs
   | 'REPORTED'
   | 'UNDER_REVIEW'
   | 'ASSIGNED'
-  | 'IN_PROGRESS'
   | 'RESOLVED_BY_STAFF'
-  | 'AWAITING_CONFIRMATION'
-  | 'REOPENED'
   | 'CLOSED';
 
-export type ResolutionStatus = 'UNRESOLVED' | 'IN_PROGRESS' | 'RESOLVED';
+export type ResolutionStatus =
+  | 'UNRESOLVED'
+  | 'IN_PROGRESS'
+  | 'RESOLVED'
+  | 'RESOLVED_PENDING_CONFIRMATION'
+  | 'CONFIRMED_RESOLVED';
 
 export type ReporterConfirmation =
   | 'NOT_APPLICABLE'
   | 'PENDING'
   | 'CONFIRMED'
+  | 'REOPENED'
   | 'REJECTED';
 
 export interface User {

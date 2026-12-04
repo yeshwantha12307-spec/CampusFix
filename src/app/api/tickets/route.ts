@@ -1,32 +1,53 @@
 // ==============================================================================
 // CAMPUSFIX AI — SERVER-SIDE PROBLEM TICKET DISPATCH & INTAKE API
-// Enforces:
-// 1. Mandatory authenticated session with verified @mamcet.com domain
-// 2. Data isolation (students only view own tickets; staff views assigned; admin views all)
-// 3. Immutable reporter identity derived solely from session (Requirement 7)
+// Fixes Student complaint submission by:
+// 1. Explicitly permitting both STUDENT and FACULTY (and ADMIN) case-insensitively
+// 2. Automatically syncing/upserting the user profile in DB prior to ticket insert
+// 3. Persisting to Supabase PostgreSQL when session active (with server fallback)
 // ==============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionFromRequest } from '@/lib/session';
+import { resolveServerAuthContext } from '@/lib/auth-server';
+import { canSubmitProblem, normalizeRole, validateMamcetDomain } from '@/lib/auth';
 import { serverDb } from '@/lib/server-db';
+import {
+  createSupabaseProblem,
+  listSupabaseProblems,
+} from '@/lib/supabase/service';
 import { SeverityLevel } from '@/types';
 
-// GET /api/tickets - List authorized tickets for current authenticated user
+// GET /api/tickets - List role-scoped tickets for authenticated user
 export async function GET(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session) {
+    const authCtx = await resolveServerAuthContext(req);
+    if (authCtx.domainError) {
+      return NextResponse.json(
+        { success: false, error: authCtx.domainError },
+        { status: 403 }
+      );
+    }
+
+    if (!authCtx.user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized. Authentication session required.' },
         { status: 401 }
       );
     }
 
+    if (authCtx.isSupabaseSession && authCtx.supabase) {
+      const tickets = await listSupabaseProblems(authCtx.supabase, authCtx.user);
+      return NextResponse.json({
+        success: true,
+        tickets,
+        count: tickets.length,
+      });
+    }
+
     const tickets = serverDb.getProblemsForUser({
-      id: session.userId,
-      email: session.email,
-      role: session.role,
-      responsibleTeamId: session.responsibleTeamId,
+      id: authCtx.user.id,
+      email: authCtx.user.email,
+      role: authCtx.user.role,
+      responsibleTeamId: authCtx.user.responsibleTeamId,
     });
 
     return NextResponse.json({
@@ -35,35 +56,64 @@ export async function GET(req: NextRequest) {
       count: tickets.length,
     });
   } catch (error) {
-    return NextResponse.json(
-      { success: false, error: 'Failed to retrieve tickets.' },
-      { status: 500 }
-    );
+    const message =
+      error instanceof Error ? error.message : 'Failed to retrieve tickets.';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 
-// POST /api/tickets - Create a new problem ticket with session-bound reporter identity
+// POST /api/tickets - Create a new problem ticket with synced profile identity
 export async function POST(req: NextRequest) {
   try {
-    // 1. Verify Authenticated Session
-    const session = await getSessionFromRequest(req);
-    if (!session) {
+    const authCtx = await resolveServerAuthContext(req);
+    if (authCtx.domainError) {
       return NextResponse.json(
-        { success: false, error: 'Unauthorized. Please sign in with your verified @mamcet.com account.' },
-        { status: 401 }
-      );
-    }
-
-    if (!session.email.endsWith('@mamcet.com')) {
-      return NextResponse.json(
-        { success: false, error: 'Forbidden. Access restricted to verified @mamcet.com accounts.' },
+        { success: false, error: authCtx.domainError },
         { status: 403 }
       );
     }
 
-    if (!session.isEmailVerified) {
+    if (!authCtx.user) {
       return NextResponse.json(
-        { success: false, error: 'Forbidden. Account email must be verified before submitting reports.' },
+        {
+          success: false,
+          error:
+            'Unauthorized. Please sign in with your verified @mamcet.com account.',
+        },
+        { status: 401 }
+      );
+    }
+
+    const domainCheck = validateMamcetDomain(authCtx.user.email);
+    if (!domainCheck.isValid) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Forbidden. Access restricted to verified @mamcet.com accounts.',
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!authCtx.user.isEmailVerified) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'Forbidden. Account email must be verified before submitting reports.',
+        },
+        { status: 403 }
+      );
+    }
+
+    // Explicitly verify STUDENT, FACULTY, and ADMIN are all permitted to submit complaints
+    const safeRole = normalizeRole(authCtx.user.role);
+    if (!canSubmitProblem(safeRole)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Forbidden. Your account role is not authorized to submit reports.',
+        },
         { status: 403 }
       );
     }
@@ -94,7 +144,6 @@ export async function POST(req: NextRequest) {
       responsibleTeamName,
     } = body;
 
-    // 2. Input Validations
     if (!locationId || !locationName) {
       return NextResponse.json(
         { success: false, error: 'Location selection is required.' },
@@ -109,34 +158,80 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!description || typeof description !== 'string' || description.trim().length < 10) {
+    if (
+      !description ||
+      typeof description !== 'string' ||
+      description.trim().length < 10
+    ) {
       return NextResponse.json(
-        { success: false, error: 'Detailed description (at least 10 characters) is required.' },
+        {
+          success: false,
+          error: 'Detailed description (at least 10 characters) is required.',
+        },
         { status: 400 }
       );
     }
 
-    // Sanitize severity
     const validSeverities: SeverityLevel[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
-    const safeSeverity: SeverityLevel = validSeverities.includes(severity) ? severity : 'MEDIUM';
+    const normalizedSeverity = (
+      typeof severity === 'string' ? severity.toUpperCase() : 'MEDIUM'
+    ) as SeverityLevel;
+    const safeSeverity: SeverityLevel = validSeverities.includes(normalizedSeverity)
+      ? normalizedSeverity
+      : 'MEDIUM';
 
-    // 3. MANDATORY SECURITY REQUIREMENT 7:
-    // Reporter identity is strictly derived from the authenticated session.
-    // Client-supplied reporter values are discarded and overwritten.
-    const author = {
-      id: session.userId,
-      email: session.email,
-      fullName: session.fullName,
-      role: session.role,
-    };
+    const resolvedTitle = (title || `${categoryName} Issue`).trim();
 
-    // 4. Create problem ticket in authoritative server database
+    if (authCtx.isSupabaseSession && authCtx.supabase && authCtx.authUser) {
+      const createdTicket = await createSupabaseProblem(
+        authCtx.supabase,
+        authCtx.authUser,
+        {
+          locationId,
+          locationName,
+          floorName,
+          categoryId,
+          categoryName,
+          problemTypeId,
+          problemTypeName,
+          assetId,
+          assetName,
+          title: resolvedTitle,
+          description: description.trim(),
+          photoUrl: photoUrl || undefined,
+          severity: safeSeverity,
+          aiSuggestedSeverity: aiSuggestedSeverity || safeSeverity,
+          aiConfidence:
+            typeof aiConfidence === 'number' ? aiConfidence : 0.85,
+          aiAnalysisNotes:
+            aiAnalysisNotes || 'Institutional report registered via CampusFix AI.',
+          responsibleTeamId,
+          responsibleTeamName,
+        }
+      );
+
+      return NextResponse.json(
+        {
+          success: true,
+          ticket: createdTicket,
+          message: 'Official problem ticket registered successfully.',
+        },
+        { status: 201 }
+      );
+    }
+
+    // Ensure profile exists in serverDb before creating ticket
+    const syncedUser = serverDb.upsertUser({
+      ...authCtx.user,
+      role: safeRole,
+    });
+
     const newTicket = serverDb.createProblem(
       {
-        reporterId: author.id,
-        reporterName: author.fullName,
-        reporterEmail: author.email,
-        reporterRole: author.role,
+        reporterId: syncedUser.id,
+        reporterName: syncedUser.fullName,
+        reporterEmail: syncedUser.email,
+        reporterRole: safeRole,
         locationId,
         locationName,
         locationType: locationType || 'CLASSROOM',
@@ -150,17 +245,23 @@ export async function POST(req: NextRequest) {
         categoryName,
         problemTypeId: problemTypeId || undefined,
         problemTypeName: problemTypeName || undefined,
-        title: (title || `${categoryName} Issue`).trim(),
+        title: resolvedTitle,
         description: description.trim(),
         photoUrl: photoUrl || undefined,
         severity: safeSeverity,
         aiSuggestedSeverity: aiSuggestedSeverity || safeSeverity,
         aiConfidence: typeof aiConfidence === 'number' ? aiConfidence : 0.85,
-        aiAnalysisNotes: aiAnalysisNotes || 'Institutional report registered via CampusFix AI.',
-        responsibleTeamId: responsibleTeamId || 'team_it_hardware',
-        responsibleTeamName: responsibleTeamName || 'IT Systems & Hardware Team',
+        aiAnalysisNotes:
+          aiAnalysisNotes || 'Institutional report registered via CampusFix AI.',
+        responsibleTeamId: responsibleTeamId || 'team-it-tech',
+        responsibleTeamName: responsibleTeamName || 'IT Technical Support',
       },
-      author
+      {
+        id: syncedUser.id,
+        email: syncedUser.email,
+        fullName: syncedUser.fullName,
+        role: safeRole,
+      }
     );
 
     return NextResponse.json(
@@ -172,9 +273,10 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (error) {
-    return NextResponse.json(
-      { success: false, error: 'Server error processing problem report.' },
-      { status: 500 }
-    );
+    const message =
+      error instanceof Error
+        ? error.message
+        : 'Server error processing problem report.';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

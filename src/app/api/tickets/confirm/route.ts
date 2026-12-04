@@ -1,18 +1,17 @@
 // ==============================================================================
 // CAMPUSFIX AI — SERVER-SIDE REPORTER CONFIRMATION ENFORCEMENT
-// Non-Negotiable Business Rule: ONLY the original reporter can confirm resolution.
-// Admins, technicians, and other users CANNOT confirm or close tickets.
+// Non-Negotiable Rule: ONLY the original reporter can mark CONFIRMED or REOPENED.
 // ==============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionFromRequest } from '@/lib/session';
+import { resolveServerAuthContext } from '@/lib/auth-server';
 import { serverDb } from '@/lib/server-db';
+import { confirmSupabaseProblem } from '@/lib/supabase/service';
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. Mandatory Authenticated Session Check
-    const session = await getSessionFromRequest(req);
-    if (!session) {
+    const authCtx = await resolveServerAuthContext(req);
+    if (!authCtx.user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized. Authentication session required.' },
         { status: 401 }
@@ -20,7 +19,11 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { ticketId, isSatisfied, feedback } = body;
+    const { ticketId, isSatisfied, feedback } = body as {
+      ticketId?: string;
+      isSatisfied?: boolean;
+      feedback?: string;
+    };
 
     if (!ticketId) {
       return NextResponse.json(
@@ -29,7 +32,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Fetch Ticket from Authoritative Server Database
+    if (authCtx.isSupabaseSession && authCtx.supabase) {
+      const updated = await confirmSupabaseProblem(
+        authCtx.supabase,
+        authCtx.user,
+        ticketId,
+        Boolean(isSatisfied),
+        typeof feedback === 'string' ? feedback : ''
+      );
+
+      return NextResponse.json({
+        success: true,
+        ticket: updated,
+        status: updated.status,
+        reporterConfirmation: updated.reporterConfirmation,
+        message: isSatisfied
+          ? 'Resolution verified. Ticket is now CONFIRMED.'
+          : 'Ticket reopened for administrative follow-up.',
+      });
+    }
+
     const ticket = serverDb.getProblemById(ticketId);
     if (!ticket) {
       return NextResponse.json(
@@ -38,38 +60,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. NON-NEGOTIABLE BACKEND VERIFICATION (Requirement 9):
-    // Authenticated session user MUST match the original ticket reporter.
     const isOriginalReporter =
-      ticket.reporterId === session.userId ||
-      ticket.reporterEmail.toLowerCase().trim() === session.email.toLowerCase().trim();
+      ticket.reporterId === authCtx.user.id ||
+      ticket.reporterEmail.toLowerCase().trim() ===
+        authCtx.user.email.toLowerCase().trim();
 
     if (!isOriginalReporter) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Security violation: Only the original ticket reporter can confirm resolution. Administrators and staff cannot confirm or close on behalf of the reporter.',
+          error:
+            'Security violation: Only the original ticket reporter can confirm or reopen resolution.',
         },
         { status: 403 }
       );
     }
 
-    // 4. Submit Reporter Verification (Closure or Reopen)
     const result = serverDb.submitReporterConfirmation(
       ticket.id,
       Boolean(isSatisfied),
       typeof feedback === 'string' ? feedback.trim() : '',
       {
-        id: session.userId,
-        email: session.email,
-        fullName: session.fullName,
-        role: session.role,
+        id: authCtx.user.id,
+        email: authCtx.user.email,
+        fullName: authCtx.user.fullName,
+        role: authCtx.user.role,
       }
     );
 
     if (!result.success || !result.ticket) {
       return NextResponse.json(
-        { success: false, error: result.error || 'Failed to submit reporter confirmation.' },
+        {
+          success: false,
+          error: result.error || 'Failed to submit reporter confirmation.',
+        },
         { status: 400 }
       );
     }
@@ -80,13 +104,14 @@ export async function POST(req: NextRequest) {
       status: result.ticket.status,
       reporterConfirmation: result.ticket.reporterConfirmation,
       message: isSatisfied
-        ? 'Resolution confirmed. Ticket officially closed.'
+        ? 'Resolution verified. Ticket is now CONFIRMED.'
         : 'Ticket reopened for administrative review.',
     });
   } catch (error) {
-    return NextResponse.json(
-      { success: false, error: 'Server error processing reporter confirmation.' },
-      { status: 500 }
-    );
+    const message =
+      error instanceof Error
+        ? error.message
+        : 'Server error processing reporter confirmation.';
+    return NextResponse.json({ success: false, error: message }, { status: 400 });
   }
 }

@@ -1,40 +1,52 @@
 // ==============================================================================
 // CAMPUSFIX AI — SERVER-SIDE SESSION VALIDATION & PROFILE API
-// Returns authenticated user profile from verified cryptographic session
+// Resolves verified @mamcet.com user from Supabase SSR Auth or signed cookie
 // ==============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionFromRequest } from '@/lib/session';
-import { serverDb } from '@/lib/server-db';
+import { resolveServerAuthContext } from '@/lib/auth-server';
+import { createSessionToken, getSessionCookieOptions } from '@/lib/session';
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session) {
+    const authCtx = await resolveServerAuthContext(req);
+
+    if (authCtx.domainError) {
+      return NextResponse.json(
+        { success: false, error: authCtx.domainError },
+        { status: 403 }
+      );
+    }
+
+    if (!authCtx.user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized. No active session found.' },
         { status: 401 }
       );
     }
 
-    // Refresh profile details from server database
-    const freshUser = serverDb.findUserByEmail(session.email) || {
-      id: session.userId,
-      email: session.email,
-      fullName: session.fullName,
-      role: session.role,
-      departmentId: session.departmentId,
-      departmentName: session.departmentName,
-      isEmailVerified: session.isEmailVerified,
-      responsibleTeamId: session.responsibleTeamId,
-      createdAt: new Date(session.iat * 1000).toISOString(),
-    };
-
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
-      user: freshUser,
+      user: authCtx.user,
     });
-  } catch (error) {
+
+    // Keep aligned HttpOnly cookie synchronized with verified Supabase profile
+    if (authCtx.isSupabaseSession) {
+      const token = await createSessionToken(authCtx.user);
+      const cookieOpts = getSessionCookieOptions();
+      response.cookies.set({
+        name: cookieOpts.name,
+        value: token,
+        maxAge: cookieOpts.maxAge,
+        httpOnly: cookieOpts.httpOnly,
+        secure: cookieOpts.secure,
+        sameSite: cookieOpts.sameSite,
+        path: cookieOpts.path,
+      });
+    }
+
+    return response;
+  } catch {
     return NextResponse.json(
       { success: false, error: 'Failed to retrieve session profile.' },
       { status: 500 }

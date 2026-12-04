@@ -1,30 +1,65 @@
 // ==============================================================================
-// CAMPUSFIX AI — INDIVIDUAL TICKET ACCESS & TRANSITION CONTROL API
-// Enforces:
-// 1. Report Access Control (Section 8)
-// 2. Data isolation (Section 6)
-// 3. Workflow & Transition integrity (Section 10 & 11)
+// CAMPUSFIX AI — INDIVIDUAL TICKET ACCESS & ADMIN TRANSITION CONTROL API
+// Strictly enforces 2-Portal RBAC & Mandatory After-Work Proof Before Verification
 // ==============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionFromRequest } from '@/lib/session';
+import { resolveServerAuthContext } from '@/lib/auth-server';
+import { isAdminRole } from '@/lib/auth';
 import { serverDb } from '@/lib/server-db';
+import {
+  getSupabaseProblemDetail,
+  transitionSupabaseProblem,
+} from '@/lib/supabase/service';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-// GET /api/tickets/[id] - Secure individual ticket fetch
+// GET /api/tickets/[id]
 export async function GET(req: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
-    const session = await getSessionFromRequest(req);
+    const authCtx = await resolveServerAuthContext(req);
 
-    if (!session) {
+    if (!authCtx.user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized. Authentication session required.' },
         { status: 401 }
       );
+    }
+
+    if (authCtx.isSupabaseSession && authCtx.supabase) {
+      try {
+        const detail = await getSupabaseProblemDetail(
+          authCtx.supabase,
+          id,
+          authCtx.user
+        );
+        if (!detail) {
+          return NextResponse.json(
+            { success: false, error: 'Ticket not found.' },
+            { status: 404 }
+          );
+        }
+        return NextResponse.json({
+          success: true,
+          ticket: detail.ticket,
+          history: detail.history,
+          comments: detail.comments,
+        });
+      } catch (err) {
+        if (err instanceof Error && err.message === 'FORBIDDEN') {
+          return NextResponse.json(
+            {
+              success: false,
+              error: 'Access denied: You do not have permission to view this ticket.',
+            },
+            { status: 403 }
+          );
+        }
+        throw err;
+      }
     }
 
     const ticket = serverDb.getProblemById(id);
@@ -35,29 +70,23 @@ export async function GET(req: NextRequest, context: RouteContext) {
       );
     }
 
-    // Authorization check
+    const isAdmin = isAdminRole(authCtx.user.role);
     const isReporter =
-      ticket.reporterId === session.userId ||
-      ticket.reporterEmail.toLowerCase() === session.email.toLowerCase();
+      ticket.reporterId === authCtx.user.id ||
+      ticket.reporterEmail.toLowerCase() === authCtx.user.email.toLowerCase();
 
-    const isAdmin = session.role === 'IT_ADMIN' || session.role === 'SUPER_ADMIN';
-
-    const isAssignedStaff =
-      ticket.assignedStaffId === session.userId ||
-      (session.responsibleTeamId && ticket.responsibleTeamId === session.responsibleTeamId);
-
-    if (!isReporter && !isAdmin && !isAssignedStaff) {
+    if (!isReporter && !isAdmin) {
       return NextResponse.json(
-        { success: false, error: 'Access denied: You do not have permission to view this ticket.' },
+        {
+          success: false,
+          error: 'Access denied: You do not have permission to view this ticket.',
+        },
         { status: 403 }
       );
     }
 
-    // Retrieve status history & comments
     const history = serverDb.getStatusHistory(ticket.id);
-    // Hide internal comments from reporter/students
-    const includeInternal = Boolean(isAdmin || isAssignedStaff);
-    const comments = serverDb.getComments(ticket.id, includeInternal);
+    const comments = serverDb.getComments(ticket.id, isAdmin);
 
     return NextResponse.json({
       success: true,
@@ -65,7 +94,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       history,
       comments,
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, error: 'Failed to retrieve ticket.' },
       { status: 500 }
@@ -73,17 +102,109 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 }
 
-// PATCH /api/tickets/[id] - Controlled status transitions & assignments
+// PATCH /api/tickets/[id]
 export async function PATCH(req: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
-    const session = await getSessionFromRequest(req);
+    const authCtx = await resolveServerAuthContext(req);
 
-    if (!session) {
+    if (!authCtx.user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized. Authentication session required.' },
         { status: 401 }
       );
+    }
+
+    const isAdmin = isAdminRole(authCtx.user.role);
+    if (!isAdmin) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Forbidden. Only administrators may transition ticket operational status.',
+        },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const { action, status, resolutionNotes, resolutionProofUrl, severity } = body;
+
+    // Prohibit direct closure via PATCH (must pass through reporter verification)
+    if (status === 'CLOSED' || status === 'CONFIRMED' || action === 'CLOSE') {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'Security violation: Tickets cannot be closed directly by administrators. Closure requires reporter confirmation.',
+        },
+        { status: 403 }
+      );
+    }
+
+    const isResolveAction =
+      action === 'MARK_RESOLVED' ||
+      status === 'AWAITING_CONFIRMATION' ||
+      status === 'RESOLVED_BY_STAFF';
+
+    const isStartWorkAction =
+      action === 'START_WORK' || status === 'IN_PROGRESS';
+
+    if (isResolveAction) {
+      if (
+        !resolutionNotes ||
+        typeof resolutionNotes !== 'string' ||
+        resolutionNotes.trim().length < 5
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Mandatory resolution notes (minimum 5 characters) are required.',
+          },
+          { status: 400 }
+        );
+      }
+
+      if (
+        !resolutionProofUrl ||
+        typeof resolutionProofUrl !== 'string' ||
+        !resolutionProofUrl.trim()
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              'Mandatory after-work evidence photo is required before marking resolved.',
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (authCtx.isSupabaseSession && authCtx.supabase) {
+      const updated = await transitionSupabaseProblem(
+        authCtx.supabase,
+        authCtx.user,
+        id,
+        {
+          action: isResolveAction
+            ? 'MARK_RESOLVED'
+            : isStartWorkAction
+            ? 'START_WORK'
+            : 'UPDATE',
+          status,
+          resolutionNotes,
+          resolutionProofUrl,
+          severity,
+        }
+      );
+
+      return NextResponse.json({
+        success: true,
+        ticket: updated,
+        message: isResolveAction
+          ? 'Resolution proof uploaded. Ticket is now Awaiting Reporter Confirmation.'
+          : 'Ticket status updated to IN_PROGRESS.',
+      });
     }
 
     const ticket = serverDb.getProblemById(id);
@@ -94,85 +215,53 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       );
     }
 
-    const body = await req.json();
-    const { action, status, resolutionNotes, resolutionProofUrl, assignedStaffId, assignedStaffName, responsibleTeamId, responsibleTeamName, severity } = body;
-
-    const isAdmin = session.role === 'IT_ADMIN' || session.role === 'SUPER_ADMIN';
-    const isAssignedStaff =
-      ticket.assignedStaffId === session.userId ||
-      session.role === 'RESPONSIBLE_STAFF' ||
-      session.role === 'TECHNICIAN';
-
-    // 1. Prohibit direct transition to CLOSED via PATCH (Requirement 10)
-    if (status === 'CLOSED' || action === 'CLOSE') {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Security violation: Tickets cannot be closed directly. Closure requires reporter verification.',
-        },
-        { status: 403 }
-      );
-    }
-
-    // 2. Action: MARK RESOLVED BY STAFF
-    if (action === 'MARK_RESOLVED' || status === 'RESOLVED_BY_STAFF' || status === 'AWAITING_CONFIRMATION') {
-      if (!isAssignedStaff && !isAdmin) {
-        return NextResponse.json(
-          { success: false, error: 'Only assigned staff or IT admin can mark a ticket as resolved.' },
-          { status: 403 }
-        );
-      }
-
-      if (!resolutionNotes || typeof resolutionNotes !== 'string' || resolutionNotes.trim().length < 5) {
-        return NextResponse.json(
-          { success: false, error: 'Resolution notes (minimum 5 characters) are required.' },
-          { status: 400 }
-        );
-      }
-
+    if (isResolveAction) {
       const updated = serverDb.markResolvedByStaff(
         ticket.id,
         resolutionNotes.trim(),
-        resolutionProofUrl ? resolutionProofUrl.trim() : undefined,
+        resolutionProofUrl.trim(),
         {
-          id: session.userId,
-          email: session.email,
-          fullName: session.fullName,
-          role: session.role,
+          id: authCtx.user.id,
+          email: authCtx.user.email,
+          fullName: authCtx.user.fullName,
+          role: 'ADMIN',
         }
       );
 
       return NextResponse.json({
         success: true,
         ticket: updated,
-        message: 'Ticket marked resolved. Now awaiting reporter verification.',
+        message:
+          'Resolution proof uploaded. Ticket is now Awaiting Reporter Confirmation.',
       });
     }
 
-    // 3. Action: START WORK / IN_PROGRESS
-    if (status === 'IN_PROGRESS' || action === 'START_WORK') {
-      if (!isAssignedStaff && !isAdmin) {
-        return NextResponse.json(
-          { success: false, error: 'Only assigned staff or IT admin can start work on this ticket.' },
-          { status: 403 }
-        );
-      }
-
+    if (isStartWorkAction) {
       const updated = serverDb.updateProblem(
         ticket.id,
         {
           status: 'IN_PROGRESS',
           resolutionStatus: 'IN_PROGRESS',
-          assignedStaffId: assignedStaffId || session.userId,
-          assignedStaffName: assignedStaffName || session.fullName,
+          assignedStaffId: authCtx.user.id,
+          assignedStaffName: authCtx.user.fullName,
         },
         {
-          id: session.userId,
-          email: session.email,
-          fullName: session.fullName,
-          role: session.role,
+          id: authCtx.user.id,
+          email: authCtx.user.email,
+          fullName: authCtx.user.fullName,
+          role: 'ADMIN',
         }
       );
+      serverDb.addStatusHistory({
+        problemId: ticket.id,
+        ticketId: ticket.ticketId,
+        previousStatus: ticket.status,
+        newStatus: 'IN_PROGRESS',
+        changedByUserId: authCtx.user.id,
+        changedByName: authCtx.user.fullName,
+        changedByRole: 'ADMIN',
+        note: `Admin (${authCtx.user.fullName}) started work on complaint.`,
+      });
 
       return NextResponse.json({
         success: true,
@@ -181,38 +270,30 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       });
     }
 
-    // 4. Action: ASSIGN / REASSIGN / ADMIN UPDATES
-    if (isAdmin) {
-      const updates: Record<string, unknown> = {};
-      if (assignedStaffId !== undefined) updates.assignedStaffId = assignedStaffId;
-      if (assignedStaffName !== undefined) updates.assignedStaffName = assignedStaffName;
-      if (responsibleTeamId !== undefined) updates.responsibleTeamId = responsibleTeamId;
-      if (responsibleTeamName !== undefined) updates.responsibleTeamName = responsibleTeamName;
-      if (severity !== undefined) updates.severity = severity;
-      if (status && status !== 'CLOSED') updates.status = status;
-
-      const updated = serverDb.updateProblem(ticket.id, updates, {
-        id: session.userId,
-        email: session.email,
-        fullName: session.fullName,
-        role: session.role,
-      });
-
-      return NextResponse.json({
-        success: true,
-        ticket: updated,
-        message: 'Ticket updated successfully by administrator.',
-      });
-    }
-
-    return NextResponse.json(
-      { success: false, error: 'Unauthorized status transition or update.' },
-      { status: 403 }
+    const updated = serverDb.updateProblem(
+      ticket.id,
+      {
+        ...(severity ? { severity } : {}),
+        ...(status && status !== 'CLOSED' && status !== 'CONFIRMED'
+          ? { status }
+          : {}),
+      },
+      {
+        id: authCtx.user.id,
+        email: authCtx.user.email,
+        fullName: authCtx.user.fullName,
+        role: 'ADMIN',
+      }
     );
+
+    return NextResponse.json({
+      success: true,
+      ticket: updated,
+      message: 'Ticket updated successfully by administrator.',
+    });
   } catch (error) {
-    return NextResponse.json(
-      { success: false, error: 'Failed to update ticket.' },
-      { status: 500 }
-    );
+    const message =
+      error instanceof Error ? error.message : 'Failed to update ticket.';
+    return NextResponse.json({ success: false, error: message }, { status: 400 });
   }
 }

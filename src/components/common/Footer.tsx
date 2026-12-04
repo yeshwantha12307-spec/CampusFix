@@ -120,8 +120,8 @@ export const Footer: React.FC = () => {
             <span>•</span>
             <span>Restricted to @mamcet.com</span>
             <span>•</span>
-            <Link href="/dashboard/admin" className="text-slate-400 hover:text-white underline">
-              Admin Gateway
+            <Link href="/admin" className="text-slate-400 hover:text-white underline">
+              Admin Portal
             </Link>
           </div>
         </div>

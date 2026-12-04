@@ -1,16 +1,121 @@
 // ==============================================================================
-// CAMPUSFIX AI — AUTHENTICATION & ROLE-BASED ACCESS CONTROL
+// CAMPUSFIX AI — 2-PORTAL AUTHENTICATION & ROLE-BASED ACCESS CONTROL
 // M.A.M. College of Engineering & Technology (MAMCET) - Department of IT
+// Portals: Reporter Portal (/dashboard, /report) & Admin Portal (/admin)
 // ==============================================================================
 
-import { User, UserRole, ProblemTicket } from '@/types';
-import { INSTITUTION } from './constants';
+import { User, UserRole, ProblemTicket, TicketStatus } from '@/types';
+import { DEFAULT_ADMIN_CONFIG, INSTITUTION } from './constants';
 
 export const MANDATORY_DOMAIN = INSTITUTION.domain; // 'mamcet.com'
 
+const ADMIN_ROLE_ALIASES = new Set([
+  'ADMIN',
+  'IT_ADMIN',
+  'SUPER_ADMIN',
+  'SUPERADMIN',
+  'HOD',
+  'COORDINATOR',
+  'RESPONSIBLE_STAFF',
+  'TECHNICIAN',
+  'STAFF',
+]);
+
+/**
+ * Normalizes any DB or legacy role string into the clean 2-portal model:
+ * - Legacy staff/tech/coordinator/hod/admin variants -> 'ADMIN'
+ * - 'FACULTY' -> 'FACULTY'
+ * - 'STUDENT' (or default) -> 'STUDENT'
+ */
+export function normalizeRole(rawRole?: string | null): UserRole {
+  if (!rawRole || typeof rawRole !== 'string') return 'STUDENT';
+  const normalized = rawRole.trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (ADMIN_ROLE_ALIASES.has(normalized)) {
+    return 'ADMIN';
+  }
+  if (normalized === 'FACULTY') {
+    return 'FACULTY';
+  }
+  return 'STUDENT';
+}
+
+/**
+ * Normalizes status values across legacy ('REPORTED','CLOSED') and current ('SUBMITTED','CONFIRMED') enums.
+ */
+export function normalizeTicketStatus(
+  status?: string | null
+): 'SUBMITTED' | 'IN_PROGRESS' | 'AWAITING_CONFIRMATION' | 'CONFIRMED' | 'REOPENED' {
+  const s = (status || '').trim().toUpperCase();
+  if (s === 'CONFIRMED' || s === 'CLOSED') return 'CONFIRMED';
+  if (s === 'AWAITING_CONFIRMATION' || s === 'RESOLVED_BY_STAFF') return 'AWAITING_CONFIRMATION';
+  if (s === 'IN_PROGRESS' || s === 'ASSIGNED' || s === 'ACCEPTED') return 'IN_PROGRESS';
+  if (s === 'REOPENED') return 'REOPENED';
+  return 'SUBMITTED';
+}
+
+/**
+ * Returns configured admin emails from environment + institutional default.
+ */
+export function getConfiguredAdminEmails(): string[] {
+  const rawList = [
+    process.env.ADMIN_EMAIL,
+    process.env.NEXT_PUBLIC_ADMIN_EMAIL,
+    process.env.ADMIN_EMAILS,
+    process.env.NEXT_PUBLIC_ADMIN_EMAILS,
+    DEFAULT_ADMIN_CONFIG.email,
+  ]
+    .filter(Boolean)
+    .join(',');
+
+  return Array.from(
+    new Set(
+      rawList
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+}
+
+export function isConfiguredAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const clean = email.trim().toLowerCase();
+  return getConfiguredAdminEmails().includes(clean);
+}
+
+/**
+ * Infers institutional role from verified @mamcet.com email:
+ * 1. Configured admin email list -> 'ADMIN'
+ * 2. Local-part contains batch digits (e.g., it24a01, 24cs10, 2024...) -> 'STUDENT'
+ * 3. Otherwise -> 'FACULTY'
+ */
+export function inferRoleFromMamcetEmail(email: string, existingDbRole?: string | null): UserRole {
+  const clean = (email || '').trim().toLowerCase();
+
+  if (isConfiguredAdminEmail(clean)) {
+    return 'ADMIN';
+  }
+
+  if (existingDbRole) {
+    const normalizedDb = normalizeRole(existingDbRole);
+    if (normalizedDb === 'ADMIN') return 'ADMIN';
+    if (normalizedDb === 'FACULTY') return 'FACULTY';
+    // Only return STUDENT from existingDbRole if email looks like student OR db wasn't just trigger-defaulted?
+    // Respect explicit DB row when present!
+    return normalizedDb;
+  }
+
+  const localPart = clean.split('@')[0] || '';
+  // Match batch/admission digits such as it24, 24, 22cs01, etc.
+  if (/\d{2}/.test(localPart)) {
+    return 'STUDENT';
+  }
+
+  return 'FACULTY';
+}
+
 /**
  * Validates whether an email strictly belongs to the official @mamcet.com domain.
- * Frontend AND backend validation must use this exact logic.
  */
 export function validateMamcetDomain(email: string): { isValid: boolean; error?: string } {
   if (!email || typeof email !== 'string') {
@@ -31,52 +136,73 @@ export function validateMamcetDomain(email: string): { isValid: boolean; error?:
 }
 
 /**
- * Role-based permission checks
+ * Role-based permission checks (Strict 2-Portal Model)
  */
-export function canManageAllProblems(role: UserRole): boolean {
-  return role === 'IT_ADMIN' || role === 'SUPER_ADMIN';
+export function isAdminRole(role?: string | null): boolean {
+  return normalizeRole(role) === 'ADMIN';
 }
 
-export function canAssignStaff(role: UserRole): boolean {
-  return role === 'IT_ADMIN' || role === 'SUPER_ADMIN';
+export function isReporterRole(role?: string | null): boolean {
+  const normalized = normalizeRole(role);
+  return normalized === 'STUDENT' || normalized === 'FACULTY';
 }
 
-export function canWorkOnProblem(role: UserRole, ticket: ProblemTicket, user: User): boolean {
-  if (role === 'IT_ADMIN' || role === 'SUPER_ADMIN') return true;
-  if (ticket.assignedStaffId === user.id) return true;
-  if (role === 'RESPONSIBLE_STAFF' || role === 'TECHNICIAN') {
-    // If user's team matches ticket's responsible team
-    if (user.responsibleTeamId && user.responsibleTeamId === ticket.responsibleTeamId) {
-      return true;
-    }
-  }
-  return false;
+/**
+ * Both STUDENT and FACULTY (and ADMIN) are permitted to submit complaints.
+ */
+export function canSubmitProblem(role?: string | null): boolean {
+  const normalized = normalizeRole(role);
+  return normalized === 'STUDENT' || normalized === 'FACULTY' || normalized === 'ADMIN';
+}
+
+export function canManageAllProblems(role?: string | null): boolean {
+  return normalizeRole(role) === 'ADMIN';
+}
+
+export function canAssignStaff(role?: string | null): boolean {
+  return normalizeRole(role) === 'ADMIN';
+}
+
+export function canWorkOnProblem(role: string | null | undefined, _ticket?: ProblemTicket, _user?: User): boolean {
+  return normalizeRole(role) === 'ADMIN';
 }
 
 /**
  * NON-NEGOTIABLE BUSINESS RULE:
  * ONLY the original reporter can confirm the resolution of a ticket.
- * Admins, technicians, and staff CANNOT force-confirm or close without reporter.
  */
-export function canConfirmResolution(ticket: ProblemTicket, currentUserId: string): boolean {
-  if (!ticket || !currentUserId) return false;
-  return ticket.reporterId === currentUserId;
+export function canConfirmResolution(
+  ticket: ProblemTicket,
+  currentUserId: string,
+  currentUserEmail?: string
+): boolean {
+  if (!ticket) return false;
+  const matchesId = Boolean(currentUserId && ticket.reporterId === currentUserId);
+  const matchesEmail = Boolean(
+    currentUserEmail &&
+      ticket.reporterEmail.toLowerCase().trim() === currentUserEmail.toLowerCase().trim()
+  );
+  return matchesId || matchesEmail;
 }
 
-export function canViewAuditLogs(role: UserRole): boolean {
-  return role === 'IT_ADMIN' || role === 'SUPER_ADMIN';
+export function canViewAuditLogs(role?: string | null): boolean {
+  return normalizeRole(role) === 'ADMIN';
 }
 
-export function canManageLocations(role: UserRole): boolean {
-  return role === 'IT_ADMIN' || role === 'SUPER_ADMIN';
+export function canManageLocations(role?: string | null): boolean {
+  return normalizeRole(role) === 'ADMIN';
 }
 
-export function canManageRoutingRules(role: UserRole): boolean {
-  return role === 'IT_ADMIN' || role === 'SUPER_ADMIN';
+export function canManageRoutingRules(role?: string | null): boolean {
+  return normalizeRole(role) === 'ADMIN';
+}
+
+export function isTicketClosedOrConfirmed(status?: TicketStatus | string | null): boolean {
+  return normalizeTicketStatus(status) === 'CONFIRMED';
 }
 
 /**
- * Storage key for active session
+ * Storage cache key for client header/UX state (authoritative state comes from server/Supabase session)
  */
 const AUTH_STORAGE_KEY = 'campusfix_active_user';
 
@@ -85,7 +211,11 @@ export function getStoredUser(): User | null {
   try {
     const raw = localStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as User;
+    const parsed = JSON.parse(raw) as User;
+    return {
+      ...parsed,
+      role: normalizeRole(parsed.role),
+    };
   } catch {
     return null;
   }
@@ -96,26 +226,23 @@ export function setStoredUser(user: User | null): void {
   if (!user) {
     localStorage.removeItem(AUTH_STORAGE_KEY);
   } else {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+    localStorage.setItem(
+      AUTH_STORAGE_KEY,
+      JSON.stringify({
+        ...user,
+        role: normalizeRole(user.role),
+      })
+    );
   }
 }
 
 /**
- * Automatic role-based login routing (Section 4)
+ * 2-Portal Role Routing:
+ * - ADMIN -> /admin
+ * - STUDENT / FACULTY -> /dashboard
  */
-export function getRoleDashboardPath(role: UserRole): string {
-  switch (role) {
-    case 'IT_ADMIN':
-    case 'SUPER_ADMIN':
-      return '/dashboard/admin';
-    case 'TECHNICIAN':
-    case 'RESPONSIBLE_STAFF':
-      return '/dashboard/staff';
-    case 'STUDENT':
-    case 'FACULTY':
-    default:
-      return '/dashboard';
-  }
+export function getRoleDashboardPath(role?: string | null): string {
+  return normalizeRole(role) === 'ADMIN' ? '/admin' : '/dashboard';
 }
 
 /**

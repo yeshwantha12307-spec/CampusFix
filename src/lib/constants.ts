@@ -23,7 +23,7 @@ import {
 // ==============================================================================
 export const DEFAULT_ADMIN_CONFIG = {
   name: 'Analraj',
-  role: 'IT_ADMIN' as const,
+  role: 'ADMIN' as const,
   departmentName: 'Department of Information Technology',
   // Official MAMCET email is configurable; uses secure environment setting or institutional placeholder
   email: process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'analraj@mamcet.com',

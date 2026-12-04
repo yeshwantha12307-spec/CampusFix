@@ -1,16 +1,35 @@
 // ==============================================================================
 // CAMPUSFIX AI — ASSET MANAGEMENT & AUDIT API
-// Enforces admin-only mutation policies (Section 5 & 11)
+// Enforces ADMIN-only mutation policies
 // ==============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionFromRequest } from '@/lib/session';
+import { resolveServerAuthContext } from '@/lib/auth-server';
+import { isAdminRole } from '@/lib/auth';
 import { serverDb } from '@/lib/server-db';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { hasSupabaseConfig } from '@/lib/supabase/config';
+import { fetchSupabaseReferenceData } from '@/lib/supabase/service';
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const locationId = searchParams.get('locationId') || undefined;
+
+    if (hasSupabaseConfig()) {
+      const supabase = await createSupabaseServerClient();
+      if (supabase) {
+        const refs = await fetchSupabaseReferenceData(supabase);
+        const filtered = locationId
+          ? refs.assets.filter((a) => a.locationId === locationId)
+          : refs.assets;
+        return NextResponse.json({
+          success: true,
+          assets: filtered,
+          count: filtered.length,
+        });
+      }
+    }
 
     const assets = serverDb.getAssets(locationId);
 
@@ -19,7 +38,7 @@ export async function GET(req: NextRequest) {
       assets,
       count: assets.length,
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, error: 'Failed to retrieve campus assets.' },
       { status: 500 }
@@ -29,17 +48,21 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getSessionFromRequest(req);
-    if (!session) {
+    const authCtx = await resolveServerAuthContext(req);
+    if (!authCtx.user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized. Authentication session required.' },
         { status: 401 }
       );
     }
 
-    if (session.role !== 'IT_ADMIN' && session.role !== 'SUPER_ADMIN') {
+    if (!isAdminRole(authCtx.user.role)) {
       return NextResponse.json(
-        { success: false, error: 'Access denied: Only IT administrators can register or modify assets.' },
+        {
+          success: false,
+          error:
+            'Access denied: Only administrators can register or modify assets.',
+        },
         { status: 403 }
       );
     }
@@ -54,6 +77,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (authCtx.isSupabaseSession && authCtx.supabase) {
+      const { data: inserted, error } = await authCtx.supabase
+        .from('assets')
+        .insert({
+          name: name.trim(),
+          asset_code: assetCode ? assetCode.trim() : null,
+          location_id: locationId,
+          asset_type: assetType || 'COMPUTER',
+          status: status || 'OPERATIONAL',
+          notes: notes ? notes.trim() : null,
+        })
+        .select('*')
+        .single();
+
+      if (!error && inserted) {
+        return NextResponse.json({
+          success: true,
+          asset: inserted,
+          message: 'Asset provisioned successfully.',
+        });
+      }
+    }
+
     const newAsset = serverDb.createAsset(
       {
         name: name.trim(),
@@ -64,10 +110,10 @@ export async function POST(req: NextRequest) {
         notes: notes ? notes.trim() : undefined,
       },
       {
-        id: session.userId,
-        email: session.email,
-        fullName: session.fullName,
-        role: session.role,
+        id: authCtx.user.id,
+        email: authCtx.user.email,
+        fullName: authCtx.user.fullName,
+        role: 'ADMIN',
       }
     );
 
@@ -76,7 +122,7 @@ export async function POST(req: NextRequest) {
       asset: newAsset,
       message: 'Asset provisioned successfully.',
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, error: 'Failed to create asset.' },
       { status: 500 }

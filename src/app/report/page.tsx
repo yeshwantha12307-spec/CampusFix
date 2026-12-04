@@ -10,25 +10,29 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
-import { db } from '@/lib/db';
 import { analyzeProblemReport } from '@/lib/ai';
-import { getStoredUser } from '@/lib/auth';
+import {
+  canSubmitProblem,
+  isUserVerified,
+  normalizeRole,
+  setStoredUser,
+} from '@/lib/auth';
 import {
   INITIAL_CATEGORIES,
-  INITIAL_FLOORS,
   INITIAL_LOCATIONS,
   INITIAL_PROBLEM_TYPES,
   INITIAL_RESPONSIBLE_TEAMS,
   INSTITUTION,
 } from '@/lib/constants';
+import { RoleBadge } from '@/components/ui/StatusBadge';
 import {
   AIAnalysisResult,
   CampusAsset,
   LocationItem,
-  LocationType,
   ProblemCategory,
   ProblemTicket,
   ProblemType,
+  ResponsibleTeam,
   SeverityLevel,
   User,
 } from '@/types';
@@ -64,6 +68,16 @@ export default function ReportProblemPage() {
   // 6 = Ticket Confirmed
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
 
+  // Dynamic Campus Reference Data (hydrated from Supabase via /api/reference)
+  const [locations, setLocations] = useState<LocationItem[]>(INITIAL_LOCATIONS);
+  const [categories, setCategories] = useState<ProblemCategory[]>(INITIAL_CATEGORIES);
+  const [problemTypes, setProblemTypes] = useState<ProblemType[]>(INITIAL_PROBLEM_TYPES);
+  const [responsibleTeams, setResponsibleTeams] = useState<ResponsibleTeam[]>(
+    INITIAL_RESPONSIBLE_TEAMS
+  );
+  const [allAssets, setAllAssets] = useState<CampusAsset[]>([]);
+  const [existingTickets, setExistingTickets] = useState<ProblemTicket[]>([]);
+
   // Form State
   const [selectedFloorNumber, setSelectedFloorNumber] = useState<number>(0); // 0 = Ground, 1 = First
   const [selectedLocation, setSelectedLocation] = useState<LocationItem | null>(null);
@@ -76,29 +90,93 @@ export default function ReportProblemPage() {
   const [customTitle, setCustomTitle] = useState('');
   const [description, setDescription] = useState('');
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoStorageUri, setPhotoStorageUri] = useState<string | null>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   // AI & Submission State
   const [aiResult, setAiResult] = useState<AIAnalysisResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [overrideSeverity, setOverrideSeverity] = useState<SeverityLevel | null>(null);
   const [createdTicket, setCreatedTicket] = useState<ProblemTicket | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    db.init();
-    const stored = getStoredUser();
-    if (stored) {
-      // Must be verified and have official @mamcet.com email
-      if (!stored.email.toLowerCase().endsWith('@mamcet.com')) {
-        setError('Access denied: CampusFix AI is restricted to verified @mamcet.com accounts.');
-      } else {
-        setCurrentUser(stored);
+    const initPortal = async () => {
+      try {
+        const [meRes, refRes] = await Promise.all([
+          fetch('/api/auth/me', { cache: 'no-store' }),
+          fetch('/api/reference', { cache: 'no-store' }),
+        ]);
+
+        if (refRes.ok) {
+          const refData = await refRes.json();
+          if (refData.success) {
+            if (Array.isArray(refData.locations) && refData.locations.length > 0) {
+              setLocations(refData.locations);
+            }
+            if (Array.isArray(refData.categories) && refData.categories.length > 0) {
+              setCategories(refData.categories);
+            }
+            if (Array.isArray(refData.problemTypes) && refData.problemTypes.length > 0) {
+              setProblemTypes(refData.problemTypes);
+            }
+            if (
+              Array.isArray(refData.responsibleTeams) &&
+              refData.responsibleTeams.length > 0
+            ) {
+              setResponsibleTeams(refData.responsibleTeams);
+            }
+            if (Array.isArray(refData.assets)) {
+              setAllAssets(refData.assets);
+            }
+          }
+        }
+
+        if (!meRes.ok) {
+          setStoredUser(null);
+          setIsAuthLoading(false);
+          return;
+        }
+
+        const meData = await meRes.json();
+        if (meData.success && meData.user) {
+          const normalizedUser: User = {
+            ...meData.user,
+            role: normalizeRole(meData.user.role),
+          };
+          if (!normalizedUser.email.toLowerCase().endsWith('@mamcet.com')) {
+            setError(
+              'Access denied: CampusFix AI is restricted to verified @mamcet.com accounts.'
+            );
+          } else if (!canSubmitProblem(normalizedUser.role)) {
+            setError('Your role does not permit submitting new problem reports.');
+          } else {
+            setCurrentUser(normalizedUser);
+            setStoredUser(normalizedUser);
+            // Fetch authorized tickets cleanly for AI duplicate hint
+            try {
+              const tRes = await fetch('/api/tickets', { cache: 'no-store' });
+              if (tRes.ok) {
+                const tData = await tRes.json();
+                setExistingTickets(tData.tickets || []);
+              }
+            } catch {
+              // Optional duplicate check
+            }
+          }
+        }
+      } catch {
+        setError('Unable to verify session. Please sign in again.');
+      } finally {
+        setIsAuthLoading(false);
       }
-    }
-    setIsAuthLoading(false);
+    };
+
+    initPortal();
   }, []);
 
-  // When location changes, fetch available assets for that location
+  // When location changes, filter available assets for that location
   const handleLocationSelect = (loc: LocationItem) => {
     setSelectedLocation(loc);
     setSelectedCategory(null);
@@ -106,26 +184,26 @@ export default function ReportProblemPage() {
     setSelectedAsset(null);
     setIsGeneralAreaNoAsset(false);
 
-    // Fetch database-driven assets for this location
-    const assets = db.getAssets(loc.id);
-    setAvailableAssets(assets);
+    const assetsForLoc = allAssets.filter((a) => a.locationId === loc.id);
+    setAvailableAssets(assetsForLoc);
   };
 
   // Move from Location to next step (Asset if applicable/lab, otherwise Category)
   const handleProceedFromLocation = () => {
     if (!selectedLocation) return;
     if (selectedLocation.locationType === 'LAB' || availableAssets.length > 0) {
-      setStep(2); // Has specific assets or is a computer lab
+      setStep(2);
     } else {
-      setStep(3); // General area (e.g. Restroom, Handwash) -> Go direct to category
+      setStep(3);
     }
   };
 
   // Move from Asset to Category
   const handleProceedFromAsset = () => {
-    // If a Computer asset is selected, automatically select "IT Hardware & Computers" category
     if (selectedAsset?.assetType === 'COMPUTER') {
-      const itHardwareCategory = INITIAL_CATEGORIES.find((c) => c.id === 'cat_it_hardware');
+      const itHardwareCategory = categories.find(
+        (c) => c.slug === 'computer' || c.id === 'cat-computer'
+      );
       if (itHardwareCategory) {
         setSelectedCategory(itHardwareCategory);
       }
@@ -134,33 +212,34 @@ export default function ReportProblemPage() {
   };
 
   // Filter locations by selected floor
-  const floorLocations = INITIAL_LOCATIONS.filter(
+  const floorLocations = locations.filter(
     (loc) => loc.floorNumber === selectedFloorNumber
   );
 
   // Filter categories relevant to selected location
   const availableCategories = selectedLocation
-    ? INITIAL_CATEGORIES.filter((cat) =>
+    ? categories.filter((cat) =>
         cat.locationTypes.includes(selectedLocation.locationType)
       )
     : [];
 
   // Filter specific problem types for selected category
   const availableProblemTypes = selectedCategory
-    ? INITIAL_PROBLEM_TYPES.filter((t) => t.categoryId === selectedCategory.id)
+    ? problemTypes.filter((t) => t.categoryId === selectedCategory.id)
     : [];
 
-  // Handle Photo upload with server validation (Section 14 & 15)
+  // Handle Photo upload strictly via validated storage API
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    setError(null);
     if (file.size > 5 * 1024 * 1024) {
       setError('Photo size exceeds 5MB limit. Please upload a smaller image.');
       return;
     }
 
-    // Try server validation endpoint
+    setIsUploadingPhoto(true);
     try {
       const formData = new FormData();
       formData.append('file', file);
@@ -169,19 +248,17 @@ export default function ReportProblemPage() {
         body: formData,
       });
       const data = await res.json();
-      if (res.ok && data.success && data.url) {
-        setPhotoPreview(data.url);
+      if (!res.ok || !data.success) {
+        setError(data.error || 'Failed to upload image attachment.');
         return;
       }
+      setPhotoPreview(data.previewUrl || data.url);
+      setPhotoStorageUri(data.storageUri || data.url);
     } catch {
-      // Fallback to local FileReader
+      setError('Image upload failed. Please try again.');
+    } finally {
+      setIsUploadingPhoto(false);
     }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPhotoPreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
   };
 
   // Run AI Triage Engine
@@ -206,10 +283,11 @@ export default function ReportProblemPage() {
     const assetInfo = selectedAsset ? ` (Asset: ${selectedAsset.name})` : '';
     const titleToUse =
       customTitle.trim() ||
-      (selectedProblemType ? `${selectedProblemType.name}${assetInfo}` : `${selectedCategory.name} Issue${assetInfo}`);
+      (selectedProblemType
+        ? `${selectedProblemType.name}${assetInfo}`
+        : `${selectedCategory.name} Issue${assetInfo}`);
 
     setTimeout(() => {
-      const existingTickets = db.getProblems();
       const analysis = analyzeProblemReport({
         title: titleToUse,
         description,
@@ -222,17 +300,21 @@ export default function ReportProblemPage() {
       setAiResult(analysis);
       setOverrideSeverity(analysis.suggestedSeverity);
       setIsAnalyzing(false);
-    }, 600);
+    }, 450);
   };
 
-  // Submit Ticket with Authenticated Session Identity (Section 7)
+  // Submit Ticket Strictly via Backend API + Synced Profile (Zero Client Fallback)
   const handleSubmitTicket = async () => {
-    if (!currentUser) {
-      setError('Authentication required. Please sign in with your verified @mamcet.com email.');
+    setError(null);
+
+    if (!currentUser || !isUserVerified(currentUser)) {
+      setError(
+        'Authentication required. Please sign in with your verified @mamcet.com email.'
+      );
       return;
     }
-    if (!currentUser.email.toLowerCase().endsWith('@mamcet.com')) {
-      setError('Access restricted to official @mamcet.com emails.');
+    if (!canSubmitProblem(currentUser.role)) {
+      setError('Your institutional role is not permitted to submit reports.');
       return;
     }
     if (!selectedLocation || !selectedCategory || !aiResult) return;
@@ -241,10 +323,21 @@ export default function ReportProblemPage() {
     const assetInfo = selectedAsset ? ` (${selectedAsset.name})` : '';
     const titleToUse =
       customTitle.trim() ||
-      (selectedProblemType ? `${selectedProblemType.name}${assetInfo}` : `${selectedCategory.name} Issue${assetInfo}`);
+      (selectedProblemType
+        ? `${selectedProblemType.name}${assetInfo}`
+        : `${selectedCategory.name} Issue${assetInfo}`);
 
+    const recommendedDefault = INITIAL_RESPONSIBLE_TEAMS.find(
+      (t) => t.id === aiResult.recommendedTeamId
+    );
     const responsibleTeam =
-      INITIAL_RESPONSIBLE_TEAMS.find((t) => t.id === aiResult.recommendedTeamId) ||
+      responsibleTeams.find(
+        (t) =>
+          t.id === aiResult.recommendedTeamId ||
+          (recommendedDefault &&
+            t.name.toLowerCase() === recommendedDefault.name.toLowerCase())
+      ) ||
+      responsibleTeams[0] ||
       INITIAL_RESPONSIBLE_TEAMS[0];
 
     const ticketPayload = {
@@ -263,7 +356,7 @@ export default function ReportProblemPage() {
       problemTypeName: selectedProblemType?.name,
       title: titleToUse,
       description: description.trim(),
-      photoUrl: photoPreview || undefined,
+      photoUrl: photoStorageUri || photoPreview || undefined,
       severity: finalSeverity,
       aiSuggestedSeverity: aiResult.suggestedSeverity,
       aiConfidence: aiResult.confidenceScore,
@@ -272,6 +365,7 @@ export default function ReportProblemPage() {
       responsibleTeamName: responsibleTeam.name,
     };
 
+    setIsSubmitting(true);
     try {
       const res = await fetch('/api/tickets', {
         method: 'POST',
@@ -280,39 +374,21 @@ export default function ReportProblemPage() {
       });
 
       const data = await res.json();
-      if (res.ok && data.success && data.ticket) {
-        setCreatedTicket(data.ticket);
-        // Sync local client DB
-        db.createProblem(
-          {
-            ...ticketPayload,
-            reporterId: currentUser.id,
-            reporterName: currentUser.fullName,
-            reporterEmail: currentUser.email,
-            reporterRole: currentUser.role,
-          },
-          currentUser
+      if (!res.ok || !data.success || !data.ticket) {
+        setError(
+          data.error ||
+            'Failed to submit problem report. Please review your details and try again.'
         );
-        setStep(6);
         return;
       }
+
+      setCreatedTicket(data.ticket);
+      setStep(6);
     } catch {
-      // Fallback
+      setError('Network error while submitting complaint. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const newTicket = db.createProblem(
-      {
-        ...ticketPayload,
-        reporterId: currentUser.id,
-        reporterName: currentUser.fullName,
-        reporterEmail: currentUser.email,
-        reporterRole: currentUser.role,
-      },
-      currentUser
-    );
-
-    setCreatedTicket(newTicket);
-    setStep(6);
   };
 
   // If user is not authenticated, show institutional authentication required notice
@@ -517,7 +593,7 @@ export default function ReportProblemPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {floorLocations.map((loc) => {
                   const isSelected = selectedLocation?.id === loc.id;
-                  const assetsInLoc = db.getAssets(loc.id);
+                  const assetsInLoc = allAssets.filter((a) => a.locationId === loc.id);
                   return (
                     <button
                       key={loc.id}
@@ -934,7 +1010,10 @@ export default function ReportProblemPage() {
                     />
                     <button
                       type="button"
-                      onClick={() => setPhotoPreview(null)}
+                      onClick={() => {
+                        setPhotoPreview(null);
+                        setPhotoStorageUri(null);
+                      }}
                       className="absolute top-1 right-1 bg-red-600 text-white rounded-full w-5 h-5 text-[10px] font-bold flex items-center justify-center shadow"
                     >
                       ×
@@ -1042,9 +1121,21 @@ export default function ReportProblemPage() {
                     </div>
                     <div className="font-bold text-[#A6192E] text-sm flex items-center">
                       <Wrench className="w-3.5 h-3.5 mr-1" />
-                      {
-                        INITIAL_RESPONSIBLE_TEAMS.find((t) => t.id === aiResult.recommendedTeamId)?.name
-                      }
+                      {(() => {
+                        const recDefault = INITIAL_RESPONSIBLE_TEAMS.find(
+                          (t) => t.id === aiResult.recommendedTeamId
+                        );
+                        return (
+                          responsibleTeams.find(
+                            (t) =>
+                              t.id === aiResult.recommendedTeamId ||
+                              (recDefault &&
+                                t.name.toLowerCase() === recDefault.name.toLowerCase())
+                          )?.name ||
+                          recDefault?.name ||
+                          'IT Technical Support'
+                        );
+                      })()}
                     </div>
                     <div className="text-slate-500 text-[11px]">
                       Automated routing rule applied based on issue type
@@ -1116,10 +1207,13 @@ export default function ReportProblemPage() {
 
                   <button
                     type="button"
+                    disabled={isSubmitting || isUploadingPhoto}
                     onClick={handleSubmitTicket}
-                    className="bg-[#A6192E] hover:bg-[#831222] text-white font-bold text-xs px-8 py-3 rounded-lg shadow-md transition-all inline-flex items-center space-x-2 min-h-[44px]"
+                    className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-50 text-white font-bold text-xs px-8 py-3 rounded-lg shadow-md transition-all inline-flex items-center space-x-2 min-h-[44px] cursor-pointer"
                   >
-                    <span>SUBMIT OFFICIAL REPORT</span>
+                    <span>
+                      {isSubmitting ? 'SUBMITTING REPORT...' : 'SUBMIT OFFICIAL REPORT'}
+                    </span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -1206,6 +1300,7 @@ export default function ReportProblemPage() {
                   setCustomTitle('');
                   setDescription('');
                   setPhotoPreview(null);
+                  setPhotoStorageUri(null);
                   setCreatedTicket(null);
                 }}
                 className="btn-outline text-xs min-h-[44px]"

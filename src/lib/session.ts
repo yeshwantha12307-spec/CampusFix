@@ -5,6 +5,7 @@
 // ==============================================================================
 
 import { UserRole } from '@/types';
+import { normalizeRole } from './auth';
 
 export interface SessionPayload {
   userId: string;
@@ -75,7 +76,7 @@ export async function createSessionToken(
     userId: user.id,
     email: user.email.toLowerCase().trim(),
     fullName: user.fullName,
-    role: user.role,
+    role: normalizeRole(user.role),
     departmentId: user.departmentId,
     departmentName: user.departmentName,
     isEmailVerified: user.isEmailVerified ?? true,
@@ -135,6 +136,7 @@ export async function verifySessionToken(token: string | null | undefined): Prom
       return null; // Session expired
     }
 
+    payload.role = normalizeRole(payload.role);
     return payload;
   } catch {
     return null;

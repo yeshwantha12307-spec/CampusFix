@@ -1,6 +1,6 @@
 // ==============================================================================
 // CAMPUSFIX AI — TICKET LIFECYCLE STAGE TIMELINE COMPONENTS
-// Smooth stage-connector transitions for /track and /tickets/[id]
+// Aligned to 2-Portal statuses: SUBMITTED -> IN_PROGRESS -> AWAITING_CONFIRMATION -> CONFIRMED
 // ==============================================================================
 
 'use client';
@@ -8,31 +8,28 @@
 import React, { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { TicketStatus } from '@/types';
+import { normalizeTicketStatus } from '@/lib/auth';
 import { PulseBeacon } from '@/components/ui/PulseBeacon';
 
 const STAGES = [
-  { key: 'reported', label: 'Reported', shortLabel: 'Reported' },
-  { key: 'routed', label: 'Routed / Assigned', shortLabel: 'Routed' },
-  { key: 'in_progress', label: 'In Progress', shortLabel: 'Repair' },
-  { key: 'verify', label: 'Reporter Verify', shortLabel: 'Verify' },
-  { key: 'closed', label: 'Closed', shortLabel: 'Closed' },
+  { key: 'submitted', label: 'Submitted', shortLabel: 'Submitted' },
+  { key: 'in_progress', label: 'In Progress', shortLabel: 'In Progress' },
+  { key: 'verify', label: 'Awaiting Confirm', shortLabel: 'Verify' },
+  { key: 'confirmed', label: 'Verified Closed', shortLabel: 'Confirmed' },
 ] as const;
 
-export function getTicketStageIndex(status: TicketStatus): number {
-  switch (status) {
-    case 'REPORTED':
+export function getTicketStageIndex(status: TicketStatus | string): number {
+  const normalized = normalizeTicketStatus(status);
+  switch (normalized) {
+    case 'SUBMITTED':
       return 0;
-    case 'UNDER_REVIEW':
-    case 'ASSIGNED':
-      return 1;
     case 'IN_PROGRESS':
     case 'REOPENED':
-      return 2;
-    case 'RESOLVED_BY_STAFF':
+      return 1;
     case 'AWAITING_CONFIRMATION':
+      return 2;
+    case 'CONFIRMED':
       return 3;
-    case 'CLOSED':
-      return 4;
     default:
       return 0;
   }
@@ -55,14 +52,15 @@ function useMountedTransition(): boolean {
   return ready;
 }
 
-export const TicketCompactProgressBar: React.FC<{ status: TicketStatus }> = ({
+export const TicketCompactProgressBar: React.FC<{ status: TicketStatus | string }> = ({
   status,
 }) => {
   const ready = useMountedTransition();
-  const activeIndex = getTicketStageIndex(status);
+  const normalized = normalizeTicketStatus(status);
+  const activeIndex = getTicketStageIndex(normalized);
   const targetPct = (activeIndex / (STAGES.length - 1)) * 100;
-  const isClosed = status === 'CLOSED';
-  const isReopened = status === 'REOPENED';
+  const isClosed = normalized === 'CONFIRMED';
+  const isReopened = normalized === 'REOPENED';
 
   const fillClass = isClosed
     ? 'bg-emerald-600'
@@ -75,12 +73,13 @@ export const TicketCompactProgressBar: React.FC<{ status: TicketStatus }> = ({
       <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500">
         <span>Resolution Progress</span>
         <span className={isClosed ? 'text-emerald-700 font-bold' : 'text-[#0B1B3D] font-bold'}>
-          Stage {activeIndex + 1} of {STAGES.length} • {STAGES[activeIndex].shortLabel}
+          {isReopened
+            ? 'Reopened — Active Pipeline'
+            : `Stage ${activeIndex + 1} of ${STAGES.length} • ${STAGES[activeIndex].shortLabel}`}
         </span>
       </div>
 
       <div className="relative h-4 flex items-center">
-        {/* Background Rail */}
         <div className="w-full h-1 bg-slate-200 rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-[width] duration-700 ease-out ${fillClass}`}
@@ -88,7 +87,6 @@ export const TicketCompactProgressBar: React.FC<{ status: TicketStatus }> = ({
           />
         </div>
 
-        {/* 5 Stage Nodes */}
         <div className="absolute inset-x-0 flex items-center justify-between pointer-events-none">
           {STAGES.map((stage, idx) => {
             const done = idx < activeIndex || (isClosed && idx === activeIndex);
@@ -117,15 +115,16 @@ export const TicketCompactProgressBar: React.FC<{ status: TicketStatus }> = ({
   );
 };
 
-export const TicketLifecycleStepper: React.FC<{ status: TicketStatus }> = ({
+export const TicketLifecycleStepper: React.FC<{ status: TicketStatus | string }> = ({
   status,
 }) => {
   const ready = useMountedTransition();
-  const activeIndex = getTicketStageIndex(status);
+  const normalized = normalizeTicketStatus(status);
+  const activeIndex = getTicketStageIndex(normalized);
   const targetPct = (activeIndex / (STAGES.length - 1)) * 100;
-  const isClosed = status === 'CLOSED';
-  const isAwaiting = status === 'AWAITING_CONFIRMATION';
-  const isReopened = status === 'REOPENED';
+  const isClosed = normalized === 'CONFIRMED';
+  const isAwaiting = normalized === 'AWAITING_CONFIRMATION';
+  const isReopened = normalized === 'REOPENED';
 
   const barColor = isClosed
     ? 'bg-emerald-600'
@@ -141,18 +140,17 @@ export const TicketLifecycleStepper: React.FC<{ status: TicketStatus }> = ({
         </span>
         <span className="font-mono font-bold text-[#0B1B3D]">
           {isReopened
-            ? 'Reopened — Returned to Active Pipeline'
+            ? 'Reopened — Returned to Admin Pipeline'
             : isClosed
-            ? '5 / 5 Verified & Closed'
-            : `Stage ${activeIndex + 1} / 5: ${STAGES[activeIndex].label}`}
+            ? '4 / 4 Verified & Closed (CONFIRMED)'
+            : `Stage ${activeIndex + 1} / 4: ${STAGES[activeIndex].label}`}
         </span>
       </div>
 
       <div className="relative">
-        {/* Desktop Horizontal Progress Connector */}
         <div
           aria-hidden="true"
-          className="hidden sm:block absolute top-3.5 left-[10%] right-[10%] h-[2px] bg-slate-200 rounded-full overflow-hidden z-0 pointer-events-none"
+          className="hidden sm:block absolute top-3.5 left-[12.5%] right-[12.5%] h-[2px] bg-slate-200 rounded-full overflow-hidden z-0 pointer-events-none"
         >
           <div
             className={`h-full origin-left transition-transform duration-700 ease-out ${barColor}`}
@@ -162,7 +160,7 @@ export const TicketLifecycleStepper: React.FC<{ status: TicketStatus }> = ({
           />
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-2 relative z-10">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-2 relative z-10">
           {STAGES.map((stage, idx) => {
             const isComplete = idx < activeIndex || (isClosed && idx === activeIndex);
             const isCurrent = idx === activeIndex && !isClosed;

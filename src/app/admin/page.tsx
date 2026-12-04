@@ -1,0 +1,1081 @@
+// ==============================================================================
+// CAMPUSFIX AI — DEDICATED ADMIN OPERATIONS PORTAL (/admin)
+// M.A.M. College of Engineering & Technology (MAMCET) - Department of IT
+// Strictly restricted to ADMIN; STUDENT/FACULTY redirect to /dashboard
+// ==============================================================================
+
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Header } from '@/components/common/Header';
+import { Footer } from '@/components/common/Footer';
+import {
+  isAdminRole,
+  normalizeRole,
+  normalizeTicketStatus,
+  setStoredUser,
+} from '@/lib/auth';
+import {
+  ProblemTicket,
+  StatusHistoryItem,
+  User,
+} from '@/types';
+import { RoleBadge, StatusBadge } from '@/components/ui/StatusBadge';
+import { SeverityBadge } from '@/components/ui/SeverityBadge';
+import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
+import { PulseBeacon } from '@/components/ui/PulseBeacon';
+import { TicketLifecycleStepper } from '@/components/tickets/TicketStageTimeline';
+import {
+  AlertCircle,
+  Camera,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Eye,
+  FileCheck,
+  Filter,
+  MapPin,
+  Monitor,
+  Play,
+  RefreshCw,
+  Search,
+  Shield,
+  Wrench,
+  X,
+} from 'lucide-react';
+
+export default function AdminPortalPage() {
+  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [tickets, setTickets] = useState<ProblemTicket[]>([]);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null
+  );
+
+  // Filters
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [severityFilter, setSeverityFilter] = useState<string>('ALL');
+  const [floorFilter, setFloorFilter] = useState<string>('ALL');
+
+  // Resolve & Upload Proof Modal state
+  const [resolveTarget, setResolveTarget] = useState<ProblemTicket | null>(null);
+  const [resolutionNotes, setResolutionNotes] = useState('');
+  const [proofStorageUri, setProofStorageUri] = useState<string>('');
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string>('');
+  const [isUploadingProof, setIsUploadingProof] = useState(false);
+  const [isSubmittingTransition, setIsSubmittingTransition] = useState(false);
+
+  // Evidence Photos & Status Timeline Modal state
+  const [inspectTarget, setInspectTarget] = useState<ProblemTicket | null>(null);
+  const [inspectHistory, setInspectHistory] = useState<StatusHistoryItem[]>([]);
+  const [inspectLoading, setInspectLoading] = useState(false);
+
+  const loadAdminPortal = useCallback(async () => {
+    try {
+      const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
+      if (!meRes.ok) {
+        setStoredUser(null);
+        router.replace('/login?redirect=/admin');
+        return;
+      }
+
+      const meData = await meRes.json();
+      if (!meData.success || !meData.user) {
+        router.replace('/login?redirect=/admin');
+        return;
+      }
+
+      const normalizedUser: User = {
+        ...meData.user,
+        role: normalizeRole(meData.user.role),
+      };
+
+      if (!isAdminRole(normalizedUser.role)) {
+        router.replace('/dashboard');
+        return;
+      }
+
+      setCurrentUser(normalizedUser);
+      setStoredUser(normalizedUser);
+
+      const ticketRes = await fetch('/api/tickets', { cache: 'no-store' });
+      if (ticketRes.ok) {
+        const ticketData = await ticketRes.json();
+        setTickets(ticketData.tickets || []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    loadAdminPortal();
+  }, [loadAdminPortal]);
+
+  useEffect(() => {
+    if (!resolveTarget && !inspectTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setResolveTarget(null);
+        setInspectTarget(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [resolveTarget, inspectTarget]);
+
+  const handleMarkInProgress = async (ticket: ProblemTicket) => {
+    setNotice(null);
+    setIsSubmittingTransition(true);
+    try {
+      const res = await fetch(`/api/tickets/${ticket.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'START_WORK',
+          status: 'IN_PROGRESS',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setNotice({
+          type: 'error',
+          message: data.error || 'Could not update ticket to IN_PROGRESS.',
+        });
+        return;
+      }
+      setNotice({
+        type: 'success',
+        message: `Ticket ${ticket.ticketId} marked IN_PROGRESS.`,
+      });
+      await loadAdminPortal();
+    } catch {
+      setNotice({
+        type: 'error',
+        message: 'Network error updating ticket status.',
+      });
+    } finally {
+      setIsSubmittingTransition(false);
+    }
+  };
+
+  const handleProofFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setNotice(null);
+    if (file.size > 5 * 1024 * 1024) {
+      setNotice({
+        type: 'error',
+        message: 'Proof photo exceeds the 5 MB limit.',
+      });
+      return;
+    }
+
+    setIsUploadingProof(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/storage/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setNotice({
+          type: 'error',
+          message: data.error || 'Failed to upload evidence photo.',
+        });
+        return;
+      }
+
+      setProofStorageUri(data.storageUri || data.url);
+      setProofPreviewUrl(data.previewUrl || data.url);
+    } catch {
+      setNotice({
+        type: 'error',
+        message: 'Network error uploading proof image.',
+      });
+    } finally {
+      setIsUploadingProof(false);
+    }
+  };
+
+  const handleResolveSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resolveTarget) return;
+
+    if (resolutionNotes.trim().length < 5) {
+      setNotice({
+        type: 'error',
+        message: 'Resolution notes must be at least 5 characters.',
+      });
+      return;
+    }
+
+    if (!proofStorageUri) {
+      setNotice({
+        type: 'error',
+        message: 'After-work evidence photo is mandatory before marking resolved.',
+      });
+      return;
+    }
+
+    setIsSubmittingTransition(true);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/tickets/${resolveTarget.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'MARK_RESOLVED',
+          status: 'AWAITING_CONFIRMATION',
+          resolutionNotes: resolutionNotes.trim(),
+          resolutionProofUrl: proofStorageUri,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setNotice({
+          type: 'error',
+          message: data.error || 'Failed to submit resolution proof.',
+        });
+        return;
+      }
+
+      setNotice({
+        type: 'success',
+        message: `Ticket ${resolveTarget.ticketId} updated to AWAITING_CONFIRMATION. Original reporter will verify to confirm closure.`,
+      });
+      setResolveTarget(null);
+      setResolutionNotes('');
+      setProofStorageUri('');
+      setProofPreviewUrl('');
+      await loadAdminPortal();
+    } catch {
+      setNotice({
+        type: 'error',
+        message: 'Network error while submitting resolution proof.',
+      });
+    } finally {
+      setIsSubmittingTransition(false);
+    }
+  };
+
+  const openInspectModal = async (ticket: ProblemTicket) => {
+    setInspectTarget(ticket);
+    setInspectHistory([]);
+    setInspectLoading(true);
+    try {
+      const res = await fetch(`/api/tickets/${ticket.id}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ticket) setInspectTarget(data.ticket);
+        if (Array.isArray(data.history)) setInspectHistory(data.history);
+      }
+    } finally {
+      setInspectLoading(false);
+    }
+  };
+
+  if (loading || !currentUser) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+        <Header />
+        <main className="flex-1 flex items-center justify-center p-8 text-xs text-slate-500">
+          Verifying Administrator Access...
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  // Exact 4 KPI Counts specified
+  const totalReports = tickets.length;
+  const pendingActionCount = tickets.filter((t) => {
+    const s = normalizeTicketStatus(t.status);
+    return s === 'SUBMITTED' || s === 'IN_PROGRESS' || s === 'REOPENED';
+  }).length;
+  const awaitingConfirmationCount = tickets.filter(
+    (t) => normalizeTicketStatus(t.status) === 'AWAITING_CONFIRMATION'
+  ).length;
+  const verifiedClosedCount = tickets.filter(
+    (t) => normalizeTicketStatus(t.status) === 'CONFIRMED'
+  ).length;
+
+  const floors = Array.from(new Set(tickets.map((t) => t.floorName).filter(Boolean)));
+
+  const filteredTickets = tickets.filter((t) => {
+    const normStatus = normalizeTicketStatus(t.status);
+    if (statusFilter !== 'ALL' && normStatus !== statusFilter) return false;
+    if (severityFilter !== 'ALL' && t.severity !== severityFilter) return false;
+    if (floorFilter !== 'ALL' && t.floorName !== floorFilter) return false;
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return (
+        t.ticketId.toLowerCase().includes(q) ||
+        t.title.toLowerCase().includes(q) ||
+        t.reporterName.toLowerCase().includes(q) ||
+        t.reporterEmail.toLowerCase().includes(q) ||
+        t.locationName.toLowerCase().includes(q) ||
+        t.categoryName.toLowerCase().includes(q) ||
+        (t.assetName || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+      <Header />
+
+      <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-8 space-y-6">
+        {/* Institutional Admin Header Card */}
+        <div className="bg-[#0B1B3D] text-white rounded-2xl border-b-4 border-[#A6192E] p-5 sm:p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-red-300">
+              <Shield className="w-3.5 h-3.5 shrink-0" />
+              <span>MAMCET IT Department • Operations Command</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-black uppercase font-serif tracking-tight">
+              CampusFix Admin Portal
+            </h1>
+            <p className="text-xs text-slate-300 truncate">
+              Signed in as <span className="font-bold text-white">{currentUser.fullName}</span> (
+              <span className="font-mono">{currentUser.email}</span>)
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={loadAdminPortal}
+              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Refresh Registry</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Notice Banner */}
+        {notice && (
+          <div
+            className={`p-3.5 rounded-xl border text-xs flex items-start justify-between gap-3 ${
+              notice.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {notice.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              )}
+              <span>{notice.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-slate-400 hover:text-slate-600 font-bold"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        {/* 4 Required Operational KPI Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            {
+              label: 'Total Reports',
+              value: totalReports,
+              sub: 'All submitted facility tickets',
+              tone: 'text-[#0B1B3D]',
+              cardClass: 'bg-white border-slate-200 hover:border-[#0B1B3D]/25',
+              barClass: 'bg-[#0B1B3D]',
+            },
+            {
+              label: 'Pending Action',
+              value: pendingActionCount,
+              sub: 'SUBMITTED / IN_PROGRESS',
+              tone: 'text-[#A6192E]',
+              cardClass: 'bg-white border-slate-200 hover:border-[#A6192E]/35',
+              barClass: 'bg-[#A6192E]',
+              pulse: pendingActionCount > 0,
+            },
+            {
+              label: 'Awaiting Reporter Confirmation',
+              value: awaitingConfirmationCount,
+              sub: 'AWAITING_CONFIRMATION',
+              tone: 'text-amber-900',
+              cardClass: 'bg-amber-50/50 border-amber-300 hover:border-amber-400',
+              barClass: 'bg-amber-600',
+              pulse: awaitingConfirmationCount > 0,
+            },
+            {
+              label: 'Verified Closed',
+              value: verifiedClosedCount,
+              sub: 'CONFIRMED by reporter',
+              tone: 'text-emerald-800',
+              cardClass: 'bg-emerald-50/40 border-emerald-200 hover:border-emerald-300',
+              barClass: 'bg-emerald-600',
+            },
+          ].map((kpi, idx) => (
+            <div
+              key={kpi.label}
+              style={{ animationDelay: `${idx * 55}ms` }}
+              className={`relative overflow-hidden group p-5 rounded-xl border shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md animate-fade-in-up ${kpi.cardClass}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 inset-x-0 h-[3px] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out ${kpi.barClass}`}
+              />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  {kpi.label}
+                </span>
+                {kpi.pulse && <PulseBeacon tone="crimson" size="xs" />}
+              </div>
+              <div className={`text-3xl font-black mt-1.5 font-mono ${kpi.tone}`}>
+                <AnimatedNumber value={kpi.value} />
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1">{kpi.sub}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Search & Filter Bar */}
+        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3">
+          <div className="flex flex-col md:flex-row md:items-center gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search by Ticket ID, Reporter, Floor/Zone, Category..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full text-xs pl-9 pr-3 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="inline-flex items-center text-slate-500 font-semibold mr-1">
+                <Filter className="w-3.5 h-3.5 mr-1" />
+                <span>Filters:</span>
+              </div>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="SUBMITTED">Submitted</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="AWAITING_CONFIRMATION">Awaiting Confirmation</option>
+                <option value="CONFIRMED">Verified Closed (CONFIRMED)</option>
+                <option value="REOPENED">Reopened</option>
+              </select>
+
+              <select
+                value={severityFilter}
+                onChange={(e) => setSeverityFilter(e.target.value)}
+                className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium"
+              >
+                <option value="ALL">All Severities</option>
+                <option value="LOW">Low</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HIGH">High</option>
+                <option value="CRITICAL">Critical</option>
+              </select>
+
+              {floors.length > 0 && (
+                <select
+                  value={floorFilter}
+                  onChange={(e) => setFloorFilter(e.target.value)}
+                  className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium"
+                >
+                  <option value="ALL">All Floors</option>
+                  {floors.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {(statusFilter !== 'ALL' ||
+                severityFilter !== 'ALL' ||
+                floorFilter !== 'ALL' ||
+                searchQuery) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('ALL');
+                    setSeverityFilter('ALL');
+                    setFloorFilter('ALL');
+                    setSearchQuery('');
+                  }}
+                  className="text-[#A6192E] font-bold hover:underline px-2 cursor-pointer"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Empty State */}
+        {filteredTickets.length === 0 ? (
+          <div className="bg-white rounded-xl border border-dashed border-slate-300 p-12 text-center space-y-2">
+            <Wrench className="w-10 h-10 text-slate-300 mx-auto" />
+            <h3 className="text-sm font-bold text-[#0B1B3D]">
+              {tickets.length === 0
+                ? 'No campus complaints logged yet.'
+                : 'No tickets match your active filters.'}
+            </h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              Submitted Student and Faculty complaints appear here automatically for triage, work tracking, and proof upload.
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Desktop Complaints Table */}
+            <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
+                      <th className="py-3 px-4">Ticket ID</th>
+                      <th className="py-3 px-4">Reporter &amp; Role</th>
+                      <th className="py-3 px-4">Location (Floor / Zone)</th>
+                      <th className="py-3 px-4">Category &amp; Issue</th>
+                      <th className="py-3 px-4">Severity</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredTickets.map((t) => {
+                      const normStatus = normalizeTicketStatus(t.status);
+                      const canStartWork =
+                        normStatus === 'SUBMITTED' || normStatus === 'REOPENED';
+                      const canResolve =
+                        normStatus === 'SUBMITTED' ||
+                        normStatus === 'IN_PROGRESS' ||
+                        normStatus === 'REOPENED';
+
+                      return (
+                        <tr
+                          key={t.id}
+                          className="hover:bg-slate-50/70 transition-colors align-top"
+                        >
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span className="font-mono font-bold text-[#0B1B3D] block">
+                              {t.ticketId}
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              {new Date(t.createdAt).toLocaleDateString()}
+                            </span>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-bold text-slate-900">
+                                {t.reporterName}
+                              </span>
+                              <RoleBadge role={t.reporterRole} />
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                              {t.reporterEmail}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <div className="font-semibold text-slate-800">
+                              {t.locationName}
+                            </div>
+                            <div className="text-[10px] text-slate-500">
+                              {t.floorName} • {t.buildingName}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 max-w-[240px]">
+                            <div className="font-semibold text-[#A6192E] text-[11px]">
+                              {t.categoryName}
+                            </div>
+                            <div className="font-bold text-slate-800 line-clamp-1">
+                              {t.title}
+                            </div>
+                            {t.assetName && (
+                              <div className="text-[10px] text-slate-500 mt-0.5">
+                                Asset: {t.assetName}
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <SeverityBadge severity={t.severity} size="sm" />
+                          </td>
+
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <StatusBadge status={t.status} size="sm" />
+                          </td>
+
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="flex flex-wrap items-center justify-end gap-1.5">
+                              {canStartWork && (
+                                <button
+                                  type="button"
+                                  disabled={isSubmittingTransition}
+                                  onClick={() => handleMarkInProgress(t)}
+                                  className="inline-flex items-center gap-1 bg-[#0B1B3D] hover:bg-[#162B57] text-white font-semibold text-[11px] px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <Play className="w-3 h-3" />
+                                  <span>In Progress</span>
+                                </button>
+                              )}
+
+                              {canResolve && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setResolveTarget(t);
+                                    setResolutionNotes('');
+                                    setProofStorageUri('');
+                                    setProofPreviewUrl('');
+                                  }}
+                                  className="inline-flex items-center gap-1 bg-[#A6192E] hover:bg-[#831222] text-white font-semibold text-[11px] px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+                                >
+                                  <FileCheck className="w-3 h-3" />
+                                  <span>Resolve &amp; Upload Proof</span>
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => openInspectModal(t)}
+                                className="inline-flex items-center gap-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold text-[11px] px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>Photos &amp; Timeline</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Mobile Card Queue */}
+            <div className="md:hidden space-y-3">
+              {filteredTickets.map((t) => {
+                const normStatus = normalizeTicketStatus(t.status);
+                const canStartWork =
+                  normStatus === 'SUBMITTED' || normStatus === 'REOPENED';
+                const canResolve =
+                  normStatus === 'SUBMITTED' ||
+                  normStatus === 'IN_PROGRESS' ||
+                  normStatus === 'REOPENED';
+
+                return (
+                  <div
+                    key={t.id}
+                    className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-[#0B1B3D]">
+                        {t.ticketId}
+                      </span>
+                      <StatusBadge status={t.status} size="sm" />
+                    </div>
+
+                    <div>
+                      <h3 className="font-bold text-slate-900">{t.title}</h3>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-slate-600">
+                        <span>{t.reporterName}</span>
+                        <RoleBadge role={t.reporterRole} />
+                        <span>•</span>
+                        <span>
+                          {t.floorName} / {t.locationName}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[11px] font-semibold text-[#A6192E]">
+                        {t.categoryName}
+                      </span>
+                      <SeverityBadge severity={t.severity} size="sm" />
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                      {canStartWork && (
+                        <button
+                          type="button"
+                          disabled={isSubmittingTransition}
+                          onClick={() => handleMarkInProgress(t)}
+                          className="flex-1 bg-[#0B1B3D] text-white font-bold py-2 px-3 rounded-lg inline-flex items-center justify-center gap-1"
+                        >
+                          <Play className="w-3 h-3" />
+                          <span>In Progress</span>
+                        </button>
+                      )}
+                      {canResolve && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResolveTarget(t);
+                            setResolutionNotes('');
+                            setProofStorageUri('');
+                            setProofPreviewUrl('');
+                          }}
+                          className="flex-1 bg-[#A6192E] text-white font-bold py-2 px-3 rounded-lg inline-flex items-center justify-center gap-1"
+                        >
+                          <FileCheck className="w-3 h-3" />
+                          <span>Resolve</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openInspectModal(t)}
+                        className="w-full btn-outline py-2 text-xs inline-flex items-center justify-center gap-1"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View Photos &amp; Timeline</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </main>
+
+      {/* ========================================================================= */}
+      {/* RESOLVE & UPLOAD PROOF MODAL                                              */}
+      {/* ========================================================================= */}
+      {resolveTarget && (
+        <div
+          onClick={() => setResolveTarget(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-[calc(100vw-2rem)] sm:max-w-lg lg:max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4"
+          >
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3 gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-bold text-[#A6192E]">
+                    {resolveTarget.ticketId}
+                  </span>
+                  <RoleBadge role={resolveTarget.reporterRole} />
+                </div>
+                <h3 className="text-base font-bold text-[#0B1B3D] mt-0.5">
+                  Resolve &amp; Upload After-Work Proof
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {resolveTarget.title} • {resolveTarget.floorName} / {resolveTarget.locationName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResolveTarget(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {resolveTarget.photoUrl && (
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Reporter Submitted Before Photo
+                </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={resolveTarget.photoUrl}
+                  alt="Complaint before repair"
+                  className="max-h-40 rounded-lg border border-slate-200 object-cover"
+                />
+              </div>
+            )}
+
+            <form onSubmit={handleResolveSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Mandatory Resolution Notes <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  minLength={5}
+                  value={resolutionNotes}
+                  onChange={(e) => setResolutionNotes(e.target.value)}
+                  placeholder="Describe the completed maintenance/repair work and verification tests..."
+                  className="w-full p-3 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Mandatory After-Work Evidence Photo <span className="text-red-600">*</span>
+                </label>
+                <div className="flex flex-col sm:flex-row items-center gap-3">
+                  <label className="flex-1 w-full border-2 border-dashed border-slate-300 hover:border-[#0B1B3D] rounded-xl p-4 text-center cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors">
+                    <Camera className="w-6 h-6 text-slate-400 mx-auto mb-1" />
+                    <span className="font-bold text-[#0B1B3D] block">
+                      {isUploadingProof
+                        ? 'Uploading evidence securely...'
+                        : 'Click to upload after-repair proof photo'}
+                    </span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">
+                      JPG, PNG, or WEBP (Max 5MB)
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleProofFileUpload}
+                      className="hidden"
+                    />
+                  </label>
+
+                  {proofPreviewUrl && (
+                    <div className="relative w-28 h-28 rounded-xl overflow-hidden border border-slate-300 shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={proofPreviewUrl}
+                        alt="Resolution proof preview"
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProofPreviewUrl('');
+                          setProofStorageUri('');
+                        }}
+                        className="absolute top-1 right-1 bg-rose-600 text-white rounded-full w-5 h-5 text-[10px] font-bold flex items-center justify-center"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
+                <strong>Non-Negotiable Governance:</strong> Submitting proof transitions the ticket to{' '}
+                <span className="font-mono font-bold">AWAITING_CONFIRMATION</span>. Only the reporter (
+                <span className="font-mono">{resolveTarget.reporterEmail}</span>) can confirm final closure.
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResolveTarget(null)}
+                  className="btn-outline text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    isSubmittingTransition ||
+                    isUploadingProof ||
+                    resolutionNotes.trim().length < 5 ||
+                    !proofStorageUri
+                  }
+                  className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-45 text-white font-bold text-xs py-2.5 px-5 rounded-lg shadow-sm inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileCheck className="w-4 h-4" />
+                  <span>
+                    {isSubmittingTransition
+                      ? 'Submitting Proof...'
+                      : 'Submit Proof & Await Confirmation'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* INSPECT BEFORE/AFTER PHOTOS & TIMELINE MODAL                              */}
+      {/* ========================================================================= */}
+      {inspectTarget && (
+        <div
+          onClick={() => setInspectTarget(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-[calc(100vw-2rem)] sm:max-w-xl lg:max-w-3xl max-h-[90vh] overflow-y-auto p-6 space-y-5 text-xs"
+          >
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3 gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-bold text-sm text-[#0B1B3D]">
+                    {inspectTarget.ticketId}
+                  </span>
+                  <StatusBadge status={inspectTarget.status} size="sm" />
+                  <SeverityBadge severity={inspectTarget.severity} size="sm" />
+                  <RoleBadge role={inspectTarget.reporterRole} />
+                </div>
+                <h3 className="text-base font-bold text-slate-900 mt-1">
+                  {inspectTarget.title}
+                </h3>
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 mt-1">
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-[#A6192E]" />
+                    {inspectTarget.floorName} / {inspectTarget.locationName}
+                  </span>
+                  {inspectTarget.assetName && (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#0B1B3D]">
+                      <Monitor className="w-3.5 h-3.5 text-[#A6192E]" />
+                      {inspectTarget.assetName}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setInspectTarget(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Complaint Description ({inspectTarget.reporterName} • {inspectTarget.reporterEmail})
+              </div>
+              <p className="text-slate-800 leading-relaxed">{inspectTarget.description}</p>
+            </div>
+
+            <TicketLifecycleStepper status={inspectTarget.status} />
+
+            {/* Before & After Photo Evidence Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Before Photo (Reporter Evidence)
+                </div>
+                {inspectTarget.photoUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={inspectTarget.photoUrl}
+                    alt="Before repair photo"
+                    className="w-full max-h-56 object-cover rounded-lg border border-slate-200"
+                  />
+                ) : (
+                  <div className="h-32 rounded-lg bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-slate-400 italic">
+                    No initial photo uploaded
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  After Photo (Resolution Proof)
+                </div>
+                {inspectTarget.resolutionProofUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={inspectTarget.resolutionProofUrl}
+                    alt="After repair proof"
+                    className="w-full max-h-56 object-cover rounded-lg border border-slate-200"
+                  />
+                ) : (
+                  <div className="h-32 rounded-lg bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-slate-400 italic">
+                    Pending resolution proof upload
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {inspectTarget.resolutionNotes && (
+              <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-1">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                  Resolution Notes
+                </div>
+                <p className="text-slate-800 italic">&ldquo;{inspectTarget.resolutionNotes}&rdquo;</p>
+              </div>
+            )}
+
+            {/* Status History Timeline */}
+            <div className="space-y-3">
+              <div className="font-bold text-[#0B1B3D] uppercase tracking-wider text-[11px] flex items-center justify-between border-b border-slate-100 pb-1.5">
+                <span>Status Audit Timeline</span>
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+              </div>
+
+              {inspectLoading ? (
+                <div className="py-4 text-center text-slate-400">Loading timeline...</div>
+              ) : inspectHistory.length === 0 ? (
+                <div className="py-4 text-center text-slate-400 italic">
+                  Initial status logged at creation.
+                </div>
+              ) : (
+                <div className="relative pl-5 space-y-3 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                  {inspectHistory.map((h) => (
+                    <div key={h.id} className="relative">
+                      <span className="absolute -left-4 top-1 w-2.5 h-2.5 rounded-full bg-[#0B1B3D] ring-4 ring-white" />
+                      <div className="flex items-center justify-between font-bold text-slate-800">
+                        <span>{normalizeTicketStatus(h.newStatus)}</span>
+                        <span className="text-[10px] font-mono text-slate-400">
+                          {new Date(h.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        By {h.changedByName} ({normalizeRole(h.changedByRole)})
+                      </div>
+                      {h.note && (
+                        <p className="text-[11px] text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 mt-1">
+                          {h.note}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+              <Link
+                href={`/tickets/${inspectTarget.ticketId}`}
+                className="inline-flex items-center gap-1.5 text-[#A6192E] font-bold hover:underline"
+              >
+                <span>Open Full Ticket Page</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setInspectTarget(null)}
+                className="btn-outline text-xs"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Footer />
+    </div>
+  );
+}

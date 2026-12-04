@@ -31,6 +31,7 @@ import {
   INITIAL_RESPONSIBLE_TEAMS,
   INITIAL_ROUTING_RULES,
 } from './constants';
+import { normalizeRole, normalizeTicketStatus } from './auth';
 
 const DB_KEYS = {
   PROBLEMS: 'campusfix_prod_problems_v2',
@@ -100,7 +101,7 @@ class DatabaseService {
     // Provision designated MAMCET IT Administrator (Analraj) if not present
     const usersRaw = localStorage.getItem(DB_KEYS.USERS);
     let usersList: User[] = usersRaw ? JSON.parse(usersRaw) : [];
-    if (!usersList.some((u) => u.role === 'IT_ADMIN')) {
+    if (!usersList.some((u) => normalizeRole(u.role) === 'ADMIN')) {
       const adminUser: User = {
         id: 'user-admin-analraj',
         email: DEFAULT_ADMIN_CONFIG.email,
@@ -698,13 +699,15 @@ class DatabaseService {
       CRITICAL: 0,
     };
     const statusMap: Record<TicketStatus, number> = {
+      SUBMITTED: 0,
+      IN_PROGRESS: 0,
+      AWAITING_CONFIRMATION: 0,
+      CONFIRMED: 0,
+      REOPENED: 0,
       REPORTED: 0,
       UNDER_REVIEW: 0,
       ASSIGNED: 0,
-      IN_PROGRESS: 0,
       RESOLVED_BY_STAFF: 0,
-      AWAITING_CONFIRMATION: 0,
-      REOPENED: 0,
       CLOSED: 0,
     };
 
@@ -715,27 +718,29 @@ class DatabaseService {
       locationMap[p.locationName] = (locationMap[p.locationName] || 0) + 1;
       categoryMap[p.categoryName] = (categoryMap[p.categoryName] || 0) + 1;
 
-      if (p.severity === 'CRITICAL' && p.status !== 'CLOSED') {
+      const normStatus = normalizeTicketStatus(p.status);
+
+      if (p.severity === 'CRITICAL' && normStatus !== 'CONFIRMED') {
         criticalIssues++;
       }
 
-      if (p.status !== 'CLOSED') {
+      if (normStatus !== 'CONFIRMED') {
         activeReports++;
       }
 
-      if (p.status === 'REPORTED' || p.status === 'UNDER_REVIEW') {
+      if (normStatus === 'SUBMITTED') {
         pendingReview++;
       }
 
-      if (p.status === 'ASSIGNED' || p.status === 'IN_PROGRESS') {
+      if (normStatus === 'IN_PROGRESS') {
         inProgress++;
       }
 
-      if (p.status === 'AWAITING_CONFIRMATION') {
+      if (normStatus === 'AWAITING_CONFIRMATION') {
         awaitingConfirmation++;
       }
 
-      if (p.status === 'CLOSED') {
+      if (normStatus === 'CONFIRMED') {
         successfullyClosed++;
       }
 

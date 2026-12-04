@@ -1,7 +1,6 @@
 // ==============================================================================
-// CAMPUSFIX AI — COMPACT INSTITUTIONAL HEADER & SLIDE-OUT SIDEBAR DRAWER
+// CAMPUSFIX AI — COMPACT INSTITUTIONAL HEADER & 2-PORTAL NAVIGATION DRAWER
 // M.A.M. College of Engineering & Technology (MAMCET) - Department of IT
-// Clean Production Authentication — No Mock Personas
 // ==============================================================================
 
 'use client';
@@ -24,11 +23,17 @@ import {
   Search,
   Shield,
   User as UserIcon,
-  Wrench,
   X,
 } from 'lucide-react';
 import { INSTITUTION } from '@/lib/constants';
-import { getStoredUser, setStoredUser, getRoleDashboardPath } from '@/lib/auth';
+import {
+  getStoredUser,
+  setStoredUser,
+  getRoleDashboardPath,
+  isAdminRole,
+  normalizeRole,
+} from '@/lib/auth';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { User as UserType } from '@/types';
 
 export const Header: React.FC = () => {
@@ -40,8 +45,38 @@ export const Header: React.FC = () => {
   const [activeHash, setActiveHash] = useState<string>('');
   const [scrollProgress, setScrollProgress] = useState<number>(0);
 
+  const syncUserFromServer = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.user) {
+          const normalizedUser: UserType = {
+            ...data.user,
+            role: normalizeRole(data.user.role),
+          };
+          setCurrentUser(normalizedUser);
+          setStoredUser(normalizedUser);
+          return;
+        }
+      }
+      if (res.status === 401 || res.status === 403) {
+        setCurrentUser(null);
+        setStoredUser(null);
+      }
+    } catch {
+      const cached = getStoredUser();
+      setCurrentUser(cached);
+    }
+  }, []);
+
   useEffect(() => {
-    setCurrentUser(getStoredUser());
+    const cached = getStoredUser();
+    if (cached) {
+      setCurrentUser(cached);
+    }
+    syncUserFromServer();
+
     if (typeof window !== 'undefined') {
       setActiveHash(window.location.hash || '');
     }
@@ -59,9 +94,8 @@ export const Header: React.FC = () => {
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('hashchange', handleHashChange);
     };
-  }, []);
+  }, [pathname, syncUserFromServer]);
 
-  // Close drawer on Escape key and lock background body scroll while open
   useEffect(() => {
     if (!drawerOpen) return;
 
@@ -81,7 +115,6 @@ export const Header: React.FC = () => {
     };
   }, [drawerOpen]);
 
-  // Track active landing section via IntersectionObserver + top-of-page scroll check
   useEffect(() => {
     if (pathname !== '/' || typeof window === 'undefined') return;
 
@@ -123,13 +156,11 @@ export const Header: React.FC = () => {
     };
   }, [pathname]);
 
-  // Close drawer cleanly on route path change
   useEffect(() => {
     setDrawerOpen(false);
     setUserMenuOpen(false);
   }, [pathname]);
 
-  // Track subtle 2px Crimson scroll-progress hairline smoothly
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -167,7 +198,13 @@ export const Header: React.FC = () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } catch {
-      // Ignore network errors on logout
+      // Continue clearing client state
+    }
+    try {
+      const supabase = getSupabaseBrowserClient();
+      await supabase?.auth.signOut();
+    } catch {
+      // Ignore client sign-out error
     }
     setStoredUser(null);
     setCurrentUser(null);
@@ -197,24 +234,12 @@ export const Header: React.FC = () => {
     [pathname, activeHash]
   );
 
-  const canAccessStaff = Boolean(
-    currentUser &&
-      (currentUser.role === 'RESPONSIBLE_STAFF' ||
-        currentUser.role === 'TECHNICIAN' ||
-        currentUser.role === 'IT_ADMIN' ||
-        currentUser.role === 'SUPER_ADMIN')
-  );
-
-  const canAccessAdmin = Boolean(
-    currentUser && (currentUser.role === 'IT_ADMIN' || currentUser.role === 'SUPER_ADMIN')
-  );
+  const isAdmin = Boolean(currentUser && isAdminRole(currentUser.role));
 
   return (
     <>
-      {/* Compact Single-Row Top Utility Bar */}
       <header className="sticky top-0 z-40 h-14 lg:h-16 backdrop-blur-md bg-white/85 border-b border-slate-200/70 shadow-2xs">
         <div className="w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto h-full px-3.5 sm:px-6 lg:px-8 2xl:px-12 flex items-center justify-between gap-2 sm:gap-3 lg:gap-4">
-          {/* Left: Side Navigation Toggle + Compact MAMCET Crest & Brand */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
@@ -261,16 +286,26 @@ export const Header: React.FC = () => {
             </Link>
           </div>
 
-          {/* Right: Compact Report Action + Sign In / Account Trigger */}
+          {/* Role-Dynamic Action Controls */}
           <div className="flex items-center gap-2 sm:gap-3 lg:gap-4 shrink-0">
-            <Link
-              href="/report"
-              className="inline-flex items-center justify-center gap-1.5 bg-[#A6192E] hover:bg-[#831222] text-white text-xs lg:text-sm font-semibold px-3 sm:px-3.5 lg:px-4 py-2 min-h-[40px] rounded-lg shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
-            >
-              <PlusCircle className="w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0" />
-              <span className="lg:hidden">Report</span>
-              <span className="hidden lg:inline">Report a Problem</span>
-            </Link>
+            {isAdmin ? (
+              <Link
+                href="/admin"
+                className="inline-flex items-center justify-center gap-1.5 bg-[#0B1B3D] hover:bg-[#162B57] text-white text-xs lg:text-sm font-semibold px-3 sm:px-3.5 lg:px-4 py-2 min-h-[40px] rounded-lg shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+              >
+                <Shield className="w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0 text-red-300" />
+                <span>Admin Portal</span>
+              </Link>
+            ) : (
+              <Link
+                href="/report"
+                className="inline-flex items-center justify-center gap-1.5 bg-[#A6192E] hover:bg-[#831222] text-white text-xs lg:text-sm font-semibold px-3 sm:px-3.5 lg:px-4 py-2 min-h-[40px] rounded-lg shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+              >
+                <PlusCircle className="w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0" />
+                <span className="lg:hidden">Report</span>
+                <span className="hidden lg:inline">Report a Problem</span>
+              </Link>
+            )}
 
             {currentUser ? (
               <div className="relative shrink-0">
@@ -302,7 +337,7 @@ export const Header: React.FC = () => {
                       </div>
                       <div className="mt-1.5">
                         <span className="inline-block bg-[#0B1B3D] text-white text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase">
-                          {currentUser.role.replace('_', ' ')}
+                          {normalizeRole(currentUser.role)}
                         </span>
                       </div>
                     </div>
@@ -313,9 +348,24 @@ export const Header: React.FC = () => {
                         onClick={() => setUserMenuOpen(false)}
                         className="flex items-center px-3.5 py-2 hover:bg-slate-100 text-slate-800 font-medium transition-colors"
                       >
-                        <LayoutDashboard className="w-4 h-4 mr-2 text-[#0B1B3D] shrink-0" />
-                        <span>Go to Dashboard</span>
+                        {isAdmin ? (
+                          <Shield className="w-4 h-4 mr-2 text-[#A6192E] shrink-0" />
+                        ) : (
+                          <LayoutDashboard className="w-4 h-4 mr-2 text-[#0B1B3D] shrink-0" />
+                        )}
+                        <span>{isAdmin ? 'Admin Portal' : 'My Dashboard'}</span>
                       </Link>
+
+                      {!isAdmin && (
+                        <Link
+                          href="/report"
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center px-3.5 py-2 hover:bg-slate-100 text-slate-800 font-medium transition-colors"
+                        >
+                          <PlusCircle className="w-4 h-4 mr-2 text-[#A6192E] shrink-0" />
+                          <span>Report a Problem</span>
+                        </Link>
+                      )}
 
                       <div className="border-t border-slate-100 mt-1 pt-1">
                         <button
@@ -343,7 +393,6 @@ export const Header: React.FC = () => {
           </div>
         </div>
 
-        {/* Crisp 2px Crimson Scroll-Progress Hairline */}
         <div
           aria-hidden="true"
           className="absolute bottom-0 inset-x-0 h-[2px] bg-transparent pointer-events-none"
@@ -355,7 +404,6 @@ export const Header: React.FC = () => {
         </div>
       </header>
 
-      {/* Frosted Backdrop Overlay */}
       <div
         onClick={() => setDrawerOpen(false)}
         aria-hidden="true"
@@ -364,7 +412,6 @@ export const Header: React.FC = () => {
         }`}
       />
 
-      {/* Smooth Slide-Out Left Navigation Sidebar Drawer */}
       <aside
         aria-label="Primary Sidebar Navigation"
         aria-hidden={!drawerOpen}
@@ -372,7 +419,6 @@ export const Header: React.FC = () => {
           drawerOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
         }`}
       >
-        {/* Drawer Institutional Crest Header */}
         <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
           <Link
             href="/"
@@ -411,9 +457,7 @@ export const Header: React.FC = () => {
           </button>
         </div>
 
-        {/* Scrollable Navigation Sections */}
         <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-5">
-          {/* Primary Campus Navigation */}
           <div>
             <div className="px-3 mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
               Navigation
@@ -444,74 +488,60 @@ export const Header: React.FC = () => {
             </div>
           </div>
 
-          {/* Role-Gated Portal Routes */}
+          {/* Clean 2-Portal Role Navigation */}
           <div>
             <div className="px-3 mb-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
-              Portal Access
+              {isAdmin ? 'Admin Portal' : 'Reporter Portal'}
             </div>
             <div className="space-y-1">
-              <Link
-                href="/report"
-                onClick={() => setDrawerOpen(false)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
-                  pathname.startsWith('/report')
-                    ? 'bg-[#A6192E] text-white shadow-sm'
-                    : 'bg-white/5 text-red-200 hover:bg-[#A6192E]/85 hover:text-white border border-white/10'
-                }`}
-              >
-                <PlusCircle className="w-4 h-4 shrink-0" />
-                <span className="truncate whitespace-nowrap">Report a Problem</span>
-              </Link>
-
-              {currentUser && (
+              {currentUser && isAdmin ? (
                 <Link
-                  href="/dashboard"
+                  href="/admin"
                   onClick={() => setDrawerOpen(false)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
-                    pathname === '/dashboard'
-                      ? 'bg-[#A6192E] text-white shadow-sm'
-                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <LayoutDashboard className="w-4 h-4 shrink-0 text-slate-300" />
-                  <span className="truncate whitespace-nowrap">My Reports &amp; Dashboard</span>
-                </Link>
-              )}
-
-              {canAccessStaff && (
-                <Link
-                  href="/dashboard/staff"
-                  onClick={() => setDrawerOpen(false)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
-                    pathname.startsWith('/dashboard/staff')
-                      ? 'bg-[#A6192E] text-white shadow-sm'
-                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <Wrench className="w-4 h-4 shrink-0 text-slate-300" />
-                  <span className="truncate whitespace-nowrap">Staff Workspace</span>
-                </Link>
-              )}
-
-              {canAccessAdmin && (
-                <Link
-                  href="/dashboard/admin"
-                  onClick={() => setDrawerOpen(false)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
-                    pathname.startsWith('/dashboard/admin')
+                    pathname.startsWith('/admin')
                       ? 'bg-[#A6192E] text-white shadow-sm'
                       : 'text-slate-200 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <Shield className="w-4 h-4 shrink-0 text-slate-300" />
-                  <span className="truncate whitespace-nowrap">Admin Control Center</span>
+                  <span className="truncate whitespace-nowrap">Admin Portal</span>
                 </Link>
+              ) : (
+                <>
+                  {currentUser && (
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setDrawerOpen(false)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                        pathname === '/dashboard'
+                          ? 'bg-[#A6192E] text-white shadow-sm'
+                          : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      <LayoutDashboard className="w-4 h-4 shrink-0 text-slate-300" />
+                      <span className="truncate whitespace-nowrap">My Dashboard</span>
+                    </Link>
+                  )}
+
+                  <Link
+                    href="/report"
+                    onClick={() => setDrawerOpen(false)}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                      pathname.startsWith('/report')
+                        ? 'bg-[#A6192E] text-white shadow-sm'
+                        : 'bg-white/5 text-red-200 hover:bg-[#A6192E]/85 hover:text-white border border-white/10'
+                    }`}
+                  >
+                    <PlusCircle className="w-4 h-4 shrink-0" />
+                    <span className="truncate whitespace-nowrap">Report a Problem</span>
+                  </Link>
+                </>
               )}
             </div>
           </div>
         </nav>
 
-        {/* Drawer Account Footer */}
         <div className="p-3.5 border-t border-white/10 bg-[#071228]/80 shrink-0 space-y-2.5">
           {currentUser ? (
             <>
@@ -523,7 +553,7 @@ export const Header: React.FC = () => {
                   <div className="text-xs font-bold text-white truncate">{currentUser.fullName}</div>
                   <div className="text-[10px] text-slate-300 font-mono truncate">{currentUser.email}</div>
                   <span className="inline-block mt-0.5 text-[9px] font-bold uppercase tracking-wider text-red-200">
-                    {currentUser.role.replace('_', ' ')}
+                    {normalizeRole(currentUser.role)}
                   </span>
                 </div>
               </div>

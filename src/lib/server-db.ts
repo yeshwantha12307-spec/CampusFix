@@ -31,6 +31,11 @@ import {
   INITIAL_RESPONSIBLE_TEAMS,
   INITIAL_ROUTING_RULES,
 } from './constants';
+import {
+  isConfiguredAdminEmail,
+  normalizeRole,
+  normalizeTicketStatus,
+} from './auth';
 
 interface ServerDataStore {
   problems: ProblemTicket[];
@@ -132,29 +137,19 @@ class ServerDatabaseService {
     const store = this.getStore();
     const cleanEmail = data.email.toLowerCase().trim();
 
-    // Check if user already exists
-    const existing = store.users.find((u) => u.email === cleanEmail);
-    if (existing) return existing;
-
-    // Strict Admin Protection:
-    // Only the configured ADMIN_EMAIL can ever be granted IT_ADMIN role.
-    const adminEmail = (
-      process.env.ADMIN_EMAIL ||
-      process.env.NEXT_PUBLIC_ADMIN_EMAIL ||
-      DEFAULT_ADMIN_CONFIG.email
-    )
-      .toLowerCase()
-      .trim();
+    const existing = store.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (existing) {
+      return {
+        ...existing,
+        role: normalizeRole(existing.role),
+      };
+    }
 
     let assignedRole: UserRole = 'STUDENT';
-    if (cleanEmail === adminEmail) {
-      assignedRole = 'IT_ADMIN';
-    } else if (data.role === 'FACULTY') {
-      assignedRole = 'FACULTY';
-    } else if (data.role === 'TECHNICIAN' || data.role === 'RESPONSIBLE_STAFF') {
-      assignedRole = data.role;
-    } else {
-      assignedRole = 'STUDENT';
+    if (isConfiguredAdminEmail(cleanEmail)) {
+      assignedRole = 'ADMIN';
+    } else if (data.role) {
+      assignedRole = normalizeRole(data.role);
     }
 
     const newUser: User = {
@@ -181,6 +176,27 @@ class ServerDatabaseService {
     });
 
     return newUser;
+  }
+
+  public upsertUser(userData: User): User {
+    const store = this.getStore();
+    const cleanEmail = userData.email.toLowerCase().trim();
+    const normalizedUser: User = {
+      ...userData,
+      email: cleanEmail,
+      role: normalizeRole(userData.role),
+    };
+
+    const existingIdx = store.users.findIndex(
+      (u) => u.id === normalizedUser.id || u.email.toLowerCase() === cleanEmail
+    );
+    if (existingIdx !== -1) {
+      store.users[existingIdx] = normalizedUser;
+    } else {
+      store.users.push(normalizedUser);
+    }
+
+    return normalizedUser;
   }
 
   public setVerificationCode(email: string, code: string): void {
@@ -232,15 +248,8 @@ class ServerDatabaseService {
     responsibleTeamId?: string;
   }): ProblemTicket[] {
     const all = this.getProblems();
-    if (user.role === 'IT_ADMIN' || user.role === 'SUPER_ADMIN') {
+    if (normalizeRole(user.role) === 'ADMIN') {
       return all;
-    }
-    if (user.role === 'RESPONSIBLE_STAFF' || user.role === 'TECHNICIAN') {
-      return all.filter(
-        (t) =>
-          t.assignedStaffId === user.id ||
-          (user.responsibleTeamId && t.responsibleTeamId === user.responsibleTeamId)
-      );
     }
     // Student or Faculty: strictly isolated to own reports
     return all.filter(
@@ -290,8 +299,8 @@ class ServerDatabaseService {
       reporterId: author.id,
       reporterEmail: author.email.toLowerCase().trim(),
       reporterName: author.fullName,
-      reporterRole: author.role,
-      status: 'REPORTED',
+      reporterRole: normalizeRole(author.role),
+      status: 'SUBMITTED',
       resolutionStatus: 'UNRESOLVED',
       reporterConfirmation: 'NOT_APPLICABLE',
       reopenedCount: 0,
@@ -305,10 +314,10 @@ class ServerDatabaseService {
       problemId: id,
       ticketId,
       previousStatus: null,
-      newStatus: 'REPORTED',
+      newStatus: 'SUBMITTED',
       changedByUserId: author.id,
       changedByName: author.fullName,
-      changedByRole: author.role,
+      changedByRole: normalizeRole(author.role),
       note: 'Problem reported through MAMCET CampusFix official portal.',
     });
 
@@ -465,8 +474,8 @@ class ServerDatabaseService {
     if (isSatisfied) {
       const updated: ProblemTicket = {
         ...current,
-        status: 'CLOSED',
-        resolutionStatus: 'RESOLVED',
+        status: 'CONFIRMED',
+        resolutionStatus: 'CONFIRMED_RESOLVED',
         reporterConfirmation: 'CONFIRMED',
         confirmedAt: now,
         confirmationFeedback: feedback || "Reporter verified: I'm satisfied.",
@@ -479,11 +488,11 @@ class ServerDatabaseService {
         problemId: current.id,
         ticketId: current.ticketId,
         previousStatus: current.status,
-        newStatus: 'CLOSED',
+        newStatus: 'CONFIRMED',
         changedByUserId: reporter.id,
         changedByName: reporter.fullName,
-        changedByRole: reporter.role,
-        note: `Reporter confirmed satisfaction: "${feedback || 'Satisfied'}". Ticket officially closed.`,
+        changedByRole: normalizeRole(reporter.role),
+        note: `Reporter confirmed satisfaction: "${feedback || 'Satisfied'}". Ticket verified and closed.`,
       });
 
       this.addAuditLog({
@@ -492,7 +501,7 @@ class ServerDatabaseService {
         action: 'REPORTER_CONFIRMED_SATISFACTION',
         resourceType: 'PROBLEM',
         resourceId: current.ticketId,
-        details: { feedback, confirmedStatus: 'CLOSED' },
+        details: { feedback, confirmedStatus: 'CONFIRMED' },
       });
 
       return { success: true, ticket: updated };
@@ -500,8 +509,8 @@ class ServerDatabaseService {
       const updated: ProblemTicket = {
         ...current,
         status: 'REOPENED',
-        resolutionStatus: 'IN_PROGRESS',
-        reporterConfirmation: 'REJECTED',
+        resolutionStatus: 'UNRESOLVED',
+        reporterConfirmation: 'REOPENED',
         confirmationFeedback: feedback || 'Reporter marked: Still not resolved.',
         reopenedCount: (current.reopenedCount || 0) + 1,
         updatedAt: now,
@@ -702,15 +711,15 @@ class ServerDatabaseService {
     const store = this.getStore();
     const problems = store.problems;
     const total = problems.length;
-    const resolved = problems.filter((p) => p.status === 'CLOSED').length;
+    const resolved = problems.filter((p) => normalizeTicketStatus(p.status) === 'CONFIRMED').length;
     const inProgress = problems.filter(
-      (p) => p.status === 'IN_PROGRESS' || p.status === 'ASSIGNED'
+      (p) => normalizeTicketStatus(p.status) === 'IN_PROGRESS' || normalizeTicketStatus(p.status) === 'REOPENED'
     ).length;
     const critical = problems.filter(
-      (p) => p.severity === 'CRITICAL' && p.status !== 'CLOSED'
+      (p) => p.severity === 'CRITICAL' && normalizeTicketStatus(p.status) !== 'CONFIRMED'
     ).length;
     const awaitingConfirmation = problems.filter(
-      (p) => p.status === 'AWAITING_CONFIRMATION'
+      (p) => normalizeTicketStatus(p.status) === 'AWAITING_CONFIRMATION'
     ).length;
 
     const reporterConfirmationRate = total > 0 ? Math.round((resolved / total) * 100) : 100;
@@ -718,7 +727,7 @@ class ServerDatabaseService {
     return {
       totalReports: total,
       activeReports: total - resolved,
-      pendingReview: problems.filter((p) => p.status === 'REPORTED' || p.status === 'UNDER_REVIEW').length,
+      pendingReview: problems.filter((p) => normalizeTicketStatus(p.status) === 'SUBMITTED').length,
       inProgress,
       awaitingConfirmation,
       successfullyClosed: resolved,

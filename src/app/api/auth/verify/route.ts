@@ -1,16 +1,17 @@
 // ==============================================================================
 // CAMPUSFIX AI — SERVER-SIDE OTP VERIFICATION & ACCOUNT ACTIVATION API
-// Activates account and issues authenticated session cookie
+// Activates verified @mamcet.com account and issues authenticated session cookie
 // ==============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
 import { serverDb } from '@/lib/server-db';
 import { createSessionToken, getSessionCookieOptions } from '@/lib/session';
+import { normalizeRole, validateMamcetDomain } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { email, code } = body;
+    const { email, code } = body as { email?: string; code?: string };
 
     if (!email || !code) {
       return NextResponse.json(
@@ -19,19 +20,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const domainCheck = validateMamcetDomain(email);
+    if (!domainCheck.isValid) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: domainCheck.error || 'Only @mamcet.com emails can be verified.',
+        },
+        { status: 403 }
+      );
+    }
+
     const cleanEmail = email.toLowerCase().trim();
     const verification = serverDb.verifyEmailWithCode(cleanEmail, code);
 
     if (!verification.success || !verification.user) {
       return NextResponse.json(
-        { success: false, error: verification.error || 'Verification code is invalid or has expired.' },
+        {
+          success: false,
+          error:
+            verification.error || 'Verification code is invalid or has expired.',
+        },
         { status: 400 }
       );
     }
 
-    const user = verification.user;
+    const user = {
+      ...verification.user,
+      role: normalizeRole(verification.user.role),
+    };
 
-    // Issue cryptographic session token
     const sessionToken = await createSessionToken(user);
     const cookieOptions = getSessionCookieOptions();
 
@@ -52,9 +70,12 @@ export async function POST(req: NextRequest) {
     });
 
     return response;
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { success: false, error: 'Verification service encountered an unexpected error.' },
+      {
+        success: false,
+        error: 'Verification service encountered an unexpected error.',
+      },
       { status: 500 }
     );
   }
