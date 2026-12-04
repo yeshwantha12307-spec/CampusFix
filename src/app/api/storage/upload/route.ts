@@ -1,15 +1,25 @@
 // ==============================================================================
 // CAMPUSFIX AI — SECURE FILE UPLOAD & SUPABASE STORAGE API
-// Enforces JPEG/PNG/WebP + binary magic bytes + 5MB cap + Supabase private bucket
+// Enforces JPEG/PNG/WebP + binary magic bytes + 5MB cap + strict Supabase path:
+//   {collegeId}/{problemId}/{before|after}/{timestamp}-{sanitizedFileName}
 // ==============================================================================
 
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveServerAuthContext } from '@/lib/auth-server';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
-import { STORAGE_BUCKET } from '@/lib/supabase/service';
+import {
+  resolveProblemCollegeId,
+  STORAGE_BUCKET,
+} from '@/lib/supabase/service';
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value?: string | null): value is string {
+  return Boolean(value && UUID_REGEX.test(value.trim()));
+}
 
 function validateMagicBytes(
   buffer: Uint8Array
@@ -49,6 +59,31 @@ function validateMagicBytes(
   return { isValid: false, extension: '' };
 }
 
+function sanitizeFileName(rawName: string | undefined, fallbackExt: string): string {
+  const leaf = (rawName || '').split(/[/\\]/).pop() || '';
+  const cleaned = leaf
+    .replace(/\.\./g, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^[._]+|[._]+$/g, '');
+
+  if (!cleaned) {
+    return `evidence.${fallbackExt}`;
+  }
+
+  const extSuffix = `.${fallbackExt}`;
+  if (
+    cleaned.toLowerCase().endsWith('.jpg') ||
+    cleaned.toLowerCase().endsWith('.jpeg') ||
+    cleaned.toLowerCase().endsWith('.png') ||
+    cleaned.toLowerCase().endsWith('.webp')
+  ) {
+    return cleaned.slice(0, 96);
+  }
+
+  return `${cleaned.slice(0, 88)}${extSuffix}`;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const authCtx = await resolveServerAuthContext(req);
@@ -65,6 +100,16 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const file = formData.get('file');
+    const rawProblemId = String(formData.get('problemId') || '').trim();
+    const rawCollegeId = String(formData.get('collegeId') || '').trim();
+    const rawEvidenceType = String(formData.get('evidenceType') || '')
+      .trim()
+      .toLowerCase();
+
+    const evidenceType: 'before' | 'after' =
+      rawEvidenceType === 'after' || rawEvidenceType === 'resolution'
+        ? 'after'
+        : 'before';
 
     if (!file || !(file instanceof Blob)) {
       return NextResponse.json(
@@ -110,12 +155,45 @@ export async function POST(req: NextRequest) {
     }
 
     const fileId = crypto.randomUUID();
-    const storagePath = `evidence/${authCtx.user.id}/${fileId}.${magicCheck.extension}`;
+    const hasRealProblemUuid = isUuid(rawProblemId);
+    const resolvedProblemId = hasRealProblemUuid ? rawProblemId : fileId;
+    const resolvedCollegeId = isUuid(rawCollegeId)
+      ? rawCollegeId
+      : await resolveProblemCollegeId(
+          authCtx.supabase,
+          hasRealProblemUuid ? resolvedProblemId : undefined,
+          authCtx.user.id
+        );
+
+    const timestamp = Date.now();
+    const originalFileName =
+      file instanceof File ? file.name : `evidence.${magicCheck.extension}`;
+    const safeName = sanitizeFileName(originalFileName, magicCheck.extension);
+    const storedLeafName = `${timestamp}-${safeName}`;
+
+    // Canonical Supabase Storage object structure:
+    // {collegeId}/{problemId}/{before|after}/{timestamp}-{sanitizedFileName}
+    const storagePath = `${resolvedCollegeId}/${resolvedProblemId}/${evidenceType}/${storedLeafName}`;
+
     const base64Data = Buffer.from(arrayBuffer).toString('base64');
     const dataUrl = `data:${file.type};base64,${base64Data}`;
 
-    if (authCtx.isSupabaseSession && authCtx.supabase) {
-      const storageClient = createSupabaseServiceClient() || authCtx.supabase;
+    const serviceClient = createSupabaseServiceClient();
+    const userClient = authCtx.isSupabaseSession ? authCtx.supabase : null;
+
+    // Prefer user session when uploading for an existing complaint so storage.objects.owner_id
+    // matches auth.uid(), then fall back cleanly to service-role client (and vice versa).
+    const storageClients = hasRealProblemUuid
+      ? [userClient, serviceClient].filter(
+          (c): c is NonNullable<typeof c> => Boolean(c)
+        )
+      : [serviceClient, userClient].filter(
+          (c): c is NonNullable<typeof c> => Boolean(c)
+        );
+
+    let lastUploadError: string | null = null;
+
+    for (const storageClient of storageClients) {
       const { error: uploadError } = await storageClient.storage
         .from(STORAGE_BUCKET)
         .upload(storagePath, uint8Array, {
@@ -124,38 +202,64 @@ export async function POST(req: NextRequest) {
         });
 
       if (!uploadError) {
-        const { data: signedData } = await storageClient.storage
+        const signerClient = serviceClient || storageClient;
+        const { data: signedData } = await signerClient.storage
           .from(STORAGE_BUCKET)
           .createSignedUrl(storagePath, 3600);
 
         return NextResponse.json({
           success: true,
           fileId,
+          collegeId: resolvedCollegeId,
+          problemId: resolvedProblemId,
+          evidenceType,
+          fileName: storedLeafName,
           path: storagePath,
+          storagePath,
           storageUri: `storage://${STORAGE_BUCKET}/${storagePath}`,
           previewUrl: signedData?.signedUrl || dataUrl,
-          url: `storage://${STORAGE_BUCKET}/${storagePath}`,
+          url: storagePath,
           sizeBytes: file.size,
           mimeType: file.type,
           message: 'Attachment uploaded securely to Supabase Storage.',
         });
       }
+
+      lastUploadError = uploadError.message;
+      console.warn(
+        '[api/storage/upload] Bucket upload attempt failed, trying fallback:',
+        uploadError.message
+      );
     }
 
+    // Graceful fallback when Supabase Storage credentials/policies block upload
     return NextResponse.json({
       success: true,
       fileId,
-      path: `/attachments/${authCtx.user.id}/${fileId}.${magicCheck.extension}`,
+      collegeId: resolvedCollegeId,
+      problemId: resolvedProblemId,
+      evidenceType,
+      fileName: storedLeafName,
+      path: storagePath,
+      storagePath,
       storageUri: dataUrl,
       previewUrl: dataUrl,
       url: dataUrl,
+      storageFallback: true,
+      warning: lastUploadError || undefined,
       sizeBytes: file.size,
       mimeType: file.type,
-      message: 'Attachment uploaded and validated securely.',
+      message: 'Attachment validated and encoded cleanly (inline fallback).',
     });
-  } catch {
+  } catch (err) {
     return NextResponse.json(
-      { success: false, error: 'Failed to process file upload.' },
+      {
+        success: false,
+        error:
+          err instanceof Error
+            ? `Failed to process file upload: ${err.message}`
+            : 'Failed to process file upload.',
+      },
       { status: 500 }
     );
   }

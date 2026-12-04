@@ -180,6 +180,10 @@ export default function AdminPortalPage() {
     try {
       const formData = new FormData();
       formData.append('file', file);
+      if (resolveTarget?.id) {
+        formData.append('problemId', resolveTarget.id);
+      }
+      formData.append('evidenceType', 'after');
       const res = await fetch('/api/storage/upload', {
         method: 'POST',
         body: formData,
@@ -193,7 +197,7 @@ export default function AdminPortalPage() {
         return;
       }
 
-      setProofStorageUri(data.storageUri || data.url);
+      setProofStorageUri(data.storageUri || data.path || data.url);
       setProofPreviewUrl(data.previewUrl || data.url);
     } catch {
       setNotice({

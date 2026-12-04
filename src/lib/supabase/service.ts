@@ -69,18 +69,195 @@ export function parseStorageUri(
   };
 }
 
+export function extractStorageObjectPath(rawUrl?: string | null): string | null {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  const parsed = parseStorageUri(trimmed);
+  if (parsed) {
+    return parsed.path.replace(/^\/+/, '');
+  }
+
+  if (
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('/')
+  ) {
+    return null;
+  }
+
+  return trimmed.replace(/^\/+/, '');
+}
+
+function inferMimeTypeFromPath(filePath: string): 'image/jpeg' | 'image/png' | 'image/webp' {
+  const lower = filePath.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
+}
+
+function sanitizeLeafName(rawName: string): string {
+  const leaf = rawName.split(/[/\\]/).pop() || 'evidence.jpg';
+  const cleaned = leaf
+    .replace(/\.\./g, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^[._]+|[._]+$/g, '');
+  return cleaned || 'evidence.jpg';
+}
+
+export async function resolveProblemCollegeId(
+  supabase: SupabaseClient | null,
+  problemId?: string | null,
+  userId?: string | null
+): Promise<string> {
+  const client = createSupabaseServiceClient() || supabase;
+  if (!client) return 'col-mamcet';
+
+  try {
+    if (isUuid(problemId)) {
+      const { data: probRow } = await client
+        .from('problems')
+        .select('location_id, reporter_id')
+        .eq('id', problemId)
+        .maybeSingle();
+
+      if (probRow?.location_id) {
+        const { data: locRow } = await client
+          .from('locations')
+          .select('floor_id')
+          .eq('id', String(probRow.location_id))
+          .maybeSingle();
+
+        if (locRow?.floor_id) {
+          const { data: floorRow } = await client
+            .from('floors')
+            .select('building_id')
+            .eq('id', String(locRow.floor_id))
+            .maybeSingle();
+
+          if (floorRow?.building_id) {
+            const { data: bldgRow } = await client
+              .from('buildings')
+              .select('college_id')
+              .eq('id', String(floorRow.building_id))
+              .maybeSingle();
+
+            if (bldgRow?.college_id && isUuid(String(bldgRow.college_id))) {
+              return String(bldgRow.college_id);
+            }
+          }
+        }
+      }
+    }
+
+    if (isUuid(userId)) {
+      const { data: userRow } = await client
+        .from('users')
+        .select('college_id')
+        .eq('id', userId)
+        .maybeSingle();
+      if (userRow?.college_id && isUuid(String(userRow.college_id))) {
+        return String(userRow.college_id);
+      }
+    }
+
+    const { data: colleges } = await client
+      .from('colleges')
+      .select('id, short_code')
+      .limit(5);
+    const list = (colleges || []) as Array<{ id: string; short_code?: string }>;
+    const mamcet =
+      list.find((c) => (c.short_code || '').toUpperCase() === 'MAMCET') || list[0];
+    if (mamcet?.id && isUuid(mamcet.id)) {
+      return mamcet.id;
+    }
+  } catch (err) {
+    console.warn(
+      '[resolveProblemCollegeId] fallback used:',
+      err instanceof Error ? err.message : err
+    );
+  }
+
+  return 'col-mamcet';
+}
+
+async function ensureCanonicalComplaintEvidencePath(
+  userClient: SupabaseClient,
+  problemId: string,
+  evidenceType: 'before' | 'after',
+  rawUrl: string,
+  userId?: string
+): Promise<{ objectPath: string | null; persistedValue: string }> {
+  const objectPath = extractStorageObjectPath(rawUrl);
+  if (!objectPath) {
+    return { objectPath: null, persistedValue: rawUrl };
+  }
+
+  const collegeId = await resolveProblemCollegeId(userClient, problemId, userId);
+  const expectedPrefix = `${collegeId}/${problemId}/${evidenceType}/`;
+  const parts = objectPath.split('/').filter(Boolean);
+
+  if (
+    objectPath.startsWith(expectedPrefix) &&
+    parts.length === 4 &&
+    !objectPath.includes('..')
+  ) {
+    return { objectPath, persistedValue: objectPath };
+  }
+
+  const leafName = sanitizeLeafName(parts[parts.length - 1] || 'evidence.jpg');
+  const prefixedLeaf = /^\d+-/.test(leafName)
+    ? leafName
+    : `${Date.now()}-${leafName}`;
+  const targetPath = `${expectedPrefix}${prefixedLeaf}`;
+
+  const storageClients = [createSupabaseServiceClient(), userClient].filter(
+    (c): c is NonNullable<typeof c> => Boolean(c)
+  );
+
+  for (const client of storageClients) {
+    const { error: copyErr } = await client.storage
+      .from(STORAGE_BUCKET)
+      .copy(objectPath, targetPath);
+
+    if (!copyErr) {
+      return { objectPath: targetPath, persistedValue: targetPath };
+    }
+  }
+
+  // If copy failed (e.g. RLS prevented copy across paths), return existing objectPath cleanly
+  return { objectPath, persistedValue: rawUrl };
+}
+
 export async function resolveEvidenceUrl(
   supabase: SupabaseClient,
   rawUrl?: string | null
 ): Promise<string | undefined> {
   if (!rawUrl) return undefined;
-  const parsed = parseStorageUri(rawUrl);
-  if (!parsed) return rawUrl;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return undefined;
+
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('/')
+  ) {
+    return trimmed;
+  }
+
+  const parsed = parseStorageUri(trimmed);
+  const bucket = parsed ? parsed.bucket : STORAGE_BUCKET;
+  const path = parsed ? parsed.path : trimmed.replace(/^\/+/, '');
+  if (!path) return undefined;
 
   const client = createSupabaseServiceClient() || supabase;
   const { data, error } = await client.storage
-    .from(parsed.bucket)
-    .createSignedUrl(parsed.path, 3600);
+    .from(bucket)
+    .createSignedUrl(path, 3600);
 
   if (error || !data?.signedUrl) {
     return undefined;
@@ -786,25 +963,41 @@ export async function createSupabaseProblem(
   if (!rpcError && rpcProblem) {
     createdRow = rpcProblem as Record<string, unknown>;
 
-    // Store photo if provided
+    // Store photo cleanly using {collegeId}/{problemId}/before/{timestamp}-{file}
     if (input.photoUrl && createdRow.id) {
-      const storageParsed = parseStorageUri(input.photoUrl);
-      if (storageParsed) {
-        await supabase.rpc('register_problem_attachment', {
-          p_problem_id: String(createdRow.id),
-          p_attachment_type: 'COMPLAINT_PHOTO',
-          p_file_name: storageParsed.path.split('/').pop() || 'complaint-photo.jpg',
-          p_file_path: storageParsed.path,
-          p_mime_type: 'image/jpeg',
+      const problemUuid = String(createdRow.id);
+      const { objectPath, persistedValue } =
+        await ensureCanonicalComplaintEvidencePath(
+          supabase,
+          problemUuid,
+          'before',
+          input.photoUrl,
+          profile.id
+        );
+
+      if (objectPath) {
+        const { error: attErr } = await supabase.rpc('register_problem_attachment', {
+          p_problem_id: problemUuid,
+          p_attachment_type: 'BEFORE',
+          p_file_name: objectPath.split('/').pop() || 'complaint-photo.jpg',
+          p_file_path: objectPath,
+          p_mime_type: inferMimeTypeFromPath(objectPath),
           p_file_size_bytes: 102400,
         });
+        if (attErr) {
+          console.warn(
+            '[createSupabaseProblem] register_problem_attachment warning:',
+            attErr.message
+          );
+        }
       }
-      if (serviceClient) {
-        await serviceClient
-          .from('problems')
-          .update({ photo_url: input.photoUrl })
-          .eq('id', String(createdRow.id));
-      }
+
+      const updater = serviceClient || supabase;
+      await updater
+        .from('problems')
+        .update({ photo_url: objectPath || persistedValue })
+        .eq('id', problemUuid);
+      createdRow.photo_url = objectPath || persistedValue;
     }
   } else if (isRpcMissingError(rpcError)) {
     // 2. Clean direct insert fallback when RPC isn't present
@@ -986,22 +1179,94 @@ export async function transitionSupabaseProblem(
       throw new Error('After-work evidence photo is required before marking resolved.');
     }
 
-    const { data: rpcUpdated, error: rpcError } = await supabase.rpc(
-      'staff_transition_problem',
-      {
-        p_problem_id: ticket.id,
-        p_new_status: 'AWAITING_CONFIRMATION',
-        p_note: `Admin ${actor.fullName} uploaded resolution proof and marked resolved.`,
-        p_resolution_notes: notes,
-        p_resolution_proof_url: proofUrl,
+    const { objectPath: canonicalProofPath, persistedValue } =
+      await ensureCanonicalComplaintEvidencePath(
+        supabase,
+        ticket.id,
+        'after',
+        proofUrl,
+        actor.id
+      );
+
+    let updatedRow: Record<string, unknown> | null = null;
+    let rpcError: { code?: string; message?: string } | null = null;
+
+    if (canonicalProofPath) {
+      // Read live raw status so we step cleanly through staff_transition_problem state machine
+      const { data: liveRow } = await client
+        .from('problems')
+        .select('status')
+        .eq('id', ticket.id)
+        .maybeSingle();
+
+      const rawPrev = String(liveRow?.status || ticket.status).toUpperCase();
+      const transitionChain: Array<{
+        status: string;
+        note: string;
+        includeProof: boolean;
+      }> = [];
+
+      if (
+        rawPrev === 'REPORTED' ||
+        rawPrev === 'SUBMITTED' ||
+        rawPrev === 'ASSIGNED' ||
+        rawPrev === 'REOPENED'
+      ) {
+        transitionChain.push({
+          status: 'ACCEPTED',
+          note: `Accepted for resolution by Admin (${actor.fullName}).`,
+          includeProof: false,
+        });
       }
-    );
+      if (
+        rawPrev === 'REPORTED' ||
+        rawPrev === 'SUBMITTED' ||
+        rawPrev === 'ASSIGNED' ||
+        rawPrev === 'REOPENED' ||
+        rawPrev === 'ACCEPTED'
+      ) {
+        transitionChain.push({
+          status: 'IN_PROGRESS',
+          note: `Work in progress by Admin (${actor.fullName}).`,
+          includeProof: false,
+        });
+      }
+      if (rawPrev !== 'RESOLVED_BY_STAFF' && rawPrev !== 'AWAITING_CONFIRMATION') {
+        transitionChain.push({
+          status: 'RESOLVED_BY_STAFF',
+          note: `Repair completed by Admin (${actor.fullName}).`,
+          includeProof: true,
+        });
+      }
+      transitionChain.push({
+        status: 'AWAITING_CONFIRMATION',
+        note: `Admin ${actor.fullName} uploaded resolution proof and marked resolved.`,
+        includeProof: true,
+      });
 
-    let updatedRow: Record<string, unknown> | null =
-      !rpcError && rpcUpdated ? (rpcUpdated as Record<string, unknown>) : null;
+      for (const step of transitionChain) {
+        const { data: stepData, error: stepErr } = await supabase.rpc(
+          'staff_transition_problem',
+          {
+            p_problem_id: ticket.id,
+            p_new_status: step.status,
+            p_note: step.note,
+            p_resolution_notes: step.includeProof ? notes : null,
+            p_resolution_proof_url: step.includeProof ? canonicalProofPath : null,
+          }
+        );
 
-    if (rpcError) {
-      if (!isRpcMissingError(rpcError) && !createSupabaseServiceClient()) {
+        if (stepErr) {
+          rpcError = stepErr;
+          updatedRow = null;
+          break;
+        }
+        updatedRow = (stepData as Record<string, unknown>) || updatedRow;
+      }
+    }
+
+    if (rpcError || !canonicalProofPath) {
+      if (rpcError && !isRpcMissingError(rpcError) && !createSupabaseServiceClient()) {
         throw new Error(rpcError.message);
       }
       const now = new Date().toISOString();
@@ -1012,7 +1277,7 @@ export async function transitionSupabaseProblem(
           resolution_status: 'RESOLVED_PENDING_CONFIRMATION',
           reporter_confirmation: 'PENDING',
           resolution_notes: notes,
-          resolution_proof_url: proofUrl,
+          resolution_proof_url: canonicalProofPath || persistedValue,
           resolved_at: now,
           resolved_by_staff_name: actor.fullName,
           assigned_staff_id: ticket.assignedStaffId || actor.id,
@@ -1038,17 +1303,20 @@ export async function transitionSupabaseProblem(
       });
     }
 
-    if (updatedRow) {
-      const storageParsed = parseStorageUri(proofUrl);
-      if (storageParsed) {
-        await supabase.rpc('register_problem_attachment', {
-          p_problem_id: ticket.id,
-          p_attachment_type: 'RESOLUTION_PROOF',
-          p_file_name: storageParsed.path.split('/').pop() || 'resolution-proof.jpg',
-          p_file_path: storageParsed.path,
-          p_mime_type: 'image/jpeg',
-          p_file_size_bytes: 102400,
-        });
+    if (updatedRow && canonicalProofPath) {
+      const { error: attErr } = await supabase.rpc('register_problem_attachment', {
+        p_problem_id: ticket.id,
+        p_attachment_type: 'AFTER',
+        p_file_name: canonicalProofPath.split('/').pop() || 'resolution-proof.jpg',
+        p_file_path: canonicalProofPath,
+        p_mime_type: inferMimeTypeFromPath(canonicalProofPath),
+        p_file_size_bytes: 102400,
+      });
+      if (attErr) {
+        console.warn(
+          '[transitionSupabaseProblem] register_problem_attachment warning:',
+          attErr.message
+        );
       }
     }
 
@@ -1056,20 +1324,47 @@ export async function transitionSupabaseProblem(
     return mapped[0];
   }
 
-  // START_WORK -> IN_PROGRESS
-  const { data: rpcUpdated, error: rpcError } = await supabase.rpc(
-    'staff_transition_problem',
-    {
-      p_problem_id: ticket.id,
-      p_new_status: 'IN_PROGRESS',
-      p_note: `Marked IN_PROGRESS by Admin (${actor.fullName}).`,
-      p_resolution_notes: null,
-      p_resolution_proof_url: null,
-    }
-  );
+  // START_WORK -> IN_PROGRESS (step ACCEPTED first when needed by SQL state machine)
+  const { data: liveRow } = await client
+    .from('problems')
+    .select('status')
+    .eq('id', ticket.id)
+    .maybeSingle();
 
-  let updatedRow: Record<string, unknown> | null =
-    !rpcError && rpcUpdated ? (rpcUpdated as Record<string, unknown>) : null;
+  const rawPrev = String(liveRow?.status || ticket.status).toUpperCase();
+  const startChain: string[] =
+    rawPrev === 'REPORTED' ||
+    rawPrev === 'SUBMITTED' ||
+    rawPrev === 'ASSIGNED' ||
+    rawPrev === 'REOPENED'
+      ? ['ACCEPTED', 'IN_PROGRESS']
+      : ['IN_PROGRESS'];
+
+  let updatedRow: Record<string, unknown> | null = null;
+  let rpcError: { code?: string; message?: string } | null = null;
+
+  for (const stepStatus of startChain) {
+    const { data: stepData, error: stepErr } = await supabase.rpc(
+      'staff_transition_problem',
+      {
+        p_problem_id: ticket.id,
+        p_new_status: stepStatus,
+        p_note:
+          stepStatus === 'ACCEPTED'
+            ? `Accepted by Admin (${actor.fullName}).`
+            : `Marked IN_PROGRESS by Admin (${actor.fullName}).`,
+        p_resolution_notes: null,
+        p_resolution_proof_url: null,
+      }
+    );
+
+    if (stepErr) {
+      rpcError = stepErr;
+      updatedRow = null;
+      break;
+    }
+    updatedRow = (stepData as Record<string, unknown>) || updatedRow;
+  }
 
   if (rpcError) {
     if (!isRpcMissingError(rpcError) && !createSupabaseServiceClient()) {
@@ -1105,6 +1400,77 @@ export async function transitionSupabaseProblem(
 
   const mapped = await mapProblemRowsToTickets(client, updatedRow ? [updatedRow] : []);
   return mapped[0];
+}
+
+export async function attachSupabaseComplaintPhoto(
+  supabase: SupabaseClient,
+  actor: User,
+  idOrTicketId: string,
+  photoUrl: string
+): Promise<ProblemTicket> {
+  const client = createSupabaseServiceClient() || supabase;
+  const detail = await getSupabaseProblemDetail(client, idOrTicketId, actor);
+  if (!detail) {
+    throw new Error('Ticket not found.');
+  }
+
+  const ticket = detail.ticket;
+  const isOwner =
+    ticket.reporterId === actor.id ||
+    ticket.reporterEmail.toLowerCase() === actor.email.toLowerCase();
+  const isAdmin = normalizeRole(actor.role) === 'ADMIN';
+
+  if (!isOwner && !isAdmin) {
+    throw new Error('FORBIDDEN');
+  }
+
+  const { objectPath, persistedValue } =
+    await ensureCanonicalComplaintEvidencePath(
+      supabase,
+      ticket.id,
+      'before',
+      photoUrl,
+      actor.id
+    );
+
+  if (objectPath) {
+    const { error: attErr } = await supabase.rpc('register_problem_attachment', {
+      p_problem_id: ticket.id,
+      p_attachment_type: 'BEFORE',
+      p_file_name: objectPath.split('/').pop() || 'complaint-photo.jpg',
+      p_file_path: objectPath,
+      p_mime_type: inferMimeTypeFromPath(objectPath),
+      p_file_size_bytes: 102400,
+    });
+    if (attErr) {
+      console.warn(
+        '[attachSupabaseComplaintPhoto] register_problem_attachment warning:',
+        attErr.message
+      );
+    }
+  }
+
+  const valueToSave = objectPath || persistedValue;
+  const { data: updatedRow, error: updErr } = await client
+    .from('problems')
+    .update({ photo_url: valueToSave })
+    .eq('id', ticket.id)
+    .select('*')
+    .maybeSingle();
+
+  if (updErr) {
+    console.warn('[attachSupabaseComplaintPhoto] problems.photo_url update warning:', updErr.message);
+  }
+
+  if (updatedRow) {
+    const mapped = await mapProblemRowsToTickets(client, [
+      updatedRow as Record<string, unknown>,
+    ]);
+    return mapped[0];
+  }
+
+  const refreshed = await getSupabaseProblemDetail(client, ticket.id, actor);
+  return refreshed ? refreshed.ticket : ticket;
 }
 
 export async function confirmSupabaseProblem(

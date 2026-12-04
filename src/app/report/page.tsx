@@ -89,6 +89,7 @@ export default function ReportProblemPage() {
   const [selectedProblemType, setSelectedProblemType] = useState<ProblemType | null>(null);
   const [customTitle, setCustomTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoStorageUri, setPhotoStorageUri] = useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -228,7 +229,7 @@ export default function ReportProblemPage() {
     ? problemTypes.filter((t) => t.categoryId === selectedCategory.id)
     : [];
 
-  // Handle Photo upload strictly via validated storage API
+  // Validate & stage complaint 'before' photo locally until complaint UUID exists
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -239,24 +240,30 @@ export default function ReportProblemPage() {
       return;
     }
 
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+      setError('Only JPEG, PNG, and WebP images are permitted.');
+      return;
+    }
+
     setIsUploadingPhoto(true);
+    setPhotoFile(file);
+    setPhotoStorageUri(null);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      const res = await fetch('/api/storage/upload', {
-        method: 'POST',
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error || 'Failed to upload image attachment.');
-        return;
-      }
-      setPhotoPreview(data.previewUrl || data.url);
-      setPhotoStorageUri(data.storageUri || data.url);
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setPhotoPreview(reader.result);
+        }
+        setIsUploadingPhoto(false);
+      };
+      reader.onerror = () => {
+        setError('Could not read the selected photo.');
+        setIsUploadingPhoto(false);
+      };
+      reader.readAsDataURL(file);
     } catch {
-      setError('Image upload failed. Please try again.');
-    } finally {
+      setError('Image selection failed. Please try again.');
       setIsUploadingPhoto(false);
     }
   };
@@ -356,7 +363,7 @@ export default function ReportProblemPage() {
       problemTypeName: selectedProblemType?.name,
       title: titleToUse,
       description: description.trim(),
-      photoUrl: photoStorageUri || photoPreview || undefined,
+      photoUrl: photoStorageUri || undefined,
       severity: finalSeverity,
       aiSuggestedSeverity: aiResult.suggestedSeverity,
       aiConfidence: aiResult.confidenceScore,
@@ -382,7 +389,45 @@ export default function ReportProblemPage() {
         return;
       }
 
-      setCreatedTicket(data.ticket);
+      let finalTicket: ProblemTicket = data.ticket;
+
+      // Upload initial complaint photo directly into {collegeId}/{problemId}/before/{ts}-{file}
+      if (photoFile) {
+        const uploadForm = new FormData();
+        uploadForm.append('file', photoFile);
+        uploadForm.append('problemId', data.ticket.id);
+        uploadForm.append('evidenceType', 'before');
+
+        const uploadRes = await fetch('/api/storage/upload', {
+          method: 'POST',
+          body: uploadForm,
+        });
+
+        if (uploadRes.ok) {
+          const uploadData = await uploadRes.json();
+          const uploadedRef =
+            uploadData.storageUri || uploadData.path || uploadData.url || photoPreview;
+
+          if (uploadedRef) {
+            const attachRes = await fetch(`/api/tickets/${data.ticket.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'ATTACH_PHOTO',
+                photoUrl: uploadedRef,
+              }),
+            });
+            if (attachRes.ok) {
+              const attachData = await attachRes.json();
+              if (attachData.success && attachData.ticket) {
+                finalTicket = attachData.ticket;
+              }
+            }
+          }
+        }
+      }
+
+      setCreatedTicket(finalTicket);
       setStep(6);
     } catch {
       setError('Network error while submitting complaint. Please try again.');
@@ -1011,6 +1056,7 @@ export default function ReportProblemPage() {
                     <button
                       type="button"
                       onClick={() => {
+                        setPhotoFile(null);
                         setPhotoPreview(null);
                         setPhotoStorageUri(null);
                       }}

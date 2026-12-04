@@ -297,6 +297,10 @@ export default function TicketDetailPage() {
     try {
       const formData = new FormData();
       formData.append('file', file);
+      if (ticket?.id) {
+        formData.append('problemId', ticket.id);
+      }
+      formData.append('evidenceType', 'after');
       const res = await fetch('/api/storage/upload', {
         method: 'POST',
         body: formData,
@@ -309,7 +313,7 @@ export default function TicketDetailPage() {
         });
         return;
       }
-      setAdminProofStorageUri(data.storageUri || data.url);
+      setAdminProofStorageUri(data.storageUri || data.path || data.url);
       setAdminProofPreviewUrl(data.previewUrl || data.url);
     } catch {
       setNotification({

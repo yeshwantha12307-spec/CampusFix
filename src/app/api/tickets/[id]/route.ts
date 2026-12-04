@@ -8,6 +8,7 @@ import { resolveServerAuthContext } from '@/lib/auth-server';
 import { isAdminRole } from '@/lib/auth';
 import { serverDb } from '@/lib/server-db';
 import {
+  attachSupabaseComplaintPhoto,
   getSupabaseProblemDetail,
   transitionSupabaseProblem,
 } from '@/lib/supabase/service';
@@ -115,6 +116,89 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       );
     }
 
+    const body = await req.json();
+    const {
+      action,
+      status,
+      resolutionNotes,
+      resolutionProofUrl,
+      severity,
+      photoUrl,
+    } = body;
+
+    // Reporter or Admin attaching an initial 'before' complaint photo right after ticket creation
+    if (action === 'ATTACH_PHOTO') {
+      if (!photoUrl || typeof photoUrl !== 'string' || !photoUrl.trim()) {
+        return NextResponse.json(
+          { success: false, error: 'Photo URL or storage path is required.' },
+          { status: 400 }
+        );
+      }
+
+      if (authCtx.isSupabaseSession && authCtx.supabase) {
+        try {
+          const updated = await attachSupabaseComplaintPhoto(
+            authCtx.supabase,
+            authCtx.user,
+            id,
+            photoUrl.trim()
+          );
+          return NextResponse.json({
+            success: true,
+            ticket: updated,
+            message: 'Complaint evidence photo attached cleanly.',
+          });
+        } catch (err) {
+          if (err instanceof Error && err.message === 'FORBIDDEN') {
+            return NextResponse.json(
+              {
+                success: false,
+                error: 'Forbidden. You can only attach photos to your own complaint.',
+              },
+              { status: 403 }
+            );
+          }
+          throw err;
+        }
+      }
+
+      const fallbackTicket = serverDb.getProblemById(id);
+      if (!fallbackTicket) {
+        return NextResponse.json(
+          { success: false, error: 'Ticket not found.' },
+          { status: 404 }
+        );
+      }
+      const isOwner =
+        fallbackTicket.reporterId === authCtx.user.id ||
+        fallbackTicket.reporterEmail.toLowerCase() ===
+          authCtx.user.email.toLowerCase();
+      if (!isOwner && !isAdminRole(authCtx.user.role)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Forbidden. You can only attach photos to your own complaint.',
+          },
+          { status: 403 }
+        );
+      }
+      const updatedFallback = serverDb.updateProblem(
+        fallbackTicket.id,
+        { photoUrl: photoUrl.trim() },
+        {
+          id: authCtx.user.id,
+          email: authCtx.user.email,
+          fullName: authCtx.user.fullName,
+          role: authCtx.user.role,
+        }
+      );
+      return NextResponse.json({
+        success: true,
+        ticket: updatedFallback,
+        message: 'Complaint evidence photo attached cleanly.',
+      });
+    }
+
     const isAdmin = isAdminRole(authCtx.user.role);
     if (!isAdmin) {
       return NextResponse.json(
@@ -125,9 +209,6 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
         { status: 403 }
       );
     }
-
-    const body = await req.json();
-    const { action, status, resolutionNotes, resolutionProofUrl, severity } = body;
 
     // Prohibit direct closure via PATCH (must pass through reporter verification)
     if (status === 'CLOSED' || status === 'CONFIRMED' || action === 'CLOSE') {
