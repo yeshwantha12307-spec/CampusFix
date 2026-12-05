@@ -23,6 +23,7 @@ import {
   StatusHistoryItem,
   User,
 } from '@/types';
+import type { GaScheduleResult } from '@/lib/scheduler/geneticScheduler';
 import { RoleBadge, StatusBadge } from '@/components/ui/StatusBadge';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
@@ -33,6 +34,7 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  Cpu,
   ExternalLink,
   Eye,
   FileCheck,
@@ -43,6 +45,7 @@ import {
   RefreshCw,
   Search,
   Shield,
+  Sparkles,
   Wrench,
   X,
 } from 'lucide-react';
@@ -74,6 +77,11 @@ export default function AdminPortalPage() {
   const [inspectTarget, setInspectTarget] = useState<ProblemTicket | null>(null);
   const [inspectHistory, setInspectHistory] = useState<StatusHistoryItem[]>([]);
   const [inspectLoading, setInspectLoading] = useState(false);
+
+  // Genetic Algorithm Batch Dispatch Optimizer state
+  const [gaSchedule, setGaSchedule] = useState<GaScheduleResult | null>(null);
+  const [gaDurationMs, setGaDurationMs] = useState<number | null>(null);
+  const [isOptimizingGa, setIsOptimizingGa] = useState(false);
 
   const loadAdminPortal = useCallback(async () => {
     try {
@@ -284,6 +292,42 @@ export default function AdminPortalPage() {
       }
     } finally {
       setInspectLoading(false);
+    }
+  };
+
+  const handleRunGaOptimizer = async () => {
+    setNotice(null);
+    setIsOptimizingGa(true);
+    try {
+      const res = await fetch('/api/admin/optimize-schedule', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ populationSize: 40, generations: 60 }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.schedule) {
+        setNotice({
+          type: 'error',
+          message: data.error || 'Could not compute optimized dispatch schedule.',
+        });
+        return;
+      }
+
+      setGaSchedule(data.schedule);
+      setGaDurationMs(typeof data.durationMs === 'number' ? data.durationMs : null);
+      if (data.schedule.assignments.length === 0) {
+        setNotice({
+          type: 'success',
+          message: 'No active pending tickets (SUBMITTED, IN_PROGRESS, or REOPENED) need dispatch scheduling right now.',
+        });
+      }
+    } catch {
+      setNotice({
+        type: 'error',
+        message: 'Network error running Genetic Algorithm scheduler.',
+      });
+    } finally {
+      setIsOptimizingGa(false);
     }
   };
 
@@ -636,6 +680,200 @@ export default function AdminPortalPage() {
             </div>
           </div>
         </div>
+
+        {/* AI & Genetic Algorithm Dispatch Optimizer Panel */}
+        <section className="bg-white rounded-xl border border-[#0B1B3D]/20 shadow-xs overflow-hidden">
+          <div className="p-4 sm:p-5 bg-gradient-to-r from-[#0B1B3D] via-[#132954] to-[#0B1B3D] text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-red-300">
+                <Cpu className="w-3.5 h-3.5 shrink-0" />
+                <span>Evolutionary Multi-Technician Batch Scheduler</span>
+              </div>
+              <h2 className="text-sm sm:text-base font-extrabold tracking-tight">
+                AI &amp; GA Dispatch Optimizer
+              </h2>
+              <p className="text-[11px] text-slate-300 max-w-2xl">
+                Optimizes dispatch across active complaints ({pendingActionCount} pending) by SLA urgency, technician specialty fit, inter-floor travel, and workload balance.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {gaSchedule && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGaSchedule(null);
+                    setGaDurationMs(null);
+                  }}
+                  className="text-xs font-semibold text-slate-200 hover:text-white bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg transition-colors cursor-pointer"
+                >
+                  Clear Plan
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isOptimizingGa}
+                onClick={handleRunGaOptimizer}
+                className="inline-flex items-center gap-2 bg-[#A6192E] hover:bg-[#851223] disabled:opacity-60 text-white font-bold text-xs px-4 py-2.5 rounded-lg shadow-sm transition-all cursor-pointer"
+              >
+                <Sparkles className={`w-4 h-4 ${isOptimizingGa ? 'animate-spin' : ''}`} />
+                <span>
+                  {isOptimizingGa
+                    ? 'Running 60 GA Generations...'
+                    : 'Optimize Schedule (Genetic Algorithm)'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {gaSchedule && (
+            <div className="p-4 sm:p-5 space-y-4 bg-slate-50/60">
+              {/* Evolutionary Metrics Badges */}
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="inline-flex items-center gap-1 font-mono font-bold bg-[#0B1B3D] text-white px-2.5 py-1 rounded-full">
+                  Generations: {gaSchedule.generationsRun}
+                </span>
+                <span className="inline-flex items-center gap-1 font-mono font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 px-2.5 py-1 rounded-full">
+                  Fitness Score: {gaSchedule.fitnessScore}
+                </span>
+                <span className="inline-flex items-center gap-1 font-mono font-bold bg-rose-50 text-[#A6192E] border border-rose-200 px-2.5 py-1 rounded-full">
+                  Floor Travel: {gaSchedule.totalTravelFloors} floor hops
+                </span>
+                <span className="inline-flex items-center gap-1 font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full">
+                  Workload Balance: {gaSchedule.workloadBalanceScore}%
+                </span>
+                <span className="inline-flex items-center gap-1 font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full">
+                  SLA Risk Reduction: {gaSchedule.slaRiskReductionPct}%
+                </span>
+                {gaDurationMs !== null && (
+                  <span className="inline-flex items-center gap-1 font-mono text-slate-500 bg-white border border-slate-200 px-2.5 py-1 rounded-full ml-auto">
+                    Computed in {gaDurationMs} ms
+                  </span>
+                )}
+              </div>
+
+              {gaSchedule.assignments.length === 0 ? (
+                <div className="bg-white rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+                  All active queues are clear — zero pending tickets to schedule.
+                </div>
+              ) : (
+                <>
+                  {/* Desktop Optimized Dispatch Table */}
+                  <div className="hidden md:block bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                            <th className="py-2.5 px-3.5">Seq</th>
+                            <th className="py-2.5 px-3.5">Ticket &amp; Issue</th>
+                            <th className="py-2.5 px-3.5">Recommended Technician</th>
+                            <th className="py-2.5 px-3.5">Location / Floor</th>
+                            <th className="py-2.5 px-3.5">Severity</th>
+                            <th className="py-2.5 px-3.5 text-right">Est. Completion Window</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {gaSchedule.assignments.map((item) => {
+                            const matchedTicket = tickets.find(
+                              (t) => t.id === item.ticketId
+                            );
+                            return (
+                              <tr
+                                key={item.ticketId}
+                                className="hover:bg-slate-50/70 transition-colors"
+                              >
+                                <td className="py-3 px-3.5 whitespace-nowrap">
+                                  <span className="inline-flex items-center justify-center font-mono font-black text-xs bg-[#0B1B3D] text-white px-2 py-0.5 rounded">
+                                    #{item.sequenceOrder}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-3.5 max-w-[240px]">
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        matchedTicket && openInspectModal(matchedTicket)
+                                      }
+                                      className="font-mono font-bold text-[#0B1B3D] hover:text-[#A6192E] hover:underline cursor-pointer"
+                                    >
+                                      {item.ticketNumber}
+                                    </button>
+                                    <span className="text-[10px] font-mono text-slate-400">
+                                      P{item.priorityScore}
+                                    </span>
+                                  </div>
+                                  <div className="text-slate-700 font-semibold line-clamp-1">
+                                    {item.title}
+                                  </div>
+                                </td>
+                                <td className="py-3 px-3.5">
+                                  <div className="font-bold text-slate-900">
+                                    {item.technicianName}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500">
+                                    {item.teamName}
+                                  </div>
+                                </td>
+                                <td className="py-3 px-3.5">
+                                  <div className="font-medium text-slate-800">
+                                    {item.locationName}
+                                  </div>
+                                  <div className="text-[10px] font-mono text-slate-500">
+                                    Floor {item.floorNumber}
+                                  </div>
+                                </td>
+                                <td className="py-3 px-3.5 whitespace-nowrap">
+                                  <SeverityBadge severity={item.severity} size="sm" />
+                                </td>
+                                <td className="py-3 px-3.5 text-right whitespace-nowrap font-mono font-bold text-[#0B1B3D]">
+                                  +{item.estimatedStartMins} → +{item.estimatedCompletionMins} mins
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Mobile Optimized Dispatch Cards */}
+                  <div className="md:hidden space-y-2.5">
+                    {gaSchedule.assignments.map((item) => (
+                      <div
+                        key={item.ticketId}
+                        className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2 text-xs shadow-2xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-black bg-[#0B1B3D] text-white px-2 py-0.5 rounded">
+                              #{item.sequenceOrder}
+                            </span>
+                            <span className="font-mono font-bold text-[#0B1B3D]">
+                              {item.ticketNumber}
+                            </span>
+                          </div>
+                          <SeverityBadge severity={item.severity} size="sm" />
+                        </div>
+                        <div className="font-bold text-slate-800">{item.title}</div>
+                        <div className="text-[11px] text-slate-600">
+                          Tech: <strong className="text-slate-900">{item.technicianName}</strong> ({item.teamName})
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
+                          <span className="text-slate-500">
+                            {item.locationName} (Floor {item.floorNumber})
+                          </span>
+                          <span className="font-mono font-bold text-[#A6192E]">
+                            +{item.estimatedCompletionMins} mins
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </section>
 
         {/* 3-Section Operational Complaint Queue */}
         {filteredTickets.length === 0 ? (
