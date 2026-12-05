@@ -22,6 +22,7 @@ import {
   INITIAL_LOCATIONS,
   INITIAL_PROBLEM_TYPES,
   INITIAL_RESPONSIBLE_TEAMS,
+  INITIAL_ROUTING_RULES,
   INSTITUTION,
 } from '@/lib/constants';
 import { RoleBadge } from '@/components/ui/StatusBadge';
@@ -33,6 +34,7 @@ import {
   ProblemTicket,
   ProblemType,
   ResponsibleTeam,
+  RoutingRule,
   SeverityLevel,
   User,
 } from '@/types';
@@ -76,6 +78,7 @@ export default function ReportProblemPage() {
   const [responsibleTeams, setResponsibleTeams] = useState<ResponsibleTeam[]>(
     INITIAL_RESPONSIBLE_TEAMS
   );
+  const [routingRules, setRoutingRules] = useState<RoutingRule[]>(INITIAL_ROUTING_RULES);
   const [allAssets, setAllAssets] = useState<CampusAsset[]>([]);
   const [existingTickets, setExistingTickets] = useState<ProblemTicket[]>([]);
 
@@ -139,6 +142,9 @@ export default function ReportProblemPage() {
             ) {
               setResponsibleTeams(refData.responsibleTeams);
             }
+            if (Array.isArray(refData.routingRules) && refData.routingRules.length > 0) {
+              setRoutingRules(refData.routingRules);
+            }
             if (Array.isArray(refData.assets)) {
               setAllAssets(refData.assets);
             }
@@ -186,6 +192,42 @@ export default function ReportProblemPage() {
     };
 
     initPortal();
+
+    const syncReferences = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const refRes = await fetch('/api/reference', { cache: 'no-store' });
+        if (!refRes.ok) return;
+        const refData = await refRes.json();
+        if (!refData.success) return;
+        if (Array.isArray(refData.locations) && refData.locations.length > 0) {
+          setLocations(refData.locations);
+        }
+        if (Array.isArray(refData.categories) && refData.categories.length > 0) {
+          setCategories(refData.categories);
+        }
+        if (Array.isArray(refData.problemTypes) && refData.problemTypes.length > 0) {
+          setProblemTypes(refData.problemTypes);
+        }
+        if (
+          Array.isArray(refData.responsibleTeams) &&
+          refData.responsibleTeams.length > 0
+        ) {
+          setResponsibleTeams(refData.responsibleTeams);
+        }
+        if (Array.isArray(refData.routingRules) && refData.routingRules.length > 0) {
+          setRoutingRules(refData.routingRules);
+        }
+        if (Array.isArray(refData.assets)) {
+          setAllAssets(refData.assets);
+        }
+      } catch {
+        // Silent background sync error is non-fatal
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncReferences);
+    return () => document.removeEventListener('visibilitychange', syncReferences);
   }, []);
 
   // When location changes, filter available assets for that location
@@ -358,6 +400,9 @@ export default function ReportProblemPage() {
         locationType: selectedLocation.locationType,
         selectedCategoryId: selectedCategory.id,
         existingTickets,
+        categories,
+        responsibleTeams,
+        routingRules,
       });
 
       const severityOrder: Record<SeverityLevel, number> = {

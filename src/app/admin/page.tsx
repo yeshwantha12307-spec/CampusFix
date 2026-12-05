@@ -32,8 +32,10 @@ import { PulseBeacon } from '@/components/ui/PulseBeacon';
 import { TicketLifecycleStepper } from '@/components/tickets/TicketStageTimeline';
 import { PortalDashboardSkeleton } from '@/components/ui/PageSkeleton';
 import { EvidenceImage } from '@/components/ui/EvidenceImage';
+import { CampusRegistryManager } from '@/components/admin/CampusRegistryManager';
 import {
   AlertCircle,
+  Building2,
   Camera,
   CheckCircle2,
   Clock,
@@ -55,6 +57,7 @@ import {
 
 export default function AdminPortalPage() {
   const router = useRouter();
+  const [adminView, setAdminView] = useState<'tickets' | 'registry'>('tickets');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -593,16 +596,62 @@ export default function AdminPortalPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => void loadAdminPortal(true)}
-              disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 disabled:opacity-60 text-white border border-white/20 text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span>{isRefreshing ? 'Syncing...' : 'Refresh Registry'}</span>
-            </button>
+            {adminView === 'tickets' && (
+              <button
+                type="button"
+                onClick={() => void loadAdminPortal(true)}
+                disabled={isRefreshing}
+                className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 disabled:opacity-60 text-white border border-white/20 text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span>{isRefreshing ? 'Syncing...' : 'Refresh Tickets'}</span>
+              </button>
+            )}
           </div>
+        </div>
+
+        {/* Top-Level Admin Portal View Switcher */}
+        <div className="bg-white rounded-xl border border-slate-200 p-1.5 shadow-2xs inline-flex flex-wrap w-full sm:w-auto gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setAdminView('tickets');
+              setNotice(null);
+            }}
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 text-xs font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer ${
+              adminView === 'tickets'
+                ? 'bg-[#0B1B3D] text-white shadow-xs'
+                : 'text-slate-600 hover:text-[#0B1B3D] hover:bg-slate-50'
+            }`}
+          >
+            <Wrench className="w-3.5 h-3.5 shrink-0" />
+            <span>Ticket Operations</span>
+            <span
+              className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
+                adminView === 'tickets'
+                  ? 'bg-[#A6192E] text-white'
+                  : 'bg-slate-100 text-slate-700'
+              }`}
+            >
+              {pendingActionCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAdminView('registry');
+              setNotice(null);
+            }}
+            className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 text-xs font-bold px-4 py-2.5 rounded-lg transition-all cursor-pointer ${
+              adminView === 'registry'
+                ? 'bg-[#A6192E] text-white shadow-xs'
+                : 'text-slate-600 hover:text-[#0B1B3D] hover:bg-slate-50'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Campus Rooms &amp; In-Charge Registry</span>
+          </button>
         </div>
 
         {/* Notice Banner */}
@@ -631,6 +680,11 @@ export default function AdminPortalPage() {
             </button>
           </div>
         )}
+
+        {adminView === 'registry' ? (
+          <CampusRegistryManager onNotice={setNotice} />
+        ) : (
+          <>
 
         {/* 4 Required Operational KPI Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1139,6 +1193,8 @@ export default function AdminPortalPage() {
               </section>
             ))}
           </div>
+        )}
+          </>
         )}
       </main>
 

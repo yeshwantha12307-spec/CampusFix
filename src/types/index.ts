@@ -132,7 +132,9 @@ export interface ResponsibleTeam {
   name: string;
   code: string;
   contactEmail: string;
+  leadName?: string;
   description: string;
+  isActive?: boolean;
 }
 
 export interface RoutingRule {
@@ -140,8 +142,12 @@ export interface RoutingRule {
   name: string;
   locationType?: LocationType;
   categoryId?: string;
+  categoryName?: string;
+  categorySlug?: string;
   severity?: SeverityLevel;
   responsibleTeamId: string;
+  teamName?: string;
+  teamCode?: string;
   priority: number;
   isActive: boolean;
 }
@@ -152,6 +158,7 @@ export interface AIAnalysisResult {
   confidenceScore: number;
   reasoning: string;
   recommendedTeamId: string;
+  recommendedTeamName?: string;
   potentialDuplicates?: string[]; // ticket IDs
   keywords: string[];
 }
@@ -166,6 +173,8 @@ export type AssetType =
   | 'UPS'
   | 'AIR_CONDITIONER'
   | 'ELECTRICAL_EQUIPMENT'
+  | 'PLUMBING_FIXTURE'
+  | 'FURNITURE'
   | 'OTHER';
 
 export interface CampusAsset {
@@ -177,7 +186,7 @@ export interface CampusAsset {
   name: string; // e.g. "Computer 01", "Computer 07", "Overhead Projector"
   assetCode?: string; // Configurable asset ID, e.g. "IT-LAB1-PC-007"
   assetType: AssetType;
-  status: 'OPERATIONAL' | 'NEEDS_MAINTENANCE' | 'OUT_OF_SERVICE';
+  status: 'OPERATIONAL' | 'NEEDS_MAINTENANCE' | 'OUT_OF_SERVICE' | 'RETIRED';
   notes?: string;
   createdAt: string;
 }

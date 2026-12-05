@@ -8,6 +8,7 @@ import {
   AnalyticsMetrics,
   AuditLogItem,
   CommentItem,
+  Floor,
   LocationItem,
   CampusAsset,
   NotificationItem,
@@ -26,6 +27,7 @@ import {
   DEFAULT_ADMIN_CONFIG,
   INITIAL_ASSETS,
   INITIAL_CATEGORIES,
+  INITIAL_FLOORS,
   INITIAL_LOCATIONS,
   INITIAL_PROBLEM_TYPES,
   INITIAL_RESPONSIBLE_TEAMS,
@@ -44,8 +46,10 @@ interface ServerDataStore {
   comments: CommentItem[];
   audit: AuditLogItem[];
   notifications: NotificationItem[];
+  floors: Floor[];
   locations: LocationItem[];
   assets: CampusAsset[];
+  teams: ResponsibleTeam[];
   rules: RoutingRule[];
   users: User[];
   verificationCodes: Record<string, string>; // email -> OTP code
@@ -86,8 +90,10 @@ function initializeStore(): ServerDataStore {
       },
     ],
     notifications: [],
+    floors: [...INITIAL_FLOORS],
     locations: [...INITIAL_LOCATIONS],
     assets: [...INITIAL_ASSETS],
+    teams: INITIAL_RESPONSIBLE_TEAMS.map((t) => ({ ...t, isActive: true })),
     rules: [...INITIAL_ROUTING_RULES],
     users: [adminUser],
     verificationCodes: {},
@@ -638,15 +644,72 @@ class ServerDatabaseService {
     store.notifications.unshift(newNotif);
   }
 
-  // --- Locations & Assets ---
-  public getLocations(): LocationItem[] {
-    return [...this.getStore().locations];
+  // --- Locations, Floors, Teams, Rules & Assets ---
+  public getFloors(): Floor[] {
+    return [...this.getStore().floors];
   }
 
-  public getAssets(locationId?: string): CampusAsset[] {
+  public getCategories(): ProblemCategory[] {
+    return [...INITIAL_CATEGORIES];
+  }
+
+  public getLocations(includeInactive = true): LocationItem[] {
     const store = this.getStore();
-    if (!locationId) return [...store.assets];
-    return store.assets.filter((a) => a.locationId === locationId);
+    return includeInactive
+      ? [...store.locations]
+      : store.locations.filter((l) => l.isActive !== false);
+  }
+
+  public createLocation(
+    loc: Omit<LocationItem, 'id'>,
+    admin: { id: string; email: string }
+  ): LocationItem {
+    const store = this.getStore();
+    const created: LocationItem = {
+      ...loc,
+      id: `loc-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    };
+    store.locations.push(created);
+    this.addAuditLog({
+      userId: admin.id,
+      userEmail: admin.email,
+      action: 'LOCATION_CREATED',
+      resourceType: 'LOCATION',
+      resourceId: created.id,
+      details: { name: created.name, locationType: created.locationType },
+    });
+    return created;
+  }
+
+  public updateLocation(
+    id: string,
+    updates: Partial<LocationItem>,
+    admin: { id: string; email: string }
+  ): LocationItem | null {
+    const store = this.getStore();
+    const idx = store.locations.findIndex((l) => l.id === id);
+    if (idx === -1) return null;
+    const updated = { ...store.locations[idx], ...updates };
+    store.locations[idx] = updated;
+    this.addAuditLog({
+      userId: admin.id,
+      userEmail: admin.email,
+      action: 'LOCATION_UPDATED',
+      resourceType: 'LOCATION',
+      resourceId: id,
+      details: { updates },
+    });
+    return updated;
+  }
+
+  public getAssets(locationId?: string, includeRetired = true): CampusAsset[] {
+    const store = this.getStore();
+    let list = [...store.assets];
+    if (!includeRetired) {
+      list = list.filter((a) => a.status !== 'RETIRED');
+    }
+    if (!locationId) return list;
+    return list.filter((a) => a.locationId === locationId);
   }
 
   public createAsset(
@@ -702,9 +765,105 @@ class ServerDatabaseService {
     return updated;
   }
 
+  public getResponsibleTeams(includeInactive = true): ResponsibleTeam[] {
+    const store = this.getStore();
+    return includeInactive
+      ? [...store.teams]
+      : store.teams.filter((t) => t.isActive !== false);
+  }
+
+  public createTeam(
+    team: Omit<ResponsibleTeam, 'id'>,
+    admin: { id: string; email: string }
+  ): ResponsibleTeam {
+    const store = this.getStore();
+    const created: ResponsibleTeam = {
+      ...team,
+      id: `team-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      isActive: team.isActive !== false,
+    };
+    store.teams.push(created);
+    this.addAuditLog({
+      userId: admin.id,
+      userEmail: admin.email,
+      action: 'TEAM_CREATED',
+      resourceType: 'RESPONSIBLE_TEAM',
+      resourceId: created.id,
+      details: { name: created.name, code: created.code },
+    });
+    return created;
+  }
+
+  public updateTeam(
+    id: string,
+    updates: Partial<ResponsibleTeam>,
+    admin: { id: string; email: string }
+  ): ResponsibleTeam | null {
+    const store = this.getStore();
+    const idx = store.teams.findIndex((t) => t.id === id);
+    if (idx === -1) return null;
+    const updated = { ...store.teams[idx], ...updates };
+    store.teams[idx] = updated;
+    this.addAuditLog({
+      userId: admin.id,
+      userEmail: admin.email,
+      action: 'TEAM_UPDATED',
+      resourceType: 'RESPONSIBLE_TEAM',
+      resourceId: id,
+      details: { updates },
+    });
+    return updated;
+  }
+
   // --- Routing Rules ---
-  public getRoutingRules(): RoutingRule[] {
-    return [...this.getStore().rules];
+  public getRoutingRules(includeInactive = true): RoutingRule[] {
+    const store = this.getStore();
+    const list = includeInactive
+      ? [...store.rules]
+      : store.rules.filter((r) => r.isActive);
+    return list.sort((a, b) => b.priority - a.priority);
+  }
+
+  public createRoutingRule(
+    rule: Omit<RoutingRule, 'id'>,
+    admin: { id: string; email: string }
+  ): RoutingRule {
+    const store = this.getStore();
+    const created: RoutingRule = {
+      ...rule,
+      id: `rule-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+    };
+    store.rules.push(created);
+    this.addAuditLog({
+      userId: admin.id,
+      userEmail: admin.email,
+      action: 'ROUTING_RULE_CREATED',
+      resourceType: 'ROUTING_RULE',
+      resourceId: created.id,
+      details: { name: created.name, responsibleTeamId: created.responsibleTeamId },
+    });
+    return created;
+  }
+
+  public updateRoutingRule(
+    id: string,
+    updates: Partial<RoutingRule>,
+    admin: { id: string; email: string }
+  ): RoutingRule | null {
+    const store = this.getStore();
+    const idx = store.rules.findIndex((r) => r.id === id);
+    if (idx === -1) return null;
+    const updated = { ...store.rules[idx], ...updates };
+    store.rules[idx] = updated;
+    this.addAuditLog({
+      userId: admin.id,
+      userEmail: admin.email,
+      action: 'ROUTING_RULE_UPDATED',
+      resourceType: 'ROUTING_RULE',
+      resourceId: id,
+      details: { updates },
+    });
+    return updated;
   }
 
   // --- Analytics ---

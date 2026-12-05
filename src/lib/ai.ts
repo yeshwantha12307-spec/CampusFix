@@ -6,7 +6,10 @@
 import {
   AIAnalysisResult,
   LocationType,
+  ProblemCategory,
   ProblemTicket,
+  ResponsibleTeam,
+  RoutingRule,
   SeverityLevel,
 } from '@/types';
 import {
@@ -22,6 +25,9 @@ interface AIAnalyzeInput {
   locationType: LocationType;
   selectedCategoryId: string;
   existingTickets?: ProblemTicket[];
+  categories?: ProblemCategory[];
+  responsibleTeams?: ResponsibleTeam[];
+  routingRules?: RoutingRule[];
 }
 
 /**
@@ -141,11 +147,47 @@ export function analyzeProblemReport(input: AIAnalyzeInput): AIAnalysisResult {
     }
   }
 
-  // Boost currently selected category score
-  categoryScores[input.selectedCategoryId] = (categoryScores[input.selectedCategoryId] || 0) + 4;
+  const activeCategories =
+    input.categories && input.categories.length > 0
+      ? input.categories
+      : INITIAL_CATEGORIES;
+  const activeTeams =
+    input.responsibleTeams && input.responsibleTeams.length > 0
+      ? input.responsibleTeams
+      : INITIAL_RESPONSIBLE_TEAMS;
+  const activeRules =
+    input.routingRules && input.routingRules.length > 0
+      ? input.routingRules
+      : INITIAL_ROUTING_RULES;
 
-  // Determine top category
-  let topCategoryId = input.selectedCategoryId;
+  // Map canonical static cat-ids <-> slugs so both DB UUIDs and fallback IDs resolve cleanly
+  const staticCatById = new Map(INITIAL_CATEGORIES.map((c) => [c.id, c]));
+  const catById = new Map(activeCategories.map((c) => [c.id, c]));
+  const catBySlug = new Map(activeCategories.map((c) => [c.slug.toLowerCase(), c]));
+
+  const resolveSlugForCategoryId = (cid?: string | null): string | undefined => {
+    if (!cid) return undefined;
+    const live = catById.get(cid);
+    if (live) return live.slug.toLowerCase();
+    const stat = staticCatById.get(cid);
+    return stat?.slug.toLowerCase();
+  };
+
+  const selectedCategoryObj =
+    catById.get(input.selectedCategoryId) ||
+    staticCatById.get(input.selectedCategoryId);
+  const selectedSlug = selectedCategoryObj?.slug.toLowerCase();
+  const normalizedSelectedStaticId =
+    (selectedSlug
+      ? INITIAL_CATEGORIES.find((c) => c.slug.toLowerCase() === selectedSlug)?.id
+      : undefined) || input.selectedCategoryId;
+
+  // Boost currently selected category score
+  categoryScores[normalizedSelectedStaticId] =
+    (categoryScores[normalizedSelectedStaticId] || 0) + 4;
+
+  // Determine top static category ID
+  let topCategoryId = normalizedSelectedStaticId;
   let topScore = 0;
   for (const [catId, score] of Object.entries(categoryScores)) {
     if (score > topScore) {
@@ -153,6 +195,12 @@ export function analyzeProblemReport(input: AIAnalyzeInput): AIAnalysisResult {
       topCategoryId = catId;
     }
   }
+
+  const topSlug =
+    resolveSlugForCategoryId(topCategoryId) || selectedSlug || 'infrastructure-doors';
+  const liveTopCategory =
+    catBySlug.get(topSlug) || catById.get(topCategoryId) || selectedCategoryObj;
+  const resolvedTopCategoryId = liveTopCategory?.id || topCategoryId;
 
   // Determine severity:
   // Check context words
@@ -163,17 +211,21 @@ export function analyzeProblemReport(input: AIAnalyzeInput): AIAnalysisResult {
   if (text.includes('fire') || text.includes('smoke') || text.includes('electric shock') || text.includes('overheating')) {
     suggestedSeverity = 'CRITICAL';
   }
-  if (suggestedSeverity === 'LOW' && (topCategoryId === 'cat-electrical' || topCategoryId === 'cat-network')) {
+  if (suggestedSeverity === 'LOW' && (topSlug === 'electrical' || topSlug === 'network')) {
     suggestedSeverity = 'MEDIUM';
   }
 
   // 2. Intelligent Routing Engine
   // Rule Resolution (Problem Department != Responsible Department)
-  let recommendedTeamId = 'team-it-tech'; // default fallback
+  const fallbackTeam =
+    activeTeams.find((t) => t.code === 'IT_TECH') ||
+    activeTeams[0] ||
+    INITIAL_RESPONSIBLE_TEAMS[0];
+  let recommendedTeamId = fallbackTeam.id;
   let appliedRuleName = 'Default Fallback';
 
-  // Sort rules by priority descending
-  const sortedRules = [...INITIAL_ROUTING_RULES].sort((a, b) => b.priority - a.priority);
+  // Sort active routing rules by priority descending, preferring specific location/category rules
+  const sortedRules = [...activeRules].sort((a, b) => b.priority - a.priority);
 
   for (const rule of sortedRules) {
     if (!rule.isActive) continue;
@@ -183,9 +235,19 @@ export function analyzeProblemReport(input: AIAnalyzeInput): AIAnalysisResult {
       continue;
     }
 
-    // Check category match
-    if (rule.categoryId && rule.categoryId !== topCategoryId) {
-      continue;
+    // Check category match by live UUID, static ID, or canonical slug
+    if (rule.categoryId) {
+      const ruleSlug =
+        (rule.categorySlug ? rule.categorySlug.toLowerCase() : undefined) ||
+        resolveSlugForCategoryId(rule.categoryId);
+      const idMatched =
+        rule.categoryId === resolvedTopCategoryId ||
+        rule.categoryId === input.selectedCategoryId ||
+        rule.categoryId === topCategoryId;
+      const slugMatched = Boolean(ruleSlug && ruleSlug === topSlug);
+      if (!idMatched && !slugMatched) {
+        continue;
+      }
     }
 
     // Check severity match (if rule specifies one)
@@ -193,8 +255,21 @@ export function analyzeProblemReport(input: AIAnalyzeInput): AIAnalysisResult {
       continue;
     }
 
+    // Resolve team in activeTeams by ID, code, or name
+    const staticRuleTeam = INITIAL_RESPONSIBLE_TEAMS.find(
+      (t) => t.id === rule.responsibleTeamId
+    );
+    const matchedTeam =
+      activeTeams.find(
+        (t) =>
+          t.id === rule.responsibleTeamId ||
+          (rule.teamCode && t.code.toLowerCase() === rule.teamCode.toLowerCase()) ||
+          (staticRuleTeam &&
+            t.code.toLowerCase() === staticRuleTeam.code.toLowerCase())
+      ) || fallbackTeam;
+
     // Rule matched!
-    recommendedTeamId = rule.responsibleTeamId;
+    recommendedTeamId = matchedTeam.id;
     appliedRuleName = rule.name;
     break;
   }
@@ -206,10 +281,14 @@ export function analyzeProblemReport(input: AIAnalyzeInput): AIAnalysisResult {
       // If same location and active status
       if (
         ticket.locationName === input.locationName &&
-        ticket.status !== 'CLOSED'
+        ticket.status !== 'CLOSED' &&
+        ticket.status !== 'CONFIRMED'
       ) {
         // Compare category or keywords
-        if (ticket.categoryId === topCategoryId) {
+        if (
+          ticket.categoryId === resolvedTopCategoryId ||
+          ticket.categoryId === topCategoryId
+        ) {
           potentialDuplicates.push(ticket.ticketId);
         } else {
           const tText = `${ticket.title} ${ticket.description}`.toLowerCase();
@@ -223,8 +302,12 @@ export function analyzeProblemReport(input: AIAnalyzeInput): AIAnalysisResult {
   }
 
   // Resolved team and category names
-  const detectedCategoryObj = INITIAL_CATEGORIES.find((c) => c.id === topCategoryId);
-  const recommendedTeamObj = INITIAL_RESPONSIBLE_TEAMS.find((t) => t.id === recommendedTeamId);
+  const detectedCategoryObj =
+    liveTopCategory || INITIAL_CATEGORIES.find((c) => c.id === topCategoryId);
+  const recommendedTeamObj =
+    activeTeams.find((t) => t.id === recommendedTeamId) ||
+    INITIAL_RESPONSIBLE_TEAMS.find((t) => t.id === recommendedTeamId) ||
+    fallbackTeam;
 
   // Confidence calculation
   const confidenceScore = Math.min(0.96, Math.max(0.72, 0.65 + topScore * 0.04));
@@ -238,7 +321,8 @@ export function analyzeProblemReport(input: AIAnalyzeInput): AIAnalysisResult {
     suggestedSeverity,
     confidenceScore: Number(confidenceScore.toFixed(2)),
     reasoning,
-    recommendedTeamId,
+    recommendedTeamId: recommendedTeamObj.id,
+    recommendedTeamName: recommendedTeamObj.name,
     potentialDuplicates: potentialDuplicates.length > 0 ? potentialDuplicates : undefined,
     keywords,
   };

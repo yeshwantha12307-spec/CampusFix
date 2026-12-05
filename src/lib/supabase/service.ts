@@ -12,14 +12,17 @@ import type { SupabaseClient, User as SupabaseAuthUser } from '@supabase/supabas
 import {
   AnalyticsMetrics,
   AuditLogItem,
+  Building,
   CampusAsset,
   CommentItem,
+  Floor,
   LocationItem,
   LocationType,
   ProblemCategory,
   ProblemTicket,
   ProblemType,
   ResponsibleTeam,
+  RoutingRule,
   SeverityLevel,
   StatusHistoryItem,
   TicketStatus,
@@ -36,9 +39,11 @@ import {
 } from '@/lib/auth';
 import {
   INITIAL_CATEGORIES,
+  INITIAL_FLOORS,
   INITIAL_LOCATIONS,
   INITIAL_PROBLEM_TYPES,
   INITIAL_RESPONSIBLE_TEAMS,
+  INITIAL_ROUTING_RULES,
 } from '@/lib/constants';
 import { createSupabaseServiceClient } from './server';
 import { serverDb } from '@/lib/server-db';
@@ -540,17 +545,50 @@ export async function ensureSupabaseUserProfile(
   return syncedUser;
 }
 
+export function unpackTeamDescription(
+  rawDescription?: unknown,
+  rawLeadName?: unknown
+): { leadName: string; description: string } {
+  const explicitLead = typeof rawLeadName === 'string' ? rawLeadName.trim() : '';
+  const text = typeof rawDescription === 'string' ? rawDescription.trim() : '';
+  const leadMatch = text.match(/^\[In-Charge:\s*([^\]]+)\]\s*(.*)$/i);
+  if (leadMatch) {
+    return {
+      leadName: explicitLead || leadMatch[1].trim(),
+      description: leadMatch[2].trim(),
+    };
+  }
+  return {
+    leadName: explicitLead,
+    description: text,
+  };
+}
+
+export function packTeamDescription(description?: string, leadName?: string): string {
+  const cleanLead = (leadName || '').trim().replace(/[\[\]]/g, '');
+  const cleanDesc = (description || '')
+    .trim()
+    .replace(/^\[In-Charge:\s*[^\]]+\]\s*/i, '');
+  if (!cleanLead) return cleanDesc;
+  return cleanDesc ? `[In-Charge: ${cleanLead}] ${cleanDesc}` : `[In-Charge: ${cleanLead}]`;
+}
+
 export interface ReferenceBundle {
+  floors: Floor[];
+  buildings: Building[];
   locations: LocationItem[];
   categories: ProblemCategory[];
   problemTypes: ProblemType[];
   responsibleTeams: ResponsibleTeam[];
+  routingRules: RoutingRule[];
   assets: CampusAsset[];
 }
 
 export async function fetchSupabaseReferenceData(
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  options?: { includeInactive?: boolean }
 ): Promise<ReferenceBundle> {
+  const includeInactive = options?.includeInactive === true;
   const client = createSupabaseServiceClient() || supabase;
 
   const [
@@ -562,15 +600,17 @@ export async function fetchSupabaseReferenceData(
     mappingsRes,
     teamsRes,
     assetsRes,
+    rulesRes,
   ] = await Promise.all([
     client.from('floors').select('id, building_id, name, floor_number').order('floor_number'),
-    client.from('buildings').select('id, name, code'),
-    client.from('locations').select('*').eq('is_active', true).order('name'),
+    client.from('buildings').select('id, college_id, name, code, description'),
+    client.from('locations').select('*').order('name'),
     client.from('problem_categories').select('*').eq('is_active', true).order('name'),
     client.from('problem_types').select('*').eq('is_active', true).order('name'),
     client.from('location_category_mappings').select('location_type, category_id'),
-    client.from('responsible_teams').select('*').eq('is_active', true).order('name'),
+    client.from('responsible_teams').select('*').order('name'),
     client.from('assets').select('*').order('name'),
+    client.from('routing_rules').select('*').order('priority', { ascending: false }),
   ]);
 
   const dbLocations = (locationsRes.data || []) as Array<Record<string, unknown>>;
@@ -581,21 +621,50 @@ export async function fetchSupabaseReferenceData(
   const dbMappings = (mappingsRes.data || []) as Array<Record<string, unknown>>;
   const dbTeams = (teamsRes.data || []) as Array<Record<string, unknown>>;
   const dbAssets = (assetsRes.data || []) as Array<Record<string, unknown>>;
+  const dbRules = (rulesRes.data || []) as Array<Record<string, unknown>>;
 
-  const floorMap = new Map(dbFloors.map((f) => [String(f.id), f]));
-  const buildingMap = new Map(dbBuildings.map((b) => [String(b.id), b]));
+  const floors: Floor[] =
+    dbFloors.length > 0
+      ? dbFloors.map((f) => ({
+          id: String(f.id),
+          buildingId: String(f.building_id || 'bldg-it'),
+          name: String(f.name || `Floor ${Number(f.floor_number ?? 0)}`),
+          floorNumber: Number(f.floor_number ?? 0),
+        }))
+      : INITIAL_FLOORS;
 
-  const locations: LocationItem[] =
+  const buildings: Building[] =
+    dbBuildings.length > 0
+      ? dbBuildings.map((b) => ({
+          id: String(b.id),
+          collegeId: String(b.college_id || 'col-mamcet'),
+          name: String(b.name || 'IT Block'),
+          code: String(b.code || 'IT-BLK'),
+          description: b.description ? String(b.description) : undefined,
+        }))
+      : [
+          {
+            id: 'bldg-it',
+            collegeId: 'col-mamcet',
+            name: 'IT Block',
+            code: 'IT-BLK',
+          },
+        ];
+
+  const floorMap = new Map(floors.map((f) => [f.id, f]));
+  const buildingMap = new Map(buildings.map((b) => [b.id, b]));
+
+  const mappedLocations: LocationItem[] =
     dbLocations.length > 0
       ? dbLocations.map((l) => {
           const floor = floorMap.get(String(l.floor_id || ''));
-          const building = floor ? buildingMap.get(String(floor.building_id || '')) : undefined;
+          const building = floor ? buildingMap.get(floor.buildingId) : undefined;
           return {
             id: String(l.id),
             floorId: String(l.floor_id || 'floor-g'),
-            floorName: String(floor?.name || 'Ground Floor'),
-            floorNumber: Number(floor?.floor_number ?? 0),
-            buildingName: String(building?.name || 'IT Block'),
+            floorName: floor?.name || 'Ground Floor',
+            floorNumber: floor?.floorNumber ?? 0,
+            buildingName: building?.name || 'IT Block',
             departmentId: l.department_id ? String(l.department_id) : undefined,
             name: String(l.name),
             locationType: (String(l.location_type || 'CLASSROOM').toUpperCase() as LocationType),
@@ -604,6 +673,10 @@ export async function fetchSupabaseReferenceData(
           };
         })
       : INITIAL_LOCATIONS;
+
+  const locations = includeInactive
+    ? mappedLocations
+    : mappedLocations.filter((loc) => loc.isActive !== false);
 
   // Build category -> locationTypes mapping
   const locTypesByCatId = new Map<string, Set<LocationType>>();
@@ -659,20 +732,29 @@ export async function fetchSupabaseReferenceData(
         }))
       : INITIAL_PROBLEM_TYPES;
 
-  const responsibleTeams: ResponsibleTeam[] =
+  const mappedTeams: ResponsibleTeam[] =
     dbTeams.length > 0
-      ? dbTeams.map((t) => ({
-          id: String(t.id),
-          name: String(t.name),
-          code: String(t.code || 'IT_TECH'),
-          contactEmail: String(t.contact_email || 'it.support@mamcet.com'),
-          description: String(t.description || ''),
-        }))
-      : INITIAL_RESPONSIBLE_TEAMS;
+      ? dbTeams.map((t) => {
+          const unpacked = unpackTeamDescription(t.description, t.lead_name);
+          return {
+            id: String(t.id),
+            name: String(t.name),
+            code: String(t.code || 'IT_TECH'),
+            contactEmail: String(t.contact_email || 'it.support@mamcet.com'),
+            leadName: unpacked.leadName || undefined,
+            description: unpacked.description,
+            isActive: t.is_active !== false,
+          };
+        })
+      : INITIAL_RESPONSIBLE_TEAMS.map((t) => ({ ...t, isActive: true }));
 
-  const locMap = new Map(locations.map((l) => [l.id, l]));
-  const assets: CampusAsset[] = dbAssets.map((a) => {
-    const loc = locMap.get(String(a.location_id || ''));
+  const responsibleTeams = includeInactive
+    ? mappedTeams
+    : mappedTeams.filter((t) => t.isActive !== false);
+
+  const allLocMap = new Map(mappedLocations.map((l) => [l.id, l]));
+  const mappedAssets: CampusAsset[] = dbAssets.map((a) => {
+    const loc = allLocMap.get(String(a.location_id || ''));
     return {
       id: String(a.id),
       locationId: String(a.location_id || ''),
@@ -688,11 +770,61 @@ export async function fetchSupabaseReferenceData(
     };
   });
 
+  const assets = includeInactive
+    ? mappedAssets
+    : mappedAssets.filter((a) => a.status !== 'RETIRED');
+
+  const catMap = new Map(categories.map((c) => [c.id, c]));
+  const teamMap = new Map(mappedTeams.map((t) => [t.id, t]));
+
+  const mappedRules: RoutingRule[] =
+    dbRules.length > 0
+      ? dbRules.map((r) => {
+          const cat = r.category_id ? catMap.get(String(r.category_id)) : undefined;
+          const team = teamMap.get(String(r.responsible_team_id || ''));
+          return {
+            id: String(r.id),
+            name: String(r.name || 'Routing Rule'),
+            locationType: r.location_type
+              ? (String(r.location_type).toUpperCase() as LocationType)
+              : undefined,
+            categoryId: r.category_id ? String(r.category_id) : undefined,
+            categoryName: cat?.name,
+            categorySlug: cat?.slug,
+            severity: r.severity
+              ? (String(r.severity).toUpperCase() as SeverityLevel)
+              : undefined,
+            responsibleTeamId: String(r.responsible_team_id || ''),
+            teamName: team?.name,
+            teamCode: team?.code,
+            priority: Number(r.priority ?? 10),
+            isActive: r.is_active !== false,
+          };
+        })
+      : INITIAL_ROUTING_RULES.map((r) => {
+          const cat = r.categoryId ? catMap.get(r.categoryId) : undefined;
+          const team = teamMap.get(r.responsibleTeamId);
+          return {
+            ...r,
+            categoryName: cat?.name,
+            categorySlug: cat?.slug,
+            teamName: team?.name,
+            teamCode: team?.code,
+          };
+        });
+
+  const routingRules = includeInactive
+    ? mappedRules
+    : mappedRules.filter((r) => r.isActive);
+
   return {
+    floors,
+    buildings,
     locations,
     categories,
     problemTypes,
     responsibleTeams,
+    routingRules,
     assets,
   };
 }
@@ -706,7 +838,7 @@ async function mapProblemRowsToTickets(
 
   // Fetch institutional references and ticket attachments in a single concurrent round-trip
   const [refs, attachmentsRes] = await Promise.all([
-    fetchSupabaseReferenceData(supabase),
+    fetchSupabaseReferenceData(supabase, { includeInactive: true }),
     supabase
       .from('attachments')
       .select('problem_id, attachment_type, file_path')
