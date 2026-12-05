@@ -162,8 +162,9 @@ async function authorizeAdmin(req: NextRequest): Promise<
     };
   }
 
+  const serviceClient = hasSupabaseConfig() ? createSupabaseServiceClient() : null;
   const db = hasSupabaseConfig()
-    ? createSupabaseServiceClient() || authCtx.supabase
+    ? serviceClient || authCtx.supabase
     : null;
 
   return {
@@ -172,6 +173,27 @@ async function authorizeAdmin(req: NextRequest): Promise<
     db,
     useSupabase: Boolean(hasSupabaseConfig() && db),
   };
+}
+
+function getMutationDb(fallbackDb: SupabaseClient): SupabaseClient {
+  return createSupabaseServiceClient() || fallbackDb;
+}
+
+function formatMutationError(
+  error: { message?: string; code?: string } | null | undefined,
+  fallbackMessage: string
+): string {
+  const msg = (error?.message || '').trim();
+  if (
+    error?.code === '42501' ||
+    msg.toLowerCase().includes('row-level security')
+  ) {
+    return 'Permission policy blocked database write. Ensure SUPABASE_SERVICE_ROLE_KEY is configured on the server or that this Admin user holds role IT_ADMIN.';
+  }
+  if (error?.code === '23505') {
+    return 'A record with this unique code or identifier already exists.';
+  }
+  return msg || fallbackMessage;
 }
 
 async function resolveCollegeId(db: SupabaseClient): Promise<string | null> {
@@ -210,6 +232,28 @@ async function resolveFloorId(
   return String(floors[0].id);
 }
 
+async function resolveLocationId(
+  db: SupabaseClient,
+  rawLocationId: string
+): Promise<string | null> {
+  const clean = String(rawLocationId || '').trim();
+  if (!clean) return null;
+  const lower = clean.toLowerCase();
+  if (isUuid(clean)) return clean;
+  const { data: locs } = await db
+    .from('locations')
+    .select('id, name, room_number')
+    .order('name');
+  if (!locs || locs.length === 0) return null;
+
+  const matched = locs.find(
+    (l) =>
+      String(l.name || '').toLowerCase() === lower ||
+      String(l.room_number || '').toLowerCase() === lower
+  );
+  return matched?.id ? String(matched.id) : null;
+}
+
 async function recordAuditLog(
   db: SupabaseClient | null,
   user: User,
@@ -219,19 +263,24 @@ async function recordAuditLog(
   details: Record<string, unknown>
 ): Promise<void> {
   if (!db) {
-    serverDb.addAuditLog({
-      userId: user.id,
-      userEmail: user.email,
-      action,
-      resourceType,
-      resourceId,
-      details,
-    });
+    try {
+      serverDb.addAuditLog({
+        userId: user.id,
+        userEmail: user.email,
+        action,
+        resourceType,
+        resourceId,
+        details,
+      });
+    } catch {
+      // Non-fatal fallback audit log error
+    }
     return;
   }
 
   try {
-    await db.from('audit_logs').insert({
+    const auditClient = createSupabaseServiceClient() || db;
+    const { error } = await auditClient.from('audit_logs').insert({
       user_id: isUuid(user.id) ? user.id : null,
       user_email: user.email,
       action,
@@ -239,6 +288,9 @@ async function recordAuditLog(
       resource_id: resourceId,
       details,
     });
+    if (error) {
+      console.warn('[api/admin/registry] Non-fatal audit log warning:', error.message);
+    }
   } catch (err) {
     console.warn(
       '[api/admin/registry] Non-fatal audit log error:',
@@ -335,7 +387,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (auth.useSupabase && auth.db) {
-      const db = auth.db;
+      const db = getMutationDb(auth.db);
 
       if (resourceType === 'location') {
         const name = String(body.name || '').trim();
@@ -383,7 +435,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json(
             {
               success: false,
-              error: error?.message || 'Could not create room location.',
+              error: formatMutationError(error, 'Could not create room location.'),
             },
             { status: 400 }
           );
@@ -408,8 +460,9 @@ export async function POST(req: NextRequest) {
 
       if (resourceType === 'asset') {
         const name = String(body.name || '').trim();
-        const locationId = String(body.location_id ?? body.locationId ?? '').trim();
-        if (!name || !isUuid(locationId)) {
+        const rawLocationId = String(body.location_id ?? body.locationId ?? '').trim();
+        const locationId = await resolveLocationId(db, rawLocationId);
+        if (!name || !locationId) {
           return NextResponse.json(
             {
               success: false,
@@ -445,7 +498,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json(
             {
               success: false,
-              error: error?.message || 'Could not create room asset.',
+              error: formatMutationError(error, 'Could not create room asset.'),
             },
             { status: 400 }
           );
@@ -525,7 +578,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json(
             {
               success: false,
-              error: error?.message || 'Could not create maintenance team.',
+              error: formatMutationError(error, 'Could not create maintenance team.'),
             },
             { status: 400 }
           );
@@ -629,7 +682,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            error: error?.message || 'Could not create routing rule.',
+            error: formatMutationError(error, 'Could not create routing rule.'),
           },
           { status: 400 }
         );
@@ -858,7 +911,7 @@ export async function PATCH(req: NextRequest) {
           { status: 400 }
         );
       }
-      const db = auth.db;
+      const db = getMutationDb(auth.db);
       const now = new Date().toISOString();
 
       if (resourceType === 'location') {
@@ -896,7 +949,7 @@ export async function PATCH(req: NextRequest) {
           return NextResponse.json(
             {
               success: false,
-              error: error?.message || 'Could not update location record.',
+              error: formatMutationError(error, 'Could not update location record.'),
             },
             { status: 400 }
           );
@@ -950,7 +1003,7 @@ export async function PATCH(req: NextRequest) {
           return NextResponse.json(
             {
               success: false,
-              error: error?.message || 'Could not update asset record.',
+              error: formatMutationError(error, 'Could not update asset record.'),
             },
             { status: 400 }
           );
@@ -1026,7 +1079,7 @@ export async function PATCH(req: NextRequest) {
           return NextResponse.json(
             {
               success: false,
-              error: error?.message || 'Could not update maintenance team.',
+              error: formatMutationError(error, 'Could not update maintenance team.'),
             },
             { status: 400 }
           );
@@ -1096,7 +1149,7 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            error: error?.message || 'Could not update routing rule.',
+            error: formatMutationError(error, 'Could not update routing rule.'),
           },
           { status: 400 }
         );
@@ -1295,7 +1348,7 @@ export async function DELETE(req: NextRequest) {
           { status: 400 }
         );
       }
-      const db = auth.db;
+      const db = getMutationDb(auth.db);
       const now = new Date().toISOString();
 
       if (resourceType === 'location') {
@@ -1305,7 +1358,10 @@ export async function DELETE(req: NextRequest) {
           .eq('id', id);
         if (error) {
           return NextResponse.json(
-            { success: false, error: error.message },
+            {
+              success: false,
+              error: formatMutationError(error, 'Failed to deactivate room.'),
+            },
             { status: 400 }
           );
         }
@@ -1327,7 +1383,10 @@ export async function DELETE(req: NextRequest) {
           .eq('id', id);
         if (error) {
           return NextResponse.json(
-            { success: false, error: error.message },
+            {
+              success: false,
+              error: formatMutationError(error, 'Failed to retire asset.'),
+            },
             { status: 400 }
           );
         }
@@ -1349,7 +1408,10 @@ export async function DELETE(req: NextRequest) {
           .eq('id', id);
         if (error) {
           return NextResponse.json(
-            { success: false, error: error.message },
+            {
+              success: false,
+              error: formatMutationError(error, 'Failed to deactivate team.'),
+            },
             { status: 400 }
           );
         }
@@ -1370,7 +1432,10 @@ export async function DELETE(req: NextRequest) {
         .eq('id', id);
       if (error) {
         return NextResponse.json(
-          { success: false, error: error.message },
+          {
+            success: false,
+            error: formatMutationError(error, 'Failed to deactivate routing rule.'),
+          },
           { status: 400 }
         );
       }

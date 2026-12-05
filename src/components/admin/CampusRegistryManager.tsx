@@ -383,13 +383,16 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
         return;
       }
 
+      if (!editingRoom && data.item) {
+        setLocations((curr) => [...curr, data.item]);
+      }
       setRoomModalOpen(false);
+      await loadRegistry(true);
+      router.refresh();
       onNotice({
         type: 'success',
         message: data.message || 'Room updated in Campus Registry.',
       });
-      router.refresh();
-      void loadRegistry(true);
     } catch {
       setLocations(prevLocations);
       onNotice({ type: 'error', message: 'Network error saving room record.' });
@@ -435,12 +438,12 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
         });
         return;
       }
+      await loadRegistry(true);
+      router.refresh();
       onNotice({
         type: 'success',
         message: data.message || (nextActive ? 'Room reactivated.' : 'Room deactivated.'),
       });
-      router.refresh();
-      void loadRegistry(true);
     } catch {
       setLocations(prevLocations);
       onNotice({ type: 'error', message: 'Network error updating room status.' });
@@ -503,13 +506,16 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
         return;
       }
 
+      if (!editingAsset && data.item) {
+        setAssets((curr) => [...curr, data.item]);
+      }
       setAssetModalOpen(false);
+      await loadRegistry(true);
+      router.refresh();
       onNotice({
         type: 'success',
         message: data.message || 'Asset record saved.',
       });
-      router.refresh();
-      void loadRegistry(true);
     } catch {
       setAssets(prevAssets);
       onNotice({ type: 'error', message: 'Network error saving asset record.' });
@@ -555,12 +561,12 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
         });
         return;
       }
+      await loadRegistry(true);
+      router.refresh();
       onNotice({
         type: 'success',
         message: data.message || `Asset "${asset.name}" set to ${nextStatus}.`,
       });
-      router.refresh();
-      void loadRegistry(true);
     } catch {
       setAssets(prevAssets);
       onNotice({ type: 'error', message: 'Network error updating asset status.' });
@@ -620,13 +626,16 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
         return;
       }
 
+      if (!editingTeam && data.item) {
+        setTeams((curr) => [...curr, data.item]);
+      }
       setTeamModalOpen(false);
+      await loadRegistry(true);
+      router.refresh();
       onNotice({
         type: 'success',
         message: data.message || 'Maintenance team updated.',
       });
-      router.refresh();
-      void loadRegistry(true);
     } catch {
       setTeams(prevTeams);
       onNotice({ type: 'error', message: 'Network error saving maintenance team.' });
@@ -667,13 +676,13 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
         });
         return;
       }
+      await loadRegistry(true);
+      router.refresh();
       onNotice({
         type: 'success',
         message:
           data.message || (nextActive ? 'Team reactivated.' : 'Team deactivated.'),
       });
-      router.refresh();
-      void loadRegistry(true);
     } catch {
       setTeams(prevTeams);
       onNotice({ type: 'error', message: 'Network error toggling team status.' });
@@ -744,13 +753,16 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
         return;
       }
 
+      if (!editingRule && data.item) {
+        setRoutingRules((curr) => [...curr, data.item]);
+      }
       setRuleModalOpen(false);
+      await loadRegistry(true);
+      router.refresh();
       onNotice({
         type: 'success',
         message: data.message || 'In-Charge routing rule saved.',
       });
-      router.refresh();
-      void loadRegistry(true);
     } catch {
       setRoutingRules(prevRules);
       onNotice({ type: 'error', message: 'Network error saving routing rule.' });
@@ -796,12 +808,12 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
         });
         return;
       }
+      await loadRegistry(true);
+      router.refresh();
       onNotice({
         type: 'success',
         message: `Assigned ${nextTeam?.name || 'Maintenance Team'} to "${rule.name}".`,
       });
-      router.refresh();
-      void loadRegistry(true);
     } catch {
       setRoutingRules(prevRules);
       onNotice({ type: 'error', message: 'Network error updating routing rule.' });
@@ -842,14 +854,14 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
         });
         return;
       }
+      await loadRegistry(true);
+      router.refresh();
       onNotice({
         type: 'success',
         message:
           data.message ||
           (nextActive ? 'Routing rule enabled.' : 'Routing rule deactivated.'),
       });
-      router.refresh();
-      void loadRegistry(true);
     } catch {
       setRoutingRules(prevRules);
       onNotice({ type: 'error', message: 'Network error updating routing rule.' });
@@ -924,7 +936,9 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span>Floor &amp; Room Directory ({locations.length})</span>
+            <span>
+              Floor &amp; Room Directory ({locations.filter((l) => l.isActive !== false).length})
+            </span>
           </button>
 
           <button
@@ -952,7 +966,9 @@ export function CampusRegistryManager({ onNotice }: CampusRegistryManagerProps) 
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            <span>Teams &amp; In-Charge Mapping ({teams.length})</span>
+            <span>
+              Teams &amp; In-Charge Mapping ({teams.filter((t) => t.isActive !== false).length})
+            </span>
           </button>
         </div>
 
