@@ -25,6 +25,7 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { PulseBeacon } from '@/components/ui/PulseBeacon';
 import { TicketCompactProgressBar } from '@/components/tickets/TicketStageTimeline';
 import { PortalDashboardSkeleton } from '@/components/ui/PageSkeleton';
+import { EvidenceImage } from '@/components/ui/EvidenceImage';
 import {
   ArrowRight,
   CheckCircle2,
@@ -368,11 +369,11 @@ export default function UserDashboardPage() {
                         <span className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
                           After-Work Proof Photo:
                         </span>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                        <EvidenceImage
                           src={t.resolutionProofUrl}
                           alt="After repair resolution proof"
                           className="max-h-40 rounded-lg border border-slate-200 object-cover"
+                          fallbackClassName="max-w-sm"
                         />
                       </div>
                     )}

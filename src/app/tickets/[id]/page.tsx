@@ -53,6 +53,7 @@ import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { PulseBeacon } from '@/components/ui/PulseBeacon';
 import { TicketLifecycleStepper } from '@/components/tickets/TicketStageTimeline';
 import { TicketDetailSkeleton } from '@/components/ui/PageSkeleton';
+import { EvidenceImage } from '@/components/ui/EvidenceImage';
 
 export default function TicketDetailPage() {
   const params = useParams();
@@ -698,23 +699,19 @@ export default function TicketDetailPage() {
                   <span className="text-[11px] font-bold text-slate-500 block mb-1">
                     After-Work Resolution Proof Photo (Click to Enlarge):
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
+                  <EvidenceImage
+                    src={ticket.resolutionProofUrl}
+                    alt="After-work resolution proof"
+                    onExpand={() =>
                       setLightboxPhoto({
                         url: ticket.resolutionProofUrl as string,
                         caption: `${ticket.ticketId} — After-Work Resolution Proof`,
                       })
                     }
-                    className="block max-w-full cursor-zoom-in rounded-lg overflow-hidden border border-slate-200"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={ticket.resolutionProofUrl}
-                      alt="After-work resolution proof"
-                      className="max-h-56 w-auto object-cover"
-                    />
-                  </button>
+                    wrapperClassName="block max-w-full cursor-zoom-in rounded-lg overflow-hidden border border-slate-200"
+                    className="max-h-56 w-auto object-cover"
+                    fallbackClassName="max-w-sm"
+                  />
                 </div>
               )}
             </div>
@@ -816,23 +813,19 @@ export default function TicketDetailPage() {
                       <div className="text-xs font-bold text-slate-700">
                         Before Photo (Reported Issue):
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
+                      <EvidenceImage
+                        src={ticket.photoUrl}
+                        alt="Complaint before repair"
+                        onExpand={() =>
                           setLightboxPhoto({
                             url: ticket.photoUrl as string,
                             caption: `${ticket.ticketId} — Before Photo (Reported Issue)`,
                           })
                         }
-                        className="block w-full relative rounded-lg overflow-hidden border border-slate-200 aspect-video bg-slate-100 cursor-zoom-in group"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={ticket.photoUrl}
-                          alt="Complaint before repair"
-                          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                        />
-                      </button>
+                        wrapperClassName="block w-full relative rounded-lg overflow-hidden border border-slate-200 aspect-video bg-slate-100 cursor-zoom-in group"
+                        className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                        fallbackClassName="aspect-video"
+                      />
                     </div>
                   )}
                   {ticket.resolutionProofUrl && (
@@ -840,23 +833,19 @@ export default function TicketDetailPage() {
                       <div className="text-xs font-bold text-emerald-800">
                         After Photo (Resolution Proof):
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
+                      <EvidenceImage
+                        src={ticket.resolutionProofUrl}
+                        alt="Resolution proof photo"
+                        onExpand={() =>
                           setLightboxPhoto({
                             url: ticket.resolutionProofUrl as string,
                             caption: `${ticket.ticketId} — After Photo (Resolution Proof)`,
                           })
                         }
-                        className="block w-full relative rounded-lg overflow-hidden border border-emerald-200 aspect-video bg-slate-100 cursor-zoom-in group"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={ticket.resolutionProofUrl}
-                          alt="Resolution proof photo"
-                          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                        />
-                      </button>
+                        wrapperClassName="block w-full relative rounded-lg overflow-hidden border border-emerald-200 aspect-video bg-slate-100 cursor-zoom-in group"
+                        className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                        fallbackClassName="aspect-video"
+                      />
                     </div>
                   )}
                 </div>
@@ -1238,8 +1227,7 @@ export default function TicketDetailPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <EvidenceImage
               src={lightboxPhoto.url}
               alt={lightboxPhoto.caption}
               className="w-full max-h-[75vh] object-contain rounded-lg bg-slate-50"

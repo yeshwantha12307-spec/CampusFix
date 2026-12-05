@@ -31,6 +31,7 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { PulseBeacon } from '@/components/ui/PulseBeacon';
 import { TicketLifecycleStepper } from '@/components/tickets/TicketStageTimeline';
 import { PortalDashboardSkeleton } from '@/components/ui/PageSkeleton';
+import { EvidenceImage } from '@/components/ui/EvidenceImage';
 import {
   AlertCircle,
   Camera,
@@ -1182,11 +1183,11 @@ export default function AdminPortalPage() {
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Reporter Submitted Before Photo
                 </div>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <EvidenceImage
                   src={resolveTarget.photoUrl}
                   alt="Complaint before repair"
                   className="max-h-40 rounded-lg border border-slate-200 object-cover"
+                  fallbackClassName="max-w-sm"
                 />
               </div>
             )}
@@ -1357,23 +1358,19 @@ export default function AdminPortalPage() {
                   Before Photo (Reporter Evidence)
                 </div>
                 {inspectTarget.photoUrl ? (
-                  <button
-                    type="button"
-                    onClick={() =>
+                  <EvidenceImage
+                    src={inspectTarget.photoUrl}
+                    alt="Before repair photo"
+                    onExpand={() =>
                       setLightboxPhoto({
                         url: inspectTarget.photoUrl as string,
                         caption: `${inspectTarget.ticketId} — Before Photo (Reporter Evidence)`,
                       })
                     }
-                    className="block w-full text-left cursor-zoom-in group relative overflow-hidden rounded-lg border border-slate-200"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={inspectTarget.photoUrl}
-                      alt="Before repair photo"
-                      className="w-full max-h-56 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                    />
-                  </button>
+                    wrapperClassName="block w-full text-left cursor-zoom-in group relative overflow-hidden rounded-lg border border-slate-200"
+                    className="w-full max-h-56 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    fallbackClassName="h-32"
+                  />
                 ) : (
                   <div className="h-32 rounded-lg bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-slate-400 italic">
                     No initial photo uploaded
@@ -1386,23 +1383,19 @@ export default function AdminPortalPage() {
                   After Photo (Resolution Proof)
                 </div>
                 {inspectTarget.resolutionProofUrl ? (
-                  <button
-                    type="button"
-                    onClick={() =>
+                  <EvidenceImage
+                    src={inspectTarget.resolutionProofUrl}
+                    alt="After repair proof"
+                    onExpand={() =>
                       setLightboxPhoto({
                         url: inspectTarget.resolutionProofUrl as string,
                         caption: `${inspectTarget.ticketId} — After Photo (Resolution Proof)`,
                       })
                     }
-                    className="block w-full text-left cursor-zoom-in group relative overflow-hidden rounded-lg border border-slate-200"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={inspectTarget.resolutionProofUrl}
-                      alt="After repair proof"
-                      className="w-full max-h-56 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                    />
-                  </button>
+                    wrapperClassName="block w-full text-left cursor-zoom-in group relative overflow-hidden rounded-lg border border-slate-200"
+                    className="w-full max-h-56 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    fallbackClassName="h-32"
+                  />
                 ) : (
                   <div className="h-32 rounded-lg bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-slate-400 italic">
                     Pending resolution proof upload
@@ -1500,8 +1493,7 @@ export default function AdminPortalPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <EvidenceImage
               src={lightboxPhoto.url}
               alt={lightboxPhoto.caption}
               className="w-full max-h-[75vh] object-contain rounded-lg bg-slate-50"
