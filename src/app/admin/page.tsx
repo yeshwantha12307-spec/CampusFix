@@ -30,6 +30,7 @@ import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { PulseBeacon } from '@/components/ui/PulseBeacon';
 import { TicketLifecycleStepper } from '@/components/tickets/TicketStageTimeline';
+import { PortalDashboardSkeleton } from '@/components/ui/PageSkeleton';
 import {
   AlertCircle,
   Camera,
@@ -55,6 +56,7 @@ export default function AdminPortalPage() {
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [tickets, setTickets] = useState<ProblemTicket[]>([]);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
@@ -78,69 +80,105 @@ export default function AdminPortalPage() {
   const [inspectTarget, setInspectTarget] = useState<ProblemTicket | null>(null);
   const [inspectHistory, setInspectHistory] = useState<StatusHistoryItem[]>([]);
   const [inspectLoading, setInspectLoading] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<{ url: string; caption: string } | null>(
+    null
+  );
 
   // Genetic Algorithm Batch Dispatch Optimizer state
   const [gaSchedule, setGaSchedule] = useState<GaScheduleResult | null>(null);
   const [gaDurationMs, setGaDurationMs] = useState<number | null>(null);
   const [isOptimizingGa, setIsOptimizingGa] = useState(false);
 
-  const loadAdminPortal = useCallback(async () => {
-    try {
-      const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
-      if (!meRes.ok) {
-        setStoredUser(null);
-        router.replace('/login?redirect=/admin');
-        return;
+  const loadAdminPortal = useCallback(
+    async (silent = false) => {
+      if (silent) {
+        setIsRefreshing(true);
       }
+      try {
+        const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (!meRes.ok) {
+          setStoredUser(null);
+          router.replace('/login?redirect=/admin');
+          return;
+        }
 
-      const meData = await meRes.json();
-      if (!meData.success || !meData.user) {
-        router.replace('/login?redirect=/admin');
-        return;
+        const meData = await meRes.json();
+        if (!meData.success || !meData.user) {
+          router.replace('/login?redirect=/admin');
+          return;
+        }
+
+        const normalizedUser: User = {
+          ...meData.user,
+          role: normalizeRole(meData.user.role),
+        };
+
+        if (!isAdminRole(normalizedUser.role)) {
+          router.replace('/dashboard');
+          return;
+        }
+
+        setCurrentUser(normalizedUser);
+        setStoredUser(normalizedUser);
+
+        const ticketRes = await fetch('/api/tickets', { cache: 'no-store' });
+        if (ticketRes.ok) {
+          const ticketData = await ticketRes.json();
+          setTickets(ticketData.tickets || []);
+        }
+      } finally {
+        setLoading(false);
+        setIsRefreshing(false);
       }
-
-      const normalizedUser: User = {
-        ...meData.user,
-        role: normalizeRole(meData.user.role),
-      };
-
-      if (!isAdminRole(normalizedUser.role)) {
-        router.replace('/dashboard');
-        return;
-      }
-
-      setCurrentUser(normalizedUser);
-      setStoredUser(normalizedUser);
-
-      const ticketRes = await fetch('/api/tickets', { cache: 'no-store' });
-      if (ticketRes.ok) {
-        const ticketData = await ticketRes.json();
-        setTickets(ticketData.tickets || []);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [router]);
+    },
+    [router]
+  );
 
   useEffect(() => {
     loadAdminPortal();
   }, [loadAdminPortal]);
 
   useEffect(() => {
-    if (!resolveTarget && !inspectTarget) return;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void loadAdminPortal(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [loadAdminPortal]);
+
+  useEffect(() => {
+    if (!resolveTarget && !inspectTarget && !lightboxPhoto) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (lightboxPhoto) {
+          setLightboxPhoto(null);
+          return;
+        }
         setResolveTarget(null);
         setInspectTarget(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [resolveTarget, inspectTarget]);
+  }, [resolveTarget, inspectTarget, lightboxPhoto]);
 
   const handleMarkInProgress = async (ticket: ProblemTicket) => {
     setNotice(null);
     setIsSubmittingTransition(true);
+    const previousTickets = tickets;
+    setTickets((prev) =>
+      prev.map((item) =>
+        item.id === ticket.id
+          ? {
+              ...item,
+              status: 'IN_PROGRESS',
+              resolutionStatus: 'IN_PROGRESS',
+            }
+          : item
+      )
+    );
     try {
       const res = await fetch(`/api/tickets/${ticket.id}`, {
         method: 'PATCH',
@@ -152,18 +190,26 @@ export default function AdminPortalPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
+        setTickets(previousTickets);
         setNotice({
           type: 'error',
           message: data.error || 'Could not update ticket to IN_PROGRESS.',
         });
         return;
       }
+      if (data.ticket) {
+        setTickets((prev) =>
+          prev.map((item) => (item.id === ticket.id ? { ...item, ...data.ticket } : item))
+        );
+      }
       setNotice({
         type: 'success',
         message: `Ticket ${ticket.ticketId} marked IN_PROGRESS.`,
       });
-      await loadAdminPortal();
+      router.refresh();
+      void loadAdminPortal(true);
     } catch {
+      setTickets(previousTickets);
       setNotice({
         type: 'error',
         message: 'Network error updating ticket status.',
@@ -239,21 +285,41 @@ export default function AdminPortalPage() {
       return;
     }
 
+    const currentTarget = resolveTarget;
+    const trimmedNotes = resolutionNotes.trim();
+    const submittedProofUrl = proofPreviewUrl || proofStorageUri;
+    const previousTickets = tickets;
+
     setIsSubmittingTransition(true);
     setNotice(null);
+    setTickets((prev) =>
+      prev.map((item) =>
+        item.id === currentTarget.id
+          ? {
+              ...item,
+              status: 'RESOLVED_BY_STAFF',
+              resolutionStatus: 'RESOLVED_PENDING_CONFIRMATION',
+              reporterConfirmation: 'PENDING',
+              resolutionNotes: trimmedNotes,
+              resolutionProofUrl: submittedProofUrl,
+            }
+          : item
+      )
+    );
     try {
-      const res = await fetch(`/api/tickets/${resolveTarget.id}`, {
+      const res = await fetch(`/api/tickets/${currentTarget.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'MARK_RESOLVED',
           status: 'RESOLVED_BY_STAFF',
-          resolutionNotes: resolutionNotes.trim(),
+          resolutionNotes: trimmedNotes,
           resolutionProofUrl: proofStorageUri,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
+        setTickets(previousTickets);
         setNotice({
           type: 'error',
           message: data.error || 'Failed to submit resolution proof.',
@@ -261,16 +327,26 @@ export default function AdminPortalPage() {
         return;
       }
 
+      if (data.ticket) {
+        setTickets((prev) =>
+          prev.map((item) =>
+            item.id === currentTarget.id ? { ...item, ...data.ticket } : item
+          )
+        );
+      }
+
       setNotice({
         type: 'success',
-        message: `Ticket ${resolveTarget.ticketId} marked RESOLVED_BY_STAFF (Awaiting Reporter Confirmation).`,
+        message: `Ticket ${currentTarget.ticketId} marked RESOLVED_BY_STAFF (Awaiting Reporter Confirmation).`,
       });
       setResolveTarget(null);
       setResolutionNotes('');
       setProofStorageUri('');
       setProofPreviewUrl('');
-      await loadAdminPortal();
+      router.refresh();
+      void loadAdminPortal(true);
     } catch {
+      setTickets(previousTickets);
       setNotice({
         type: 'error',
         message: 'Network error while submitting resolution proof.',
@@ -336,9 +412,7 @@ export default function AdminPortalPage() {
     return (
       <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
         <Header />
-        <main className="flex-1 flex items-center justify-center p-8 text-xs text-slate-500">
-          Verifying Administrator Access...
-        </main>
+        <PortalDashboardSkeleton isAdmin />
         <Footer />
       </div>
     );
@@ -500,7 +574,7 @@ export default function AdminPortalPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-8 space-y-6">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         {/* Institutional Admin Header Card */}
         <div className="bg-[#0B1B3D] text-white rounded-2xl border-b-4 border-[#A6192E] p-5 sm:p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
@@ -511,7 +585,7 @@ export default function AdminPortalPage() {
             <h1 className="text-xl sm:text-2xl font-black uppercase font-serif tracking-tight">
               CampusFix Admin Portal
             </h1>
-            <p className="text-xs text-slate-300 truncate">
+            <p className="text-xs text-slate-300 break-all sm:truncate">
               Signed in as <span className="font-bold text-white">{currentUser.fullName}</span> (
               <span className="font-mono">{currentUser.email}</span>)
             </p>
@@ -520,11 +594,12 @@ export default function AdminPortalPage() {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={loadAdminPortal}
-              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors cursor-pointer"
+              onClick={() => void loadAdminPortal(true)}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 disabled:opacity-60 text-white border border-white/20 text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Refresh Registry</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span>{isRefreshing ? 'Syncing...' : 'Refresh Registry'}</span>
             </button>
           </div>
         </div>
@@ -597,7 +672,7 @@ export default function AdminPortalPage() {
             <div
               key={kpi.label}
               style={{ animationDelay: `${idx * 55}ms` }}
-              className={`relative overflow-hidden group p-5 rounded-xl border shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md animate-fade-in-up ${kpi.cardClass}`}
+              className={`relative overflow-hidden group p-5 rounded-xl border shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md animate-fade-in-up h-full flex flex-col justify-between ${kpi.cardClass}`}
             >
               <span
                 aria-hidden="true"
@@ -640,7 +715,7 @@ export default function AdminPortalPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium"
+                className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium max-w-full min-w-0 flex-1 sm:flex-none"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="SUBMITTED">Submitted</option>
@@ -653,7 +728,7 @@ export default function AdminPortalPage() {
               <select
                 value={severityFilter}
                 onChange={(e) => setSeverityFilter(e.target.value)}
-                className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium"
+                className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium max-w-full min-w-0 flex-1 sm:flex-none"
               >
                 <option value="ALL">All Severities</option>
                 <option value="LOW">Low</option>
@@ -666,7 +741,7 @@ export default function AdminPortalPage() {
                 <select
                   value={floorFilter}
                   onChange={(e) => setFloorFilter(e.target.value)}
-                  className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium"
+                  className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium max-w-full min-w-0 flex-1 sm:flex-none"
                 >
                   <option value="ALL">All Floors</option>
                   {floors.map((f) => (
@@ -910,16 +985,16 @@ export default function AdminPortalPage() {
             {ticketSections.map((section) => (
               <section key={section.key} className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                     <span
                       aria-hidden="true"
-                      className={`w-2.5 h-2.5 rounded-full shrink-0 ${section.dotClass}`}
+                      className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1.5 sm:mt-0 ${section.dotClass}`}
                     />
-                    <div>
-                      <h2 className="text-sm sm:text-base font-extrabold text-[#0B1B3D] tracking-tight">
+                    <div className="min-w-0">
+                      <h2 className="text-sm sm:text-base font-extrabold text-[#0B1B3D] tracking-tight break-words">
                         {section.title}
                       </h2>
-                      <p className="text-[11px] text-slate-500">{section.subtitle}</p>
+                      <p className="text-[11px] text-slate-500 break-words">{section.subtitle}</p>
                     </div>
                   </div>
                   <span
@@ -965,23 +1040,23 @@ export default function AdminPortalPage() {
                                   </span>
                                 </td>
 
-                                <td className="py-3.5 px-4">
+                                <td className="py-3.5 px-4 min-w-0">
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="font-bold text-slate-900">
+                                    <span className="font-bold text-slate-900 break-words">
                                       {t.reporterName}
                                     </span>
                                     <RoleBadge role={t.reporterRole} />
                                   </div>
-                                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                                  <div className="text-[10px] font-mono text-slate-500 mt-0.5 break-all max-w-[200px]">
                                     {t.reporterEmail}
                                   </div>
                                 </td>
 
-                                <td className="py-3.5 px-4">
-                                  <div className="font-semibold text-slate-800">
+                                <td className="py-3.5 px-4 min-w-0">
+                                  <div className="font-semibold text-slate-800 break-words">
                                     {t.locationName}
                                   </div>
-                                  <div className="text-[10px] text-slate-500">
+                                  <div className="text-[10px] text-slate-500 break-words">
                                     {t.floorName} • {t.buildingName}
                                   </div>
                                 </td>
@@ -1023,29 +1098,32 @@ export default function AdminPortalPage() {
                       {section.items.map((t) => (
                         <div
                           key={t.id}
-                          className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3 text-xs"
+                          className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3 text-xs min-w-0"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono font-bold text-[#0B1B3D]">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono font-bold text-[#0B1B3D] truncate">
                               {t.ticketId}
                             </span>
                             <StatusBadge status={t.status} size="sm" />
                           </div>
 
-                          <div>
-                            <h3 className="font-bold text-slate-900">{t.title}</h3>
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-slate-900 break-words">{t.title}</h3>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-slate-600">
-                              <span>{t.reporterName}</span>
+                              <span className="break-words">{t.reporterName}</span>
                               <RoleBadge role={t.reporterRole} />
                               <span>•</span>
-                              <span>
+                              <span className="break-words">
                                 {t.floorName} / {t.locationName}
                               </span>
                             </div>
+                            <div className="text-[10px] font-mono text-slate-500 mt-0.5 break-all">
+                              {t.reporterEmail}
+                            </div>
                           </div>
 
-                          <div className="flex items-center justify-between pt-1">
-                            <span className="text-[11px] font-semibold text-[#A6192E]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <span className="text-[11px] font-semibold text-[#A6192E] break-words">
                               {t.categoryName}
                             </span>
                             <SeverityBadge severity={t.severity} size="sm" />
@@ -1073,20 +1151,20 @@ export default function AdminPortalPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-[calc(100vw-2rem)] sm:max-w-lg lg:max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4"
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg lg:max-w-2xl mx-4 max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
           >
             <div className="flex items-start justify-between border-b border-slate-100 pb-3 gap-3">
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-bold text-[#A6192E]">
                     {resolveTarget.ticketId}
                   </span>
                   <RoleBadge role={resolveTarget.reporterRole} />
                 </div>
-                <h3 className="text-base font-bold text-[#0B1B3D] mt-0.5">
+                <h3 className="text-base font-bold text-[#0B1B3D] mt-0.5 break-words">
                   Resolve &amp; Upload After-Work Proof
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5 break-words">
                   {resolveTarget.title} • {resolveTarget.floorName} / {resolveTarget.locationName}
                 </p>
               </div>
@@ -1175,10 +1253,10 @@ export default function AdminPortalPage() {
                 </div>
               </div>
 
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900 break-words">
                 <strong>Non-Negotiable Governance:</strong> Submitting proof transitions the ticket to{' '}
                 <span className="font-mono font-bold">AWAITING_CONFIRMATION</span>. Only the reporter (
-                <span className="font-mono">{resolveTarget.reporterEmail}</span>) can confirm final closure.
+                <span className="font-mono break-all">{resolveTarget.reporterEmail}</span>) can confirm final closure.
               </div>
 
               <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
@@ -1222,10 +1300,10 @@ export default function AdminPortalPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-[calc(100vw-2rem)] sm:max-w-xl lg:max-w-3xl max-h-[90vh] overflow-y-auto p-6 space-y-5 text-xs"
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg lg:max-w-3xl mx-4 max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-5 text-xs"
           >
             <div className="flex items-start justify-between border-b border-slate-100 pb-3 gap-3">
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono font-bold text-sm text-[#0B1B3D]">
                     {inspectTarget.ticketId}
@@ -1234,17 +1312,17 @@ export default function AdminPortalPage() {
                   <SeverityBadge severity={inspectTarget.severity} size="sm" />
                   <RoleBadge role={inspectTarget.reporterRole} />
                 </div>
-                <h3 className="text-base font-bold text-slate-900 mt-1">
+                <h3 className="text-base font-bold text-slate-900 mt-1 break-words">
                   {inspectTarget.title}
                 </h3>
                 <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 mt-1">
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-[#A6192E]" />
+                  <span className="inline-flex items-center gap-1 break-words">
+                    <MapPin className="w-3.5 h-3.5 text-[#A6192E] shrink-0" />
                     {inspectTarget.floorName} / {inspectTarget.locationName}
                   </span>
                   {inspectTarget.assetName && (
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#0B1B3D]">
-                      <Monitor className="w-3.5 h-3.5 text-[#A6192E]" />
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#0B1B3D] break-words">
+                      <Monitor className="w-3.5 h-3.5 text-[#A6192E] shrink-0" />
                       {inspectTarget.assetName}
                     </span>
                   )}
@@ -1260,11 +1338,14 @@ export default function AdminPortalPage() {
               </button>
             </div>
 
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Complaint Description ({inspectTarget.reporterName} • {inspectTarget.reporterEmail})
+            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1 min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 break-words">
+                Complaint Description ({inspectTarget.reporterName} •{' '}
+                <span className="font-mono break-all">{inspectTarget.reporterEmail}</span>)
               </div>
-              <p className="text-slate-800 leading-relaxed">{inspectTarget.description}</p>
+              <p className="text-slate-800 leading-relaxed break-words">
+                {inspectTarget.description}
+              </p>
             </div>
 
             <TicketLifecycleStepper status={inspectTarget.status} />
@@ -1276,12 +1357,23 @@ export default function AdminPortalPage() {
                   Before Photo (Reporter Evidence)
                 </div>
                 {inspectTarget.photoUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={inspectTarget.photoUrl}
-                    alt="Before repair photo"
-                    className="w-full max-h-56 object-cover rounded-lg border border-slate-200"
-                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxPhoto({
+                        url: inspectTarget.photoUrl as string,
+                        caption: `${inspectTarget.ticketId} — Before Photo (Reporter Evidence)`,
+                      })
+                    }
+                    className="block w-full text-left cursor-zoom-in group relative overflow-hidden rounded-lg border border-slate-200"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={inspectTarget.photoUrl}
+                      alt="Before repair photo"
+                      className="w-full max-h-56 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    />
+                  </button>
                 ) : (
                   <div className="h-32 rounded-lg bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-slate-400 italic">
                     No initial photo uploaded
@@ -1294,12 +1386,23 @@ export default function AdminPortalPage() {
                   After Photo (Resolution Proof)
                 </div>
                 {inspectTarget.resolutionProofUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={inspectTarget.resolutionProofUrl}
-                    alt="After repair proof"
-                    className="w-full max-h-56 object-cover rounded-lg border border-slate-200"
-                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxPhoto({
+                        url: inspectTarget.resolutionProofUrl as string,
+                        caption: `${inspectTarget.ticketId} — After Photo (Resolution Proof)`,
+                      })
+                    }
+                    className="block w-full text-left cursor-zoom-in group relative overflow-hidden rounded-lg border border-slate-200"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={inspectTarget.resolutionProofUrl}
+                      alt="After repair proof"
+                      className="w-full max-h-56 object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    />
+                  </button>
                 ) : (
                   <div className="h-32 rounded-lg bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-slate-400 italic">
                     Pending resolution proof upload
@@ -1371,6 +1474,38 @@ export default function AdminPortalPage() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Evidence Photo Lightbox Modal */}
+      {lightboxPhoto && (
+        <div
+          onClick={() => setLightboxPhoto(null)}
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg sm:max-w-3xl mx-4 max-h-[90vh] overflow-y-auto p-4 sm:p-5 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2.5">
+              <span className="text-xs font-bold text-[#0B1B3D] truncate">
+                {lightboxPhoto.caption}
+              </span>
+              <button
+                type="button"
+                onClick={() => setLightboxPhoto(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxPhoto.url}
+              alt={lightboxPhoto.caption}
+              className="w-full max-h-[75vh] object-contain rounded-lg bg-slate-50"
+            />
           </div>
         </div>
       )}

@@ -7,7 +7,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
 import {
@@ -42,6 +42,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Wrench,
+  X,
 } from 'lucide-react';
 import {
   StatusBadge,
@@ -51,9 +52,11 @@ import {
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
 import { PulseBeacon } from '@/components/ui/PulseBeacon';
 import { TicketLifecycleStepper } from '@/components/tickets/TicketStageTimeline';
+import { TicketDetailSkeleton } from '@/components/ui/PageSkeleton';
 
 export default function TicketDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const idOrTicketId = params?.id as string;
 
   const [ticket, setTicket] = useState<ProblemTicket | null>(null);
@@ -61,7 +64,11 @@ export default function TicketDetailPage() {
   const [history, setHistory] = useState<StatusHistoryItem[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<{ url: string; caption: string } | null>(
+    null
+  );
 
   // Reporter verification form state
   const [confirmationFeedback, setConfirmationFeedback] = useState('');
@@ -83,58 +90,90 @@ export default function TicketDetailPage() {
     message: string;
   } | null>(null);
 
-  const loadData = useCallback(async () => {
-    if (!idOrTicketId) return;
-    setLoading(true);
-    try {
-      const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
-      if (meRes.ok) {
-        const meData = await meRes.json();
-        if (meData.success && meData.user) {
-          const normalizedUser: User = {
-            ...meData.user,
-            role: normalizeRole(meData.user.role),
-          };
-          setCurrentUser(normalizedUser);
-          setStoredUser(normalizedUser);
-        }
+  const loadData = useCallback(
+    async (silent = false) => {
+      if (!idOrTicketId) return;
+      if (silent) {
+        setIsRefreshing(true);
+      } else {
+        setLoading(true);
       }
+      try {
+        const [meRes, res] = await Promise.all([
+          fetch('/api/auth/me', { cache: 'no-store' }),
+          fetch(`/api/tickets/${idOrTicketId}`, { cache: 'no-store' }),
+        ]);
 
-      const res = await fetch(`/api/tickets/${idOrTicketId}`, { cache: 'no-store' });
-      if (res.status === 401 || res.status === 403) {
-        setAccessDenied(true);
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.ticket) {
-          setTicket(data.ticket);
-          setHistory(data.history || []);
-          setComments(data.comments || []);
-          setAccessDenied(false);
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          if (meData.success && meData.user) {
+            const normalizedUser: User = {
+              ...meData.user,
+              role: normalizeRole(meData.user.role),
+            };
+            setCurrentUser(normalizedUser);
+            setStoredUser(normalizedUser);
+          }
         }
+
+        if (res.status === 401 || res.status === 403) {
+          setAccessDenied(true);
+          return;
+        }
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.ticket) {
+            setTicket(data.ticket);
+            setHistory(data.history || []);
+            setComments(data.comments || []);
+            setAccessDenied(false);
+          }
+        }
+      } catch {
+        if (!silent) {
+          setNotification({
+            type: 'error',
+            message: 'Failed to load ticket record from server.',
+          });
+        }
+      } finally {
+        setLoading(false);
+        setIsRefreshing(false);
       }
-    } catch {
-      setNotification({
-        type: 'error',
-        message: 'Failed to load ticket record from server.',
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [idOrTicketId]);
+    },
+    [idOrTicketId]
+  );
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void loadData(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [loadData]);
+
+  useEffect(() => {
+    if (!lightboxPhoto) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxPhoto(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxPhoto]);
+
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
         <Header />
-        <main className="flex-1 flex items-center justify-center p-12 text-xs text-slate-500">
-          Loading MAMCET ticket record...
-        </main>
+        <TicketDetailSkeleton />
         <Footer />
       </div>
     );
@@ -144,13 +183,13 @@ export default function TicketDetailPage() {
     return (
       <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
         <Header />
-        <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-16 text-center">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
           <ShieldAlert className="w-12 h-12 text-[#A6192E] mx-auto mb-3" />
           <h2 className="text-xl font-bold text-[#0B1B3D]">Access Restricted</h2>
           <p className="text-xs text-slate-500 mt-1 mb-6">
             Please sign in with the @mamcet.com reporter account that logged this complaint or an Administrator account.
           </p>
-          <div className="flex items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <Link href="/login" className="btn-primary text-xs">
               Sign In
             </Link>
@@ -168,10 +207,10 @@ export default function TicketDetailPage() {
     return (
       <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
         <Header />
-        <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-16 text-center">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
           <AlertCircle className="w-12 h-12 text-slate-400 mx-auto mb-3" />
           <h2 className="text-xl font-bold text-[#0B1B3D]">Ticket Not Found</h2>
-          <p className="text-xs text-slate-500 mt-1 mb-6">
+          <p className="text-xs text-slate-500 mt-1 mb-6 break-words">
             No record found matching &quot;{idOrTicketId}&quot;.
           </p>
           <Link href="/track" className="btn-secondary text-xs">
@@ -209,6 +248,15 @@ export default function TicketDetailPage() {
 
     setSubmittingConfirm(true);
     setNotification(null);
+    const prevTicket = ticket;
+    setTicket({
+      ...ticket,
+      status: isSatisfied ? 'CONFIRMED' : 'REOPENED',
+      resolutionStatus: isSatisfied ? 'CONFIRMED_RESOLVED' : 'UNRESOLVED',
+      reporterConfirmation: isSatisfied ? 'CONFIRMED' : 'REOPENED',
+      confirmationFeedback: confirmationFeedback || ticket.confirmationFeedback,
+      confirmedAt: isSatisfied ? new Date().toISOString() : ticket.confirmedAt,
+    });
     try {
       const res = await fetch('/api/tickets/confirm', {
         method: 'POST',
@@ -222,6 +270,7 @@ export default function TicketDetailPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
+        setTicket(prevTicket);
         setNotification({
           type: 'error',
           message: data.error || 'Failed to submit confirmation.',
@@ -229,6 +278,9 @@ export default function TicketDetailPage() {
         return;
       }
 
+      if (data.ticket) {
+        setTicket((curr) => (curr ? { ...curr, ...data.ticket } : data.ticket));
+      }
       setConfirmationFeedback('');
       setNotification({
         type: 'success',
@@ -236,8 +288,10 @@ export default function TicketDetailPage() {
           ? 'Resolution verified! Ticket is now CONFIRMED.'
           : 'Ticket marked REOPENED for administrative review.',
       });
-      await loadData();
+      router.refresh();
+      void loadData(true);
     } catch {
+      setTicket(prevTicket);
       setNotification({
         type: 'error',
         message: 'Network error submitting confirmation.',
@@ -252,6 +306,12 @@ export default function TicketDetailPage() {
     if (!currentUser) return;
     setSubmittingTransition(true);
     setNotification(null);
+    const prevTicket = ticket;
+    setTicket({
+      ...ticket,
+      status: 'IN_PROGRESS',
+      resolutionStatus: 'IN_PROGRESS',
+    });
     try {
       const res = await fetch(`/api/tickets/${ticket.id}`, {
         method: 'PATCH',
@@ -263,18 +323,24 @@ export default function TicketDetailPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
+        setTicket(prevTicket);
         setNotification({
           type: 'error',
           message: data.error || 'Failed to mark IN_PROGRESS.',
         });
         return;
       }
+      if (data.ticket) {
+        setTicket((curr) => (curr ? { ...curr, ...data.ticket } : data.ticket));
+      }
       setNotification({
         type: 'success',
         message: 'Ticket status transitioned to IN_PROGRESS.',
       });
-      await loadData();
+      router.refresh();
+      void loadData(true);
     } catch {
+      setTicket(prevTicket);
       setNotification({
         type: 'error',
         message: 'Network error updating ticket.',
@@ -350,6 +416,17 @@ export default function TicketDetailPage() {
 
     setSubmittingTransition(true);
     setNotification(null);
+    const prevTicket = ticket;
+    const trimmedNotes = adminResolutionNotes.trim();
+    const submittedProofUrl = adminProofPreviewUrl || adminProofStorageUri;
+    setTicket({
+      ...ticket,
+      status: 'RESOLVED_BY_STAFF',
+      resolutionStatus: 'RESOLVED_PENDING_CONFIRMATION',
+      reporterConfirmation: 'PENDING',
+      resolutionNotes: trimmedNotes,
+      resolutionProofUrl: submittedProofUrl,
+    });
     try {
       const res = await fetch(`/api/tickets/${ticket.id}`, {
         method: 'PATCH',
@@ -357,12 +434,13 @@ export default function TicketDetailPage() {
         body: JSON.stringify({
           action: 'MARK_RESOLVED',
           status: 'RESOLVED_BY_STAFF',
-          resolutionNotes: adminResolutionNotes.trim(),
+          resolutionNotes: trimmedNotes,
           resolutionProofUrl: adminProofStorageUri,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
+        setTicket(prevTicket);
         setNotification({
           type: 'error',
           message: data.error || 'Failed to upload proof and resolve.',
@@ -370,6 +448,9 @@ export default function TicketDetailPage() {
         return;
       }
 
+      if (data.ticket) {
+        setTicket((curr) => (curr ? { ...curr, ...data.ticket } : data.ticket));
+      }
       setAdminResolutionNotes('');
       setAdminProofStorageUri('');
       setAdminProofPreviewUrl('');
@@ -377,8 +458,10 @@ export default function TicketDetailPage() {
         type: 'success',
         message: 'Resolution proof uploaded! Ticket is now awaiting reporter confirmation.',
       });
-      await loadData();
+      router.refresh();
+      void loadData(true);
     } catch {
+      setTicket(prevTicket);
       setNotification({
         type: 'error',
         message: 'Network error submitting resolution proof.',
@@ -393,27 +476,49 @@ export default function TicketDetailPage() {
     e.preventDefault();
     if (!currentUser || !commentText.trim()) return;
 
+    const trimmedComment = commentText.trim();
+    const tempId = `optimistic-${Date.now()}`;
+    const optimisticItem: CommentItem = {
+      id: tempId,
+      problemId: ticket.id,
+      userId: currentUser.id,
+      userName: currentUser.fullName,
+      userRole: currentUser.role,
+      comment: trimmedComment,
+      isInternalOnly: isInternalComment,
+      createdAt: new Date().toISOString(),
+    };
+    const prevComments = comments;
+    setComments((prev) => [...prev, optimisticItem]);
+    setCommentText('');
+
     try {
       const res = await fetch(`/api/tickets/${ticket.id}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          comment: commentText.trim(),
+          comment: trimmedComment,
           isInternalOnly: isInternalComment,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
+        setComments(prevComments);
+        setCommentText(trimmedComment);
         setNotification({
           type: 'error',
           message: data.error || 'Failed to add note.',
         });
         return;
       }
-      setComments((prev) => [...prev, data.comment]);
-      setCommentText('');
+      setComments((prev) =>
+        prev.map((item) => (item.id === tempId ? data.comment : item))
+      );
       setNotification({ type: 'success', message: 'Note added to ticket log.' });
+      router.refresh();
     } catch {
+      setComments(prevComments);
+      setCommentText(trimmedComment);
       setNotification({ type: 'error', message: 'Failed to post comment.' });
     }
   };
@@ -425,24 +530,35 @@ export default function TicketDetailPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-8 space-y-6">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         {/* Navigation Breadcrumb */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <Link href={portalHref} className="hover:text-[#0B1B3D]">
               {portalLabel}
             </Link>
             <span>/</span>
-            <span className="font-mono font-bold text-slate-800">{ticket.ticketId}</span>
+            <span className="font-mono font-bold text-slate-800 truncate">{ticket.ticketId}</span>
           </div>
 
-          <Link
-            href="/track"
-            className="inline-flex items-center text-slate-600 hover:text-[#0B1B3D] font-medium"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-            Track Another Ticket
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void loadData(true)}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1 text-slate-600 hover:text-[#0B1B3D] font-medium cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span>{isRefreshing ? 'Syncing...' : 'Sync'}</span>
+            </button>
+            <Link
+              href="/track"
+              className="inline-flex items-center text-slate-600 hover:text-[#0B1B3D] font-medium"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+              Track Another Ticket
+            </Link>
+          </div>
         </div>
 
         {/* Global Notification */}
@@ -470,9 +586,9 @@ export default function TicketDetailPage() {
         )}
 
         {/* Ticket Header Card */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-base sm:text-lg font-black text-[#0B1B3D]">
                   {ticket.ticketId}
@@ -480,20 +596,20 @@ export default function TicketDetailPage() {
                 <StatusBadge status={ticket.status} size="md" />
                 <SeverityBadge severity={ticket.severity} size="sm" />
               </div>
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900 mt-1">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900 mt-1 break-words">
                 {ticket.title}
               </h1>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 mt-2">
-                <div className="flex items-center text-slate-700">
-                  <MapPin className="w-3.5 h-3.5 text-[#A6192E] mr-1 shrink-0" />
-                  <span className="font-semibold">
+                <div className="flex items-start text-slate-700 min-w-0">
+                  <MapPin className="w-3.5 h-3.5 text-[#A6192E] mr-1 shrink-0 mt-0.5" />
+                  <span className="font-semibold break-words">
                     {ticket.buildingName} → {ticket.floorName} → {ticket.locationName}
                   </span>
                 </div>
                 {ticket.assetName && (
-                  <div className="inline-flex items-center text-[#0B1B3D] bg-red-50 px-2 py-0.5 rounded border border-red-200">
+                  <div className="inline-flex flex-wrap items-center text-[#0B1B3D] bg-red-50 px-2 py-0.5 rounded border border-red-200 max-w-full">
                     <Monitor className="w-3.5 h-3.5 text-[#A6192E] mr-1 shrink-0" />
-                    <span className="font-bold">Affected Asset: {ticket.assetName}</span>
+                    <span className="font-bold break-words">Affected Asset: {ticket.assetName}</span>
                     {ticket.assetCode && (
                       <span className="font-mono text-[10px] text-slate-500 ml-1">
                         ({ticket.assetCode})
@@ -580,14 +696,25 @@ export default function TicketDetailPage() {
               {ticket.resolutionProofUrl && (
                 <div>
                   <span className="text-[11px] font-bold text-slate-500 block mb-1">
-                    After-Work Resolution Proof Photo:
+                    After-Work Resolution Proof Photo (Click to Enlarge):
                   </span>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={ticket.resolutionProofUrl}
-                    alt="After-work resolution proof"
-                    className="max-h-56 rounded-lg border border-slate-200 object-cover"
-                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxPhoto({
+                        url: ticket.resolutionProofUrl as string,
+                        caption: `${ticket.ticketId} — After-Work Resolution Proof`,
+                      })
+                    }
+                    className="block max-w-full cursor-zoom-in rounded-lg overflow-hidden border border-slate-200"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={ticket.resolutionProofUrl}
+                      alt="After-work resolution proof"
+                      className="max-h-56 w-auto object-cover"
+                    />
+                  </button>
                 </div>
               )}
             </div>
@@ -628,9 +755,9 @@ export default function TicketDetailPage() {
                 </div>
               </div>
             ) : (
-              <div className="p-3 bg-white/80 rounded-lg border border-amber-300 text-xs text-amber-900">
+              <div className="p-3 bg-white/80 rounded-lg border border-amber-300 text-xs text-amber-900 break-words">
                 <span className="font-bold">Reporter Exclusive: </span>
-                Only the original reporter (<span className="font-mono font-semibold">{ticket.reporterEmail}</span>) has authority to confirm closure or reopen this complaint.
+                Only the original reporter (<span className="font-mono font-semibold break-all">{ticket.reporterEmail}</span>) has authority to confirm closure or reopen this complaint.
               </div>
             )}
           </div>
@@ -671,14 +798,14 @@ export default function TicketDetailPage() {
 
         {/* Two-Column Details & Management Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-6 min-w-0">
             {/* Description & Before / After Evidence Comparison */}
-            <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+            <div className="bg-white rounded-xl border border-slate-200 p-5 sm:p-6 space-y-4">
               <h2 className="text-sm font-bold text-[#0B1B3D] uppercase tracking-wider border-b border-slate-100 pb-2">
                 Problem Description &amp; Before / After Evidence
               </h2>
 
-              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line break-words">
                 {ticket.description}
               </p>
 
@@ -689,14 +816,23 @@ export default function TicketDetailPage() {
                       <div className="text-xs font-bold text-slate-700">
                         Before Photo (Reported Issue):
                       </div>
-                      <div className="relative rounded-lg overflow-hidden border border-slate-200 aspect-video bg-slate-100">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxPhoto({
+                            url: ticket.photoUrl as string,
+                            caption: `${ticket.ticketId} — Before Photo (Reported Issue)`,
+                          })
+                        }
+                        className="block w-full relative rounded-lg overflow-hidden border border-slate-200 aspect-video bg-slate-100 cursor-zoom-in group"
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={ticket.photoUrl}
                           alt="Complaint before repair"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                         />
-                      </div>
+                      </button>
                     </div>
                   )}
                   {ticket.resolutionProofUrl && (
@@ -704,14 +840,23 @@ export default function TicketDetailPage() {
                       <div className="text-xs font-bold text-emerald-800">
                         After Photo (Resolution Proof):
                       </div>
-                      <div className="relative rounded-lg overflow-hidden border border-emerald-200 aspect-video bg-slate-100">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxPhoto({
+                            url: ticket.resolutionProofUrl as string,
+                            caption: `${ticket.ticketId} — After Photo (Resolution Proof)`,
+                          })
+                        }
+                        className="block w-full relative rounded-lg overflow-hidden border border-emerald-200 aspect-video bg-slate-100 cursor-zoom-in group"
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={ticket.resolutionProofUrl}
                           alt="Resolution proof photo"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                         />
-                      </div>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -861,7 +1006,7 @@ export default function TicketDetailPage() {
                         adminResolutionNotes.trim().length < 5 ||
                         !adminProofStorageUri
                       }
-                      className="bg-[#A6192E] hover:bg-[#831222] disabled:opacity-45 text-white font-bold text-xs px-5 py-2.5 rounded-lg shadow-sm inline-flex items-center gap-1.5 cursor-pointer"
+                      className="w-full sm:w-auto justify-center bg-[#A6192E] hover:bg-[#831222] disabled:opacity-45 text-white font-bold text-xs px-5 py-2.5 rounded-lg shadow-sm inline-flex items-center gap-1.5 cursor-pointer text-center"
                     >
                       <FileCheck className="w-4 h-4" />
                       <span>MARK RESOLVED (AWAIT REPORTER CONFIRMATION)</span>
@@ -918,18 +1063,18 @@ export default function TicketDetailPage() {
                   onSubmit={handleAddComment}
                   className="pt-3 border-t border-slate-100 space-y-2"
                 >
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
                       placeholder="Add an update note or comment..."
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
-                      className="flex-1 text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
+                      className="flex-1 min-w-0 text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0B1B3D]"
                     />
                     <button
                       type="submit"
                       disabled={!commentText.trim()}
-                      className="bg-[#0B1B3D] hover:bg-[#162B57] disabled:opacity-40 text-white text-xs px-4 py-2 rounded-lg font-semibold transition-colors flex items-center space-x-1 cursor-pointer"
+                      className="bg-[#0B1B3D] hover:bg-[#162B57] disabled:opacity-40 text-white text-xs px-4 py-2 rounded-lg font-semibold transition-colors flex items-center justify-center space-x-1 cursor-pointer shrink-0"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>Post</span>
@@ -952,65 +1097,65 @@ export default function TicketDetailPage() {
           </div>
 
           {/* Right Column: Metadata & Audit Timeline */}
-          <div className="space-y-6">
+          <div className="space-y-6 min-w-0">
             <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 text-xs">
               <h3 className="font-bold text-[#0B1B3D] uppercase tracking-wider text-xs border-b border-slate-100 pb-2">
                 Ticket Metadata
               </h3>
 
               <div className="space-y-2.5">
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">
                     Reporter
                   </span>
                   <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                    <span className="font-bold text-slate-800">{ticket.reporterName}</span>
+                    <span className="font-bold text-slate-800 break-words">{ticket.reporterName}</span>
                     <RoleBadge role={ticket.reporterRole} />
                   </div>
-                  <span className="text-[11px] text-slate-500 font-mono block">
+                  <span className="text-[11px] text-slate-500 font-mono block break-all">
                     {ticket.reporterEmail}
                   </span>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">
                     Location
                   </span>
-                  <span className="font-bold text-slate-800">{ticket.locationName}</span>
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="font-bold text-slate-800 break-words">{ticket.locationName}</span>
+                  <span className="text-[11px] text-slate-500 block break-words">
                     {ticket.floorName}, {ticket.buildingName}
                   </span>
                 </div>
 
                 {ticket.assetName && (
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-slate-400 block text-[10px] uppercase font-bold">
                       Affected Asset
                     </span>
-                    <span className="font-bold text-[#0B1B3D] flex items-center gap-1.5 mt-0.5">
-                      <Monitor className="w-3.5 h-3.5 text-[#A6192E]" />
+                    <span className="font-bold text-[#0B1B3D] flex items-center gap-1.5 mt-0.5 break-words">
+                      <Monitor className="w-3.5 h-3.5 text-[#A6192E] shrink-0" />
                       {ticket.assetName}
                     </span>
                     {ticket.assetCode && (
-                      <span className="text-[10px] text-slate-500 font-mono block mt-0.5">
+                      <span className="text-[10px] text-slate-500 font-mono block mt-0.5 break-all">
                         Asset ID: {ticket.assetCode}
                       </span>
                     )}
                   </div>
                 )}
 
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">
                     Category
                   </span>
-                  <span className="font-bold text-slate-800">{ticket.categoryName}</span>
+                  <span className="font-bold text-slate-800 break-words">{ticket.categoryName}</span>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">
                     Routed Maintenance Unit
                   </span>
-                  <span className="font-bold text-[#A6192E]">
+                  <span className="font-bold text-[#A6192E] break-words">
                     {ticket.responsibleTeamName}
                   </span>
                 </div>
@@ -1070,6 +1215,38 @@ export default function TicketDetailPage() {
           </div>
         </div>
       </main>
+
+      {/* Evidence Photo Lightbox Modal */}
+      {lightboxPhoto && (
+        <div
+          onClick={() => setLightboxPhoto(null)}
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg sm:max-w-3xl mx-4 max-h-[90vh] overflow-y-auto p-4 sm:p-5 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2.5">
+              <span className="text-xs font-bold text-[#0B1B3D] truncate">
+                {lightboxPhoto.caption}
+              </span>
+              <button
+                type="button"
+                onClick={() => setLightboxPhoto(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxPhoto.url}
+              alt={lightboxPhoto.caption}
+              className="w-full max-h-[75vh] object-contain rounded-lg bg-slate-50"
+            />
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

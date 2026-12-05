@@ -87,12 +87,19 @@ export const Header: React.FC = () => {
     const handleHashChange = () => {
       setActiveHash(window.location.hash || '');
     };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void syncUserFromServer();
+      }
+    };
 
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('hashchange', handleHashChange);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('hashchange', handleHashChange);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [pathname, syncUserFromServer]);
 

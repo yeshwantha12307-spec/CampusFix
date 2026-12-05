@@ -329,7 +329,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 py-4 sm:py-6 px-4 sm:px-6 lg:px-8 2xl:px-12 flex items-center justify-center">
+      <main className="flex-1 w-full max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
         <div className="w-full max-w-md bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/80 shadow-xl overflow-hidden animate-fade-in-up">
           {/* Institutional Card Header */}
           <div className="bg-[#0B1B3D] text-white px-5 py-4 text-center border-b-4 border-[#A6192E]">
@@ -367,16 +367,16 @@ export default function LoginPage() {
 
           {/* Alerts */}
           {error && (
-            <div className="mx-4 mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 flex items-start space-x-2">
+            <div className="mx-4 mt-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 flex items-start space-x-2 min-w-0">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <span className="min-w-0 break-words">{error}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="mx-4 mt-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-start space-x-2">
+            <div className="mx-4 mt-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-start space-x-2 min-w-0">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <span>{successMsg}</span>
+              <span className="min-w-0 break-words">{successMsg}</span>
             </div>
           )}
 
@@ -615,7 +615,7 @@ export default function LoginPage() {
                   <div className="text-xs font-bold text-slate-800">
                     Verify Email Address
                   </div>
-                  <div className="text-[11px] text-slate-600 mt-1 font-mono">
+                  <div className="text-[11px] text-slate-600 mt-1 font-mono break-all">
                     {regEmail}
                   </div>
                 </div>

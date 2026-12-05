@@ -5,14 +5,15 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
 import { ProblemTicket } from '@/types';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { TicketCompactProgressBar } from '@/components/tickets/TicketStageTimeline';
-import { ArrowRight, LogIn, Search } from 'lucide-react';
+import { CardListSkeleton } from '@/components/ui/PageSkeleton';
+import { ArrowRight, LogIn, RefreshCw, Search } from 'lucide-react';
 
 export default function TrackReportPage() {
   const [query, setQuery] = useState('');
@@ -21,34 +22,63 @@ export default function TrackReportPage() {
   const [searched, setSearched] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
-  useEffect(() => {
-    const loadTickets = async () => {
-      try {
-        const res = await fetch('/api/tickets', { cache: 'no-store' });
-        if (res.status === 401 || res.status === 403) {
-          setIsAuthenticated(false);
-          setAllProblems([]);
-          setFilteredProblems([]);
-          return;
-        }
-        if (res.ok) {
-          const data = await res.json();
-          const list: ProblemTicket[] = data.tickets || [];
-          setIsAuthenticated(true);
-          setAllProblems(list);
-          setFilteredProblems(list.slice(0, 8));
-        }
-      } catch {
+  const loadTickets = useCallback(async (silent = false) => {
+    if (silent) {
+      setIsRefreshing(true);
+    }
+    try {
+      const res = await fetch('/api/tickets', { cache: 'no-store' });
+      if (res.status === 401 || res.status === 403) {
+        setIsAuthenticated(false);
         setAllProblems([]);
         setFilteredProblems([]);
-      } finally {
-        setLoading(false);
+        return;
+      }
+      if (res.ok) {
+        const data = await res.json();
+        const list: ProblemTicket[] = data.tickets || [];
+        setIsAuthenticated(true);
+        setAllProblems(list);
+        setFilteredProblems((prev) => {
+          if (!query.trim()) {
+            return list.slice(0, 8);
+          }
+          const q = query.trim().toUpperCase();
+          return list.filter(
+            (p) =>
+              p.ticketId.toUpperCase().includes(q) ||
+              p.locationName.toUpperCase().includes(q) ||
+              p.title.toUpperCase().includes(q) ||
+              p.categoryName.toUpperCase().includes(q)
+          );
+        });
+      }
+    } catch {
+      if (!silent) {
+        setAllProblems([]);
+        setFilteredProblems([]);
+      }
+    } finally {
+      setLoading(false);
+      setIsRefreshing(false);
+    }
+  }, [query]);
+
+  useEffect(() => {
+    loadTickets();
+  }, [loadTickets]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void loadTickets(true);
       }
     };
-
-    loadTickets();
-  }, []);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [loadTickets]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +103,7 @@ export default function TrackReportPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 sm:py-10 space-y-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <div className="inline-block text-xs font-bold text-[#A6192E] tracking-widest uppercase">
             MAMCET IT Department Service
@@ -108,21 +138,30 @@ export default function TrackReportPage() {
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-200 pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 border-b border-slate-200 pb-2">
             <span>
               {searched
                 ? `Found ${filteredProblems.length} matching tickets`
                 : 'Your Tracked Reports'}
             </span>
-            <Link href="/report" className="text-[#A6192E] font-bold hover:underline">
-              + Report New Problem
-            </Link>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void loadTickets(true)}
+                disabled={isRefreshing}
+                className="inline-flex items-center gap-1 text-slate-500 hover:text-[#0B1B3D] font-medium cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
+              </button>
+              <Link href="/report" className="text-[#A6192E] font-bold hover:underline">
+                + Report New Problem
+              </Link>
+            </div>
           </div>
 
           {loading ? (
-            <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-xs text-slate-500">
-              Loading ticket records...
-            </div>
+            <CardListSkeleton count={4} />
           ) : !isAuthenticated ? (
             <div className="bg-white rounded-xl border border-slate-200 p-10 text-center space-y-4">
               <Search className="w-10 h-10 mx-auto text-slate-300" />
@@ -169,30 +208,30 @@ export default function TrackReportPage() {
                     aria-hidden="true"
                     className="absolute top-0 inset-x-0 h-[2.5px] bg-[#A6192E] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out"
                   />
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-[#0B1B3D] bg-slate-100 px-2 py-0.5 rounded">
+                  <div className="space-y-2.5 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-[#0B1B3D] bg-slate-100 px-2 py-0.5 rounded truncate">
                         {ticket.ticketId}
                       </span>
                       <StatusBadge status={ticket.status} size="sm" />
                     </div>
 
-                    <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#A6192E] transition-colors line-clamp-1">
+                    <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#A6192E] transition-colors line-clamp-1 break-words">
                       {ticket.title}
                     </h3>
 
-                    <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed break-words">
                       {ticket.description}
                     </p>
 
                     <TicketCompactProgressBar status={ticket.status} />
                   </div>
 
-                  <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                    <span className="font-medium text-slate-700">
+                  <div className="pt-3 mt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 min-w-0">
+                    <span className="font-medium text-slate-700 truncate min-w-0">
                       {ticket.floorName} • {ticket.locationName}
                     </span>
-                    <span className="flex items-center text-[#0B1B3D] font-bold group-hover:translate-x-0.5 transition-transform">
+                    <span className="flex items-center text-[#0B1B3D] font-bold group-hover:translate-x-0.5 transition-transform shrink-0">
                       <span>View Timeline</span>
                       <ArrowRight className="w-3 h-3 ml-1" />
                     </span>

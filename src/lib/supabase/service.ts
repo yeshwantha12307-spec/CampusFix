@@ -154,22 +154,21 @@ export async function resolveProblemCollegeId(
       }
     }
 
-    if (isUuid(userId)) {
-      const { data: userRow } = await client
-        .from('users')
-        .select('college_id')
-        .eq('id', userId)
-        .maybeSingle();
-      if (userRow?.college_id && isUuid(String(userRow.college_id))) {
-        return String(userRow.college_id);
-      }
+    const [userCollegeRes, collegesRes] = await Promise.all([
+      isUuid(userId)
+        ? client.from('users').select('college_id').eq('id', userId).maybeSingle()
+        : Promise.resolve({ data: null }),
+      client.from('colleges').select('id, short_code').limit(5),
+    ]);
+
+    if (
+      userCollegeRes.data?.college_id &&
+      isUuid(String(userCollegeRes.data.college_id))
+    ) {
+      return String(userCollegeRes.data.college_id);
     }
 
-    const { data: colleges } = await client
-      .from('colleges')
-      .select('id, short_code')
-      .limit(5);
-    const list = (colleges || []) as Array<{ id: string; short_code?: string }>;
+    const list = (collegesRes.data || []) as Array<{ id: string; short_code?: string }>;
     const mamcet =
       list.find((c) => (c.short_code || '').toUpperCase() === 'MAMCET') || list[0];
     if (mamcet?.id && isUuid(mamcet.id)) {
@@ -316,32 +315,41 @@ export async function ensureSupabaseUserProfile(
   const isAdminEmail = isConfiguredAdminEmail(cleanEmail);
 
   try {
-    // 1. Lookup existing profile by auth.uid() first, then email fallback
-    const { data: byId, error: byIdError } = await dbClient
-      .from('users')
-      .select(
-        'id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at'
-      )
-      .eq('id', authUser.id)
-      .maybeSingle();
-
-    if (byIdError) {
-      console.warn('[ensureSupabaseUserProfile] users lookup by id skipped:', byIdError.message);
-    } else if (byId) {
-      existingRow = byId as Record<string, unknown>;
-    } else {
-      const { data: byEmail, error: byEmailError } = await dbClient
+    // 1. Lookup existing profile by auth.uid() and email concurrently
+    const [byIdRes, byEmailRes] = await Promise.all([
+      dbClient
+        .from('users')
+        .select(
+          'id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at'
+        )
+        .eq('id', authUser.id)
+        .maybeSingle(),
+      dbClient
         .from('users')
         .select(
           'id, college_id, department_id, email, full_name, role, is_email_verified, responsible_team_id, created_at'
         )
         .ilike('email', cleanEmail)
-        .maybeSingle();
-      if (byEmailError) {
-        console.warn('[ensureSupabaseUserProfile] users lookup by email skipped:', byEmailError.message);
-      } else if (byEmail) {
-        existingRow = byEmail as Record<string, unknown>;
-      }
+        .maybeSingle(),
+    ]);
+
+    if (byIdRes.error) {
+      console.warn(
+        '[ensureSupabaseUserProfile] users lookup by id skipped:',
+        byIdRes.error.message
+      );
+    }
+    if (byEmailRes.error) {
+      console.warn(
+        '[ensureSupabaseUserProfile] users lookup by email skipped:',
+        byEmailRes.error.message
+      );
+    }
+
+    if (byIdRes.data) {
+      existingRow = byIdRes.data as Record<string, unknown>;
+    } else if (byEmailRes.data) {
+      existingRow = byEmailRes.data as Record<string, unknown>;
     }
 
     // 2. Resolve authoritative role: ONLY ADMIN_EMAILS ('yeshwanth.it24@mamcet.com') can be ADMIN
@@ -395,20 +403,15 @@ export async function ensureSupabaseUserProfile(
 
     // 3. Provision missing user row in public.users when permitted (service role / permissive policy)
     if (!existingRow && serviceClient) {
-      const { data: colleges } = await serviceClient
-        .from('colleges')
-        .select('id, short_code')
-        .limit(5);
+      const [{ data: colleges }, { data: depts }] = await Promise.all([
+        serviceClient.from('colleges').select('id, short_code').limit(5),
+        serviceClient.from('departments').select('id, short_code').limit(5),
+      ]);
 
       const collegeList = (colleges || []) as Array<{ id: string; short_code?: string }>;
       const mamcetCollege =
         collegeList.find((c) => (c.short_code || '').toUpperCase() === 'MAMCET') ||
         collegeList[0];
-
-      const { data: depts } = await serviceClient
-        .from('departments')
-        .select('id, short_code')
-        .limit(5);
 
       const deptList = (depts || []) as Array<{ id: string; short_code?: string }>;
       const itDept =
@@ -699,7 +702,16 @@ async function mapProblemRowsToTickets(
   rows: Array<Record<string, unknown>>
 ): Promise<ProblemTicket[]> {
   if (rows.length === 0) return [];
-  const refs = await fetchSupabaseReferenceData(supabase);
+  const problemIds = rows.map((r) => String(r.id));
+
+  // Fetch institutional references and ticket attachments in a single concurrent round-trip
+  const [refs, attachmentsRes] = await Promise.all([
+    fetchSupabaseReferenceData(supabase),
+    supabase
+      .from('attachments')
+      .select('problem_id, attachment_type, file_path')
+      .in('problem_id', problemIds),
+  ]);
 
   const locMap = new Map(refs.locations.map((l) => [l.id, l]));
   const catMap = new Map(refs.categories.map((c) => [c.id, c]));
@@ -707,23 +719,19 @@ async function mapProblemRowsToTickets(
   const teamMap = new Map(refs.responsibleTeams.map((t) => [t.id, t]));
   const assetMap = new Map(refs.assets.map((a) => [a.id, a]));
 
-  // Collect attachments for rows if needed
-  const problemIds = rows.map((r) => String(r.id));
-  const { data: attachmentsData } = await supabase
-    .from('attachments')
-    .select('problem_id, attachment_type, file_path')
-    .in('problem_id', problemIds);
-
   const complaintAttachmentByProblem = new Map<string, string>();
   const proofAttachmentByProblem = new Map<string, string>();
-  for (const att of (attachmentsData || []) as Array<Record<string, unknown>>) {
+  for (const att of (attachmentsRes.data || []) as Array<Record<string, unknown>>) {
     const pid = String(att.problem_id || '');
     const fpath = String(att.file_path || '');
     const atype = String(att.attachment_type || '').toUpperCase();
     if (!pid || !fpath) continue;
-    if (atype === 'RESOLUTION_PROOF' && !proofAttachmentByProblem.has(pid)) {
+    if ((atype === 'AFTER' || atype === 'RESOLUTION_PROOF') && !proofAttachmentByProblem.has(pid)) {
       proofAttachmentByProblem.set(pid, toStorageUri(STORAGE_BUCKET, fpath));
-    } else if (atype === 'COMPLAINT_PHOTO' && !complaintAttachmentByProblem.has(pid)) {
+    } else if (
+      (atype === 'BEFORE' || atype === 'INITIAL' || atype === 'COMPLAINT_PHOTO') &&
+      !complaintAttachmentByProblem.has(pid)
+    ) {
       complaintAttachmentByProblem.set(pid, toStorageUri(STORAGE_BUCKET, fpath));
     }
   }
@@ -871,11 +879,13 @@ export async function createSupabaseProblem(
   authUser: SupabaseAuthUser,
   input: CreateSupabaseProblemInput
 ): Promise<ProblemTicket> {
-  // Always sync/upsert user profile first so students never hit reporter FK/profile errors
-  const profile = await ensureSupabaseUserProfile(supabase, authUser);
+  // Sync user profile and hydrate reference metadata in parallel
   const serviceClient = createSupabaseServiceClient();
   const dbClient = serviceClient || supabase;
-  const refs = await fetchSupabaseReferenceData(dbClient);
+  const [profile, refs] = await Promise.all([
+    ensureSupabaseUserProfile(supabase, authUser),
+    fetchSupabaseReferenceData(dbClient),
+  ]);
 
   // Resolve real Supabase UUIDs cleanly
   let resolvedLocationId = isUuid(input.locationId) ? input.locationId : '';

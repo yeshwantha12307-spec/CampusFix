@@ -24,6 +24,7 @@ import { RoleBadge, StatusBadge } from '@/components/ui/StatusBadge';
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber';
 import { PulseBeacon } from '@/components/ui/PulseBeacon';
 import { TicketCompactProgressBar } from '@/components/tickets/TicketStageTimeline';
+import { PortalDashboardSkeleton } from '@/components/ui/PageSkeleton';
 import {
   ArrowRight,
   CheckCircle2,
@@ -39,6 +40,7 @@ export default function UserDashboardPage() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [tickets, setTickets] = useState<ProblemTicket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [confirmBusyId, setConfirmBusyId] = useState<string | null>(null);
   const [reopenTicket, setReopenTicket] = useState<ProblemTicket | null>(null);
   const [reopenReason, setReopenReason] = useState('');
@@ -46,46 +48,63 @@ export default function UserDashboardPage() {
     null
   );
 
-  const loadDashboard = useCallback(async () => {
-    try {
-      const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
-      if (!meRes.ok) {
-        setStoredUser(null);
-        router.replace('/login?redirect=/dashboard');
-        return;
+  const loadDashboard = useCallback(
+    async (silent = false) => {
+      if (silent) {
+        setIsRefreshing(true);
       }
+      try {
+        const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (!meRes.ok) {
+          setStoredUser(null);
+          router.replace('/login?redirect=/dashboard');
+          return;
+        }
 
-      const meData = await meRes.json();
-      if (!meData.success || !meData.user) {
-        router.replace('/login?redirect=/dashboard');
-        return;
+        const meData = await meRes.json();
+        if (!meData.success || !meData.user) {
+          router.replace('/login?redirect=/dashboard');
+          return;
+        }
+
+        const normalizedUser: User = {
+          ...meData.user,
+          role: normalizeRole(meData.user.role),
+        };
+
+        if (isAdminRole(normalizedUser.role)) {
+          router.replace(getRoleDashboardPath(normalizedUser.role));
+          return;
+        }
+
+        setCurrentUser(normalizedUser);
+        setStoredUser(normalizedUser);
+
+        const ticketRes = await fetch('/api/tickets', { cache: 'no-store' });
+        if (ticketRes.ok) {
+          const ticketData = await ticketRes.json();
+          setTickets(ticketData.tickets || []);
+        }
+      } finally {
+        setLoading(false);
+        setIsRefreshing(false);
       }
-
-      const normalizedUser: User = {
-        ...meData.user,
-        role: normalizeRole(meData.user.role),
-      };
-
-      if (isAdminRole(normalizedUser.role)) {
-        router.replace(getRoleDashboardPath(normalizedUser.role));
-        return;
-      }
-
-      setCurrentUser(normalizedUser);
-      setStoredUser(normalizedUser);
-
-      const ticketRes = await fetch('/api/tickets', { cache: 'no-store' });
-      if (ticketRes.ok) {
-        const ticketData = await ticketRes.json();
-        setTickets(ticketData.tickets || []);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [router]);
+    },
+    [router]
+  );
 
   useEffect(() => {
     loadDashboard();
+  }, [loadDashboard]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void loadDashboard(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [loadDashboard]);
 
   const handleConfirmResolution = async (
@@ -95,6 +114,19 @@ export default function UserDashboardPage() {
   ) => {
     setConfirmBusyId(ticket.id);
     setNotice(null);
+    const previousTickets = tickets;
+    setTickets((prev) =>
+      prev.map((item) =>
+        item.id === ticket.id
+          ? {
+              ...item,
+              status: isSatisfied ? 'CONFIRMED' : 'REOPENED',
+              resolutionStatus: isSatisfied ? 'CONFIRMED_RESOLVED' : 'UNRESOLVED',
+              reporterConfirmation: isSatisfied ? 'CONFIRMED' : 'REOPENED',
+            }
+          : item
+      )
+    );
     try {
       const res = await fetch('/api/tickets/confirm', {
         method: 'POST',
@@ -107,11 +139,18 @@ export default function UserDashboardPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
+        setTickets(previousTickets);
         setNotice({
           type: 'error',
           message: data.error || 'Could not update verification status.',
         });
         return;
+      }
+
+      if (data.ticket) {
+        setTickets((prev) =>
+          prev.map((item) => (item.id === ticket.id ? { ...item, ...data.ticket } : item))
+        );
       }
 
       setNotice({
@@ -122,8 +161,10 @@ export default function UserDashboardPage() {
       });
       setReopenTicket(null);
       setReopenReason('');
-      await loadDashboard();
+      router.refresh();
+      void loadDashboard(true);
     } catch {
+      setTickets(previousTickets);
       setNotice({
         type: 'error',
         message: 'Network error while submitting confirmation.',
@@ -137,9 +178,7 @@ export default function UserDashboardPage() {
     return (
       <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
         <Header />
-        <main className="flex-1 flex items-center justify-center p-8 text-xs text-slate-500">
-          Loading MAMCET Reporter Portal...
-        </main>
+        <PortalDashboardSkeleton />
         <Footer />
       </div>
     );
@@ -164,34 +203,35 @@ export default function UserDashboardPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-8 space-y-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
         {/* Profile & Action Header */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center space-x-4">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center space-x-3 sm:space-x-4 min-w-0">
             <div className="w-12 h-12 rounded-full bg-[#0B1B3D] text-white flex items-center justify-center font-bold text-lg shrink-0">
               {currentUser.fullName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-bold text-[#0B1B3D] truncate">
+                <h1 className="text-lg font-bold text-[#0B1B3D] truncate max-w-full">
                   {currentUser.fullName}
                 </h1>
                 <RoleBadge role={currentUser.role} />
               </div>
-              <p className="text-xs text-slate-500 font-mono mt-0.5 truncate">
+              <p className="text-xs text-slate-500 font-mono mt-0.5 break-all sm:truncate">
                 {currentUser.email} • Reporter Portal
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
             <button
               type="button"
-              onClick={loadDashboard}
-              className="btn-outline text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              onClick={() => void loadDashboard(true)}
+              disabled={isRefreshing}
+              className="btn-outline text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Refresh</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
             </button>
             <Link
               href="/report"
@@ -205,7 +245,7 @@ export default function UserDashboardPage() {
 
         {notice && (
           <div
-            className={`p-3.5 rounded-xl border text-xs font-medium ${
+            className={`p-3.5 rounded-xl border text-xs font-medium break-words ${
               notice.type === 'success'
                 ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                 : 'bg-rose-50 border-rose-200 text-rose-800'
@@ -216,7 +256,7 @@ export default function UserDashboardPage() {
         )}
 
         {/* Reporter KPI Summary Cards with Count-Up */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             {
               label: 'Total Submitted',
@@ -258,7 +298,7 @@ export default function UserDashboardPage() {
             <div
               key={kpi.label}
               style={{ animationDelay: `${idx * 55}ms` }}
-              className={`relative overflow-hidden group p-4 rounded-xl border shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md animate-fade-in-up ${kpi.cardTone}`}
+              className={`relative overflow-hidden group p-4 rounded-xl border shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md animate-fade-in-up h-full flex flex-col justify-between ${kpi.cardTone}`}
             >
               <span
                 aria-hidden="true"
@@ -311,9 +351,9 @@ export default function UserDashboardPage() {
                     </span>
                   </div>
 
-                  <div>
-                    <h3 className="text-sm font-bold text-[#0B1B3D]">{t.title}</h3>
-                    <p className="text-xs text-slate-600 mt-1">{t.description}</p>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-[#0B1B3D] break-words">{t.title}</h3>
+                    <p className="text-xs text-slate-600 mt-1 break-words">{t.description}</p>
                   </div>
 
                   <div className="p-3 bg-white rounded-lg border border-amber-200 text-xs text-slate-700 space-y-2">
@@ -421,22 +461,22 @@ export default function UserDashboardPage() {
                       href={`/tickets/${t.ticketId}`}
                       className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-[#0B1B3D]/25 flex flex-col justify-between group"
                     >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[#0B1B3D]">
+                      <div className="space-y-2 min-w-0">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-bold text-[#0B1B3D] truncate">
                             {t.ticketId}
                           </span>
                           <StatusBadge status={t.status} size="sm" />
                         </div>
-                        <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#A6192E] transition-colors line-clamp-1">
+                        <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#A6192E] transition-colors line-clamp-1 break-words">
                           {t.title}
                         </h3>
-                        <p className="text-xs text-slate-500 line-clamp-2">{t.description}</p>
+                        <p className="text-xs text-slate-500 line-clamp-2 break-words">{t.description}</p>
                         <TicketCompactProgressBar status={t.status} />
                       </div>
 
-                      <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                        <span>
+                      <div className="pt-3 mt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 min-w-0">
+                        <span className="truncate min-w-0">
                           {t.floorName} • {t.locationName}
                           {t.assetName && (
                             <span className="font-bold text-[#A6192E] ml-1.5">
@@ -444,7 +484,7 @@ export default function UserDashboardPage() {
                             </span>
                           )}
                         </span>
-                        <span className="font-semibold text-[#0B1B3D]">
+                        <span className="font-semibold text-[#0B1B3D] shrink-0">
                           {t.categoryName}
                         </span>
                       </div>
@@ -471,14 +511,14 @@ export default function UserDashboardPage() {
                       href={`/tickets/${t.ticketId}`}
                       className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          <span className="font-mono text-xs font-bold text-slate-800">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-slate-800 truncate">
                             {t.ticketId}
                           </span>
                           <StatusBadge status={t.status} size="sm" />
                         </div>
-                        <div className="text-xs font-semibold text-slate-800 mt-1 line-clamp-1">
+                        <div className="text-xs font-semibold text-slate-800 mt-1 line-clamp-1 break-words">
                           {t.title}
                         </div>
                         <div className="text-[10px] text-emerald-700 mt-0.5">
@@ -498,8 +538,8 @@ export default function UserDashboardPage() {
       {/* Reopen Feedback Modal */}
       {reopenTicket && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-[calc(100vw-2rem)] sm:max-w-md p-6 space-y-4">
-            <h3 className="text-sm font-bold text-[#0B1B3D]">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <h3 className="text-sm font-bold text-[#0B1B3D] break-words">
               Reopen Ticket {reopenTicket.ticketId}
             </h3>
             <p className="text-xs text-slate-600">

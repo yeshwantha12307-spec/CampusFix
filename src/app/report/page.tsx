@@ -53,6 +53,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { SeverityBadge } from '@/components/ui/SeverityBadge';
+import { ReportWizardSkeleton } from '@/components/ui/PageSkeleton';
 
 export default function ReportProblemPage() {
   const router = useRouter();
@@ -511,6 +512,7 @@ export default function ReportProblemPage() {
 
       setCreatedTicket(finalTicket);
       setStep(6);
+      router.refresh();
     } catch {
       setError('Network error while submitting complaint. Please try again.');
     } finally {
@@ -518,12 +520,22 @@ export default function ReportProblemPage() {
     }
   };
 
-  // If user is not authenticated, show institutional authentication required notice
-  if (!isAuthLoading && !currentUser) {
+  if (isAuthLoading) {
     return (
       <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
         <Header />
-        <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-12 sm:py-16">
+        <ReportWizardSkeleton />
+        <Footer />
+      </div>
+    );
+  }
+
+  // If user is not authenticated, show institutional authentication required notice
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+        <Header />
+        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
           <div className="max-w-lg w-full mx-auto text-center space-y-6 animate-fade-in">
           <div className="w-16 h-16 rounded-full bg-red-50 text-[#A6192E] flex items-center justify-center mx-auto border border-red-200 shadow-sm">
             <ShieldCheck className="w-8 h-8" />
@@ -571,7 +583,7 @@ export default function ReportProblemPage() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Header />
 
-      <main className="flex-1 w-full max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <div className="max-w-4xl w-full mx-auto">
         
         {/* Wizard Header */}
@@ -613,18 +625,18 @@ export default function ReportProblemPage() {
         {/* Mandatory Authenticated Reporter Banner (Automatic Session Binding) */}
         {currentUser && step < 6 && (
           <div className="mb-5 p-3 bg-white rounded-lg border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center space-x-2.5">
+            <div className="flex items-center space-x-2.5 min-w-0">
               <div className="w-8 h-8 rounded-full bg-[#0B1B3D] text-white flex items-center justify-center font-bold text-xs shrink-0">
                 {currentUser.fullName.charAt(0)}
               </div>
-              <div className="text-xs">
-                <div className="font-bold text-[#0B1B3D] flex items-center gap-1.5">
-                  <span>Reporter: {currentUser.fullName}</span>
+              <div className="text-xs min-w-0">
+                <div className="font-bold text-[#0B1B3D] flex flex-wrap items-center gap-1.5">
+                  <span className="break-words">Reporter: {currentUser.fullName}</span>
                   <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.2 rounded border border-emerald-300">
                     Verified
                   </span>
                 </div>
-                <div className="text-slate-500 font-mono text-[11px]">
+                <div className="text-slate-500 font-mono text-[11px] break-all">
                   {currentUser.email} • {currentUser.role}
                 </div>
               </div>
@@ -1258,16 +1270,16 @@ export default function ReportProblemPage() {
 
                 {/* Hierarchy Summary (College -> Building -> Floor -> Room -> Asset -> Issue) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div className="p-3.5 rounded-lg border border-slate-200 bg-white space-y-1.5">
+                  <div className="p-3.5 rounded-lg border border-slate-200 bg-white space-y-1.5 min-w-0">
                     <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                       Location & Asset Hierarchy
                     </div>
-                    <div className="font-bold text-[#0B1B3D]">
+                    <div className="font-bold text-[#0B1B3D] break-words">
                       {INSTITUTION.name} → IT Building → {selectedLocation?.floorName} → {selectedLocation?.name}
                     </div>
                     {selectedAsset ? (
-                      <div className="text-[11px] text-[#A6192E] font-bold flex items-center gap-1">
-                        <Monitor className="w-3.5 h-3.5" />
+                      <div className="text-[11px] text-[#A6192E] font-bold flex items-center gap-1 break-words">
+                        <Monitor className="w-3.5 h-3.5 shrink-0" />
                         Affected Asset: {selectedAsset.name} {selectedAsset.assetCode ? `(${selectedAsset.assetCode})` : ''}
                       </div>
                     ) : (
@@ -1411,30 +1423,30 @@ export default function ReportProblemPage() {
             </div>
 
             <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 text-xs text-left space-y-2">
-              <div className="flex justify-between border-b border-slate-200 pb-1.5">
-                <span className="text-slate-500">Location:</span>
-                <span className="font-bold text-slate-800">
+              <div className="flex justify-between gap-3 border-b border-slate-200 pb-1.5">
+                <span className="text-slate-500 shrink-0">Location:</span>
+                <span className="font-bold text-slate-800 text-right break-words min-w-0">
                   {createdTicket.buildingName} → {createdTicket.floorName} → {createdTicket.locationName}
                 </span>
               </div>
               {createdTicket.assetName && (
-                <div className="flex justify-between border-b border-slate-200 pb-1.5">
-                  <span className="text-slate-500">Affected Asset:</span>
-                  <span className="font-bold text-[#0B1B3D]">
+                <div className="flex justify-between gap-3 border-b border-slate-200 pb-1.5">
+                  <span className="text-slate-500 shrink-0">Affected Asset:</span>
+                  <span className="font-bold text-[#0B1B3D] text-right break-words min-w-0">
                     {createdTicket.assetName} {createdTicket.assetCode ? `(${createdTicket.assetCode})` : ''}
                   </span>
                 </div>
               )}
-              <div className="flex justify-between border-b border-slate-200 pb-1.5">
-                <span className="text-slate-500">Issue:</span>
-                <span className="font-bold text-slate-800">{createdTicket.title}</span>
+              <div className="flex justify-between gap-3 border-b border-slate-200 pb-1.5">
+                <span className="text-slate-500 shrink-0">Issue:</span>
+                <span className="font-bold text-slate-800 text-right break-words min-w-0">{createdTicket.title}</span>
               </div>
-              <div className="flex justify-between border-b border-slate-200 pb-1.5">
-                <span className="text-slate-500">Assigned Team:</span>
-                <span className="font-bold text-[#A6192E]">{createdTicket.responsibleTeamName}</span>
+              <div className="flex justify-between gap-3 border-b border-slate-200 pb-1.5">
+                <span className="text-slate-500 shrink-0">Assigned Team:</span>
+                <span className="font-bold text-[#A6192E] text-right break-words min-w-0">{createdTicket.responsibleTeamName}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Severity:</span>
+              <div className="flex justify-between gap-3">
+                <span className="text-slate-500 shrink-0">Severity:</span>
                 <SeverityBadge severity={createdTicket.severity} size="sm" />
               </div>
             </div>
