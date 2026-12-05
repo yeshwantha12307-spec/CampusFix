@@ -13,6 +13,7 @@ import { Footer } from '@/components/common/Footer';
 import {
   getRoleDashboardPath,
   isAdminRole,
+  isAwaitingReporterConfirmation,
   normalizeRole,
   normalizeTicketStatus,
   setStoredUser,
@@ -143,12 +144,12 @@ export default function UserDashboardPage() {
     );
   }
 
-  const awaitingConfirmationTickets = tickets.filter(
-    (t) => normalizeTicketStatus(t.status) === 'AWAITING_CONFIRMATION'
+  const awaitingConfirmationTickets = tickets.filter((t) =>
+    isAwaitingReporterConfirmation(t.status)
   );
   const activeTickets = tickets.filter((t) => {
     const norm = normalizeTicketStatus(t.status);
-    return norm !== 'CONFIRMED' && norm !== 'AWAITING_CONFIRMATION';
+    return norm !== 'CONFIRMED' && !isAwaitingReporterConfirmation(t.status);
   });
   const closedTickets = tickets.filter(
     (t) => normalizeTicketStatus(t.status) === 'CONFIRMED'

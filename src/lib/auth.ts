@@ -184,6 +184,17 @@ export function canManageRoutingRules(role?: string | null): boolean {
   return normalizeRole(role) === 'ADMIN';
 }
 
+export function isAwaitingReporterConfirmation(
+  status?: TicketStatus | string | null
+): boolean {
+  const s = (status || '').trim().toUpperCase();
+  return (
+    s === 'RESOLVED_BY_STAFF' ||
+    s === 'AWAITING_CONFIRMATION' ||
+    normalizeTicketStatus(status) === 'AWAITING_CONFIRMATION'
+  );
+}
+
 export function isTicketClosedOrConfirmed(status?: TicketStatus | string | null): boolean {
   return normalizeTicketStatus(status) === 'CONFIRMED';
 }

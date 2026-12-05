@@ -12,6 +12,7 @@ import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
 import {
   isAdminRole,
+  isAwaitingReporterConfirmation,
   normalizeRole,
   normalizeTicketStatus,
   setStoredUser,
@@ -183,6 +184,7 @@ export default function TicketDetailPage() {
   }
 
   const normStatus = normalizeTicketStatus(ticket.status);
+  const isAwaitingConfirm = isAwaitingReporterConfirmation(ticket.status);
   const isReporter = Boolean(
     currentUser &&
       (currentUser.id === ticket.reporterId ||
@@ -351,7 +353,7 @@ export default function TicketDetailPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'MARK_RESOLVED',
-          status: 'AWAITING_CONFIRMATION',
+          status: 'RESOLVED_BY_STAFF',
           resolutionNotes: adminResolutionNotes.trim(),
           resolutionProofUrl: adminProofStorageUri,
         }),
@@ -370,7 +372,7 @@ export default function TicketDetailPage() {
       setAdminProofPreviewUrl('');
       setNotification({
         type: 'success',
-        message: 'Resolution proof uploaded! Ticket is now AWAITING_CONFIRMATION.',
+        message: 'Resolution proof uploaded! Ticket is now awaiting reporter confirmation.',
       });
       await loadData();
     } catch {
@@ -527,7 +529,7 @@ export default function TicketDetailPage() {
                 <ShieldCheck className="w-3.5 h-3.5 mr-1" />
                 Verified Closed (CONFIRMED)
               </span>
-            ) : normStatus === 'AWAITING_CONFIRMATION' ? (
+            ) : isAwaitingConfirm ? (
               <span className="inline-flex items-center text-xs font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded animate-pulse-subtle">
                 <AlertTriangle className="w-3.5 h-3.5 mr-1 text-amber-700" />
                 Awaiting Verification
@@ -542,8 +544,8 @@ export default function TicketDetailPage() {
           <TicketLifecycleStepper status={ticket.status} />
         </div>
 
-        {/* REPORTER VERIFICATION CARD (Only when AWAITING_CONFIRMATION) */}
-        {normStatus === 'AWAITING_CONFIRMATION' && (
+        {/* REPORTER VERIFICATION CARD (Only when RESOLVED_BY_STAFF / AWAITING_CONFIRMATION) */}
+        {isAwaitingConfirm && (
           <div className="bg-amber-50 rounded-xl border-2 border-amber-400 shadow-md p-6 space-y-4 animate-fade-in">
             <div className="flex items-start space-x-3">
               <div className="w-10 h-10 rounded-full bg-amber-200 text-amber-900 flex items-center justify-center shrink-0">
@@ -762,7 +764,7 @@ export default function TicketDetailPage() {
             {/* Admin Operations Box (Only ADMIN when open) */}
             {isAdmin &&
               normStatus !== 'CONFIRMED' &&
-              normStatus !== 'AWAITING_CONFIRMATION' && (
+              !isAwaitingConfirm && (
                 <div className="bg-slate-50 rounded-xl border border-slate-300 p-6 space-y-4">
                   <div className="flex items-center space-x-2 text-sm font-bold text-[#0B1B3D]">
                     <Wrench className="w-4 h-4 text-[#A6192E]" />

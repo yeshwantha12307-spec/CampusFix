@@ -13,6 +13,7 @@ import { Header } from '@/components/common/Header';
 import { Footer } from '@/components/common/Footer';
 import {
   isAdminRole,
+  isAwaitingReporterConfirmation,
   normalizeRole,
   normalizeTicketStatus,
   setStoredUser,
@@ -237,7 +238,7 @@ export default function AdminPortalPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'MARK_RESOLVED',
-          status: 'AWAITING_CONFIRMATION',
+          status: 'RESOLVED_BY_STAFF',
           resolutionNotes: resolutionNotes.trim(),
           resolutionProofUrl: proofStorageUri,
         }),
@@ -253,7 +254,7 @@ export default function AdminPortalPage() {
 
       setNotice({
         type: 'success',
-        message: `Ticket ${resolveTarget.ticketId} updated to AWAITING_CONFIRMATION. Original reporter will verify to confirm closure.`,
+        message: `Ticket ${resolveTarget.ticketId} marked RESOLVED_BY_STAFF (Awaiting Reporter Confirmation).`,
       });
       setResolveTarget(null);
       setResolutionNotes('');
@@ -304,8 +305,8 @@ export default function AdminPortalPage() {
     const s = normalizeTicketStatus(t.status);
     return s === 'SUBMITTED' || s === 'IN_PROGRESS' || s === 'REOPENED';
   }).length;
-  const awaitingConfirmationCount = tickets.filter(
-    (t) => normalizeTicketStatus(t.status) === 'AWAITING_CONFIRMATION'
+  const awaitingConfirmationCount = tickets.filter((t) =>
+    isAwaitingReporterConfirmation(t.status)
   ).length;
   const verifiedClosedCount = tickets.filter(
     (t) => normalizeTicketStatus(t.status) === 'CONFIRMED'
@@ -339,8 +340,8 @@ export default function AdminPortalPage() {
     const s = normalizeTicketStatus(t.status);
     return s === 'SUBMITTED' || s === 'IN_PROGRESS' || s === 'REOPENED';
   });
-  const awaitingConfirmationTickets = filteredTickets.filter(
-    (t) => normalizeTicketStatus(t.status) === 'AWAITING_CONFIRMATION'
+  const awaitingConfirmationTickets = filteredTickets.filter((t) =>
+    isAwaitingReporterConfirmation(t.status)
   );
   const verifiedClosedTickets = filteredTickets.filter(
     (t) => normalizeTicketStatus(t.status) === 'CONFIRMED'

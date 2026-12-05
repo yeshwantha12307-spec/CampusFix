@@ -1161,13 +1161,84 @@ export async function transitionSupabaseProblem(
     severity?: SeverityLevel;
   }
 ): Promise<ProblemTicket> {
-  const client = createSupabaseServiceClient() || supabase;
+  const serviceClient = createSupabaseServiceClient();
+  const client = serviceClient || supabase;
   const detail = await getSupabaseProblemDetail(client, idOrTicketId, actor);
   if (!detail) {
     throw new Error('Ticket not found.');
   }
 
   const ticket = detail.ticket;
+
+  // Read authoritative raw status directly from DB to step cleanly
+  const { data: liveRow } = await client
+    .from('problems')
+    .select('id, status, resolution_proof_url, resolution_notes')
+    .eq('id', ticket.id)
+    .maybeSingle();
+
+  const rawPrev = String(liveRow?.status || ticket.status).toUpperCase();
+  const isAlreadyAwaitingConfirm =
+    rawPrev === 'RESOLVED_BY_STAFF' || rawPrev === 'AWAITING_CONFIRMATION';
+  const isAlreadyClosed = rawPrev === 'CONFIRMED' || rawPrev === 'CLOSED';
+
+  if (isAlreadyClosed) {
+    throw new Error('Verified/closed complaints cannot be modified.');
+  }
+
+  // Helper to invoke staff_transition_problem safely, auto-handling ASSIGNED hop if required
+  const invokeStaffStep = async (
+    targetStatus: 'ACCEPTED' | 'IN_PROGRESS' | 'RESOLVED_BY_STAFF',
+    note: string,
+    resNotes: string | null = null,
+    resProofPath: string | null = null
+  ): Promise<{
+    row: Record<string, unknown> | null;
+    error: { code?: string; message?: string } | null;
+  }> => {
+    const res = await supabase.rpc('staff_transition_problem', {
+      p_problem_id: ticket.id,
+      p_new_status: targetStatus,
+      p_note: note,
+      p_resolution_notes: resNotes,
+      p_resolution_proof_url: resProofPath,
+    });
+    return {
+      row: !res.error && res.data ? (res.data as Record<string, unknown>) : null,
+      error: res.error,
+    };
+  };
+
+  const ensureAcceptedFromIntake = async (): Promise<{
+    row: Record<string, unknown> | null;
+    error: { code?: string; message?: string } | null;
+  }> => {
+    const acceptAttempt = await invokeStaffStep(
+      'ACCEPTED',
+      `Accepted for resolution by Admin (${actor.fullName}).`
+    );
+
+    if (
+      acceptAttempt.error &&
+      (acceptAttempt.error.message || '').toLowerCase().includes('invalid workflow transition')
+    ) {
+      // Live DB requires ASSIGNED before ACCEPTED
+      const assignRes = await supabase.rpc('assign_campus_problem', {
+        p_problem_id: ticket.id,
+        p_assigned_to_user_id: actor.id,
+        p_team_id: ticket.responsibleTeamId || null,
+        p_note: `Assigned to Admin (${actor.fullName}) for resolution.`,
+      });
+      if (!assignRes.error) {
+        return await invokeStaffStep(
+          'ACCEPTED',
+          `Accepted after assignment by Admin (${actor.fullName}).`
+        );
+      }
+    }
+
+    return acceptAttempt;
+  };
 
   if (params.action === 'MARK_RESOLVED') {
     const notes = (params.resolutionNotes || '').trim();
@@ -1188,80 +1259,88 @@ export async function transitionSupabaseProblem(
         actor.id
       );
 
+    // Idempotent guard: already RESOLVED_BY_STAFF or AWAITING_CONFIRMATION -> return cleanly
+    if (isAlreadyAwaitingConfirm) {
+      if (canonicalProofPath) {
+        await supabase.rpc('register_problem_attachment', {
+          p_problem_id: ticket.id,
+          p_attachment_type: 'AFTER',
+          p_file_name: canonicalProofPath.split('/').pop() || 'resolution-proof.jpg',
+          p_file_path: canonicalProofPath,
+          p_mime_type: inferMimeTypeFromPath(canonicalProofPath),
+          p_file_size_bytes: 102400,
+        });
+
+        if (serviceClient && !liveRow?.resolution_proof_url) {
+          await serviceClient
+            .from('problems')
+            .update({
+              resolution_notes: notes || liveRow?.resolution_notes,
+              resolution_proof_url: canonicalProofPath,
+            })
+            .eq('id', ticket.id);
+        }
+      }
+
+      const refreshed = await getSupabaseProblemDetail(client, ticket.id, actor);
+      return refreshed ? refreshed.ticket : ticket;
+    }
+
     let updatedRow: Record<string, unknown> | null = null;
     let rpcError: { code?: string; message?: string } | null = null;
 
     if (canonicalProofPath) {
-      // Read live raw status so we step cleanly through staff_transition_problem state machine
-      const { data: liveRow } = await client
-        .from('problems')
-        .select('status')
-        .eq('id', ticket.id)
-        .maybeSingle();
-
-      const rawPrev = String(liveRow?.status || ticket.status).toUpperCase();
-      const transitionChain: Array<{
-        status: string;
-        note: string;
-        includeProof: boolean;
-      }> = [];
-
+      // Valid SQL chain ending strictly at RESOLVED_BY_STAFF (reporter verification handles confirmation/closure)
       if (
         rawPrev === 'REPORTED' ||
         rawPrev === 'SUBMITTED' ||
-        rawPrev === 'ASSIGNED' ||
         rawPrev === 'REOPENED'
       ) {
-        transitionChain.push({
-          status: 'ACCEPTED',
-          note: `Accepted for resolution by Admin (${actor.fullName}).`,
-          includeProof: false,
-        });
-      }
-      if (
-        rawPrev === 'REPORTED' ||
-        rawPrev === 'SUBMITTED' ||
-        rawPrev === 'ASSIGNED' ||
-        rawPrev === 'REOPENED' ||
-        rawPrev === 'ACCEPTED'
-      ) {
-        transitionChain.push({
-          status: 'IN_PROGRESS',
-          note: `Work in progress by Admin (${actor.fullName}).`,
-          includeProof: false,
-        });
-      }
-      if (rawPrev !== 'RESOLVED_BY_STAFF' && rawPrev !== 'AWAITING_CONFIRMATION') {
-        transitionChain.push({
-          status: 'RESOLVED_BY_STAFF',
-          note: `Repair completed by Admin (${actor.fullName}).`,
-          includeProof: true,
-        });
-      }
-      transitionChain.push({
-        status: 'AWAITING_CONFIRMATION',
-        note: `Admin ${actor.fullName} uploaded resolution proof and marked resolved.`,
-        includeProof: true,
-      });
-
-      for (const step of transitionChain) {
-        const { data: stepData, error: stepErr } = await supabase.rpc(
-          'staff_transition_problem',
-          {
-            p_problem_id: ticket.id,
-            p_new_status: step.status,
-            p_note: step.note,
-            p_resolution_notes: step.includeProof ? notes : null,
-            p_resolution_proof_url: step.includeProof ? canonicalProofPath : null,
-          }
-        );
-
-        if (stepErr) {
-          rpcError = stepErr;
-          updatedRow = null;
-          break;
+        const stepAcc = await ensureAcceptedFromIntake();
+        if (stepAcc.error) {
+          rpcError = stepAcc.error;
+        } else {
+          updatedRow = stepAcc.row;
         }
-        updatedRow = (stepData as Record<string, unknown>) || updatedRow;
+      } else if (rawPrev === 'ASSIGNED') {
+        const stepAcc = await invokeStaffStep(
+          'ACCEPTED',
+          `Accepted by Admin (${actor.fullName}).`
+        );
+        if (stepAcc.error) {
+          rpcError = stepAcc.error;
+        } else {
+          updatedRow = stepAcc.row;
+        }
+      }
+
+      if (
+        !rpcError &&
+        rawPrev !== 'IN_PROGRESS'
+      ) {
+        const stepProgress = await invokeStaffStep(
+          'IN_PROGRESS',
+          `Work in progress by Admin (${actor.fullName}).`
+        );
+        if (stepProgress.error) {
+          rpcError = stepProgress.error;
+        } else {
+          updatedRow = stepProgress.row;
+        }
+      }
+
+      if (!rpcError) {
+        const stepResolved = await invokeStaffStep(
+          'RESOLVED_BY_STAFF',
+          `Admin ${actor.fullName} uploaded resolution proof and marked resolved.`,
+          notes,
+          canonicalProofPath
+        );
+        if (stepResolved.error) {
+          rpcError = stepResolved.error;
+        } else {
+          updatedRow = stepResolved.row;
+        }
       }
     }
 
@@ -1273,7 +1352,7 @@ export async function transitionSupabaseProblem(
       const { data: directUpdated, error: updErr } = await client
         .from('problems')
         .update({
-          status: 'AWAITING_CONFIRMATION',
+          status: 'RESOLVED_BY_STAFF',
           resolution_status: 'RESOLVED_PENDING_CONFIRMATION',
           reporter_confirmation: 'PENDING',
           resolution_notes: notes,
@@ -1294,8 +1373,8 @@ export async function transitionSupabaseProblem(
       updatedRow = directUpdated as Record<string, unknown>;
       await client.from('problem_status_history').insert({
         problem_id: ticket.id,
-        previous_status: ticket.status,
-        new_status: 'AWAITING_CONFIRMATION',
+        previous_status: rawPrev,
+        new_status: 'RESOLVED_BY_STAFF',
         changed_by_user_id: actor.id,
         changed_by_name: actor.fullName,
         changed_by_role: actor.role,
@@ -1324,46 +1403,44 @@ export async function transitionSupabaseProblem(
     return mapped[0];
   }
 
-  // START_WORK -> IN_PROGRESS (step ACCEPTED first when needed by SQL state machine)
-  const { data: liveRow } = await client
-    .from('problems')
-    .select('status')
-    .eq('id', ticket.id)
-    .maybeSingle();
-
-  const rawPrev = String(liveRow?.status || ticket.status).toUpperCase();
-  const startChain: string[] =
-    rawPrev === 'REPORTED' ||
-    rawPrev === 'SUBMITTED' ||
-    rawPrev === 'ASSIGNED' ||
-    rawPrev === 'REOPENED'
-      ? ['ACCEPTED', 'IN_PROGRESS']
-      : ['IN_PROGRESS'];
+  // START_WORK -> IN_PROGRESS
+  if (rawPrev === 'IN_PROGRESS' || isAlreadyAwaitingConfirm) {
+    const refreshed = await getSupabaseProblemDetail(client, ticket.id, actor);
+    return refreshed ? refreshed.ticket : ticket;
+  }
 
   let updatedRow: Record<string, unknown> | null = null;
   let rpcError: { code?: string; message?: string } | null = null;
 
-  for (const stepStatus of startChain) {
-    const { data: stepData, error: stepErr } = await supabase.rpc(
-      'staff_transition_problem',
-      {
-        p_problem_id: ticket.id,
-        p_new_status: stepStatus,
-        p_note:
-          stepStatus === 'ACCEPTED'
-            ? `Accepted by Admin (${actor.fullName}).`
-            : `Marked IN_PROGRESS by Admin (${actor.fullName}).`,
-        p_resolution_notes: null,
-        p_resolution_proof_url: null,
-      }
-    );
-
-    if (stepErr) {
-      rpcError = stepErr;
-      updatedRow = null;
-      break;
+  if (rawPrev === 'REPORTED' || rawPrev === 'SUBMITTED' || rawPrev === 'REOPENED') {
+    const stepAcc = await ensureAcceptedFromIntake();
+    if (stepAcc.error) {
+      rpcError = stepAcc.error;
+    } else {
+      updatedRow = stepAcc.row;
     }
-    updatedRow = (stepData as Record<string, unknown>) || updatedRow;
+  } else if (rawPrev === 'ASSIGNED') {
+    const stepAcc = await invokeStaffStep(
+      'ACCEPTED',
+      `Accepted by Admin (${actor.fullName}).`
+    );
+    if (stepAcc.error) {
+      rpcError = stepAcc.error;
+    } else {
+      updatedRow = stepAcc.row;
+    }
+  }
+
+  if (!rpcError) {
+    const stepProg = await invokeStaffStep(
+      'IN_PROGRESS',
+      `Marked IN_PROGRESS by Admin (${actor.fullName}).`
+    );
+    if (stepProg.error) {
+      rpcError = stepProg.error;
+    } else {
+      updatedRow = stepProg.row;
+    }
   }
 
   if (rpcError) {
@@ -1389,7 +1466,7 @@ export async function transitionSupabaseProblem(
     updatedRow = directUpdated as Record<string, unknown>;
     await client.from('problem_status_history').insert({
       problem_id: ticket.id,
-      previous_status: ticket.status,
+      previous_status: rawPrev,
       new_status: 'IN_PROGRESS',
       changed_by_user_id: actor.id,
       changed_by_name: actor.fullName,
@@ -1408,7 +1485,8 @@ export async function attachSupabaseComplaintPhoto(
   idOrTicketId: string,
   photoUrl: string
 ): Promise<ProblemTicket> {
-  const client = createSupabaseServiceClient() || supabase;
+  const serviceClient = createSupabaseServiceClient();
+  const client = serviceClient || supabase;
   const detail = await getSupabaseProblemDetail(client, idOrTicketId, actor);
   if (!detail) {
     throw new Error('Ticket not found.');
@@ -1570,7 +1648,8 @@ export async function addSupabaseComment(
   comment: string,
   isInternalOnly: boolean
 ): Promise<CommentItem> {
-  const client = createSupabaseServiceClient() || supabase;
+  const serviceClient = createSupabaseServiceClient();
+  const client = serviceClient || supabase;
   const detail = await getSupabaseProblemDetail(client, idOrTicketId, actor);
   if (!detail) {
     throw new Error('Ticket not found.');
