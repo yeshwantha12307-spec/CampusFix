@@ -6,6 +6,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveServerAuthContext } from '@/lib/auth-server';
 import { serverDb } from '@/lib/server-db';
+import { hasSupabaseConfig } from '@/lib/supabase/config';
+import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { confirmSupabaseProblem } from '@/lib/supabase/service';
 
 export async function POST(req: NextRequest) {
@@ -32,9 +34,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (authCtx.isSupabaseSession && authCtx.supabase) {
+    const supabaseClient = authCtx.supabase || createSupabaseServiceClient();
+    if (hasSupabaseConfig() && supabaseClient && (authCtx.isSupabaseSession || createSupabaseServiceClient())) {
       const updated = await confirmSupabaseProblem(
-        authCtx.supabase,
+        supabaseClient,
         authCtx.user,
         ticketId,
         Boolean(isSatisfied),
@@ -45,6 +48,7 @@ export async function POST(req: NextRequest) {
         success: true,
         ticket: updated,
         status: updated.status,
+        resolutionStatus: updated.resolutionStatus,
         reporterConfirmation: updated.reporterConfirmation,
         message: isSatisfied
           ? 'Resolution verified. Ticket is now CONFIRMED.'

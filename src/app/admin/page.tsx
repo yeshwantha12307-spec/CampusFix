@@ -14,6 +14,7 @@ import { Footer } from '@/components/common/Footer';
 import {
   isAdminRole,
   isAwaitingReporterConfirmation,
+  isVerifiedClosedStatus,
   normalizeRole,
   normalizeTicketStatus,
   setStoredUser,
@@ -346,20 +347,31 @@ export default function AdminPortalPage() {
   // Exact 4 KPI Counts specified
   const totalReports = tickets.length;
   const pendingActionCount = tickets.filter((t) => {
-    const s = normalizeTicketStatus(t.status);
+    if (isVerifiedClosedStatus(t.status, t.resolutionStatus, t.reporterConfirmation)) {
+      return false;
+    }
+    const s = normalizeTicketStatus(t.status, t.resolutionStatus);
     return s === 'SUBMITTED' || s === 'IN_PROGRESS' || s === 'REOPENED';
   }).length;
-  const awaitingConfirmationCount = tickets.filter((t) =>
-    isAwaitingReporterConfirmation(t.status)
+  const awaitingConfirmationCount = tickets.filter(
+    (t) =>
+      !isVerifiedClosedStatus(t.status, t.resolutionStatus, t.reporterConfirmation) &&
+      isAwaitingReporterConfirmation(t.status)
   ).length;
-  const verifiedClosedCount = tickets.filter(
-    (t) => normalizeTicketStatus(t.status) === 'CONFIRMED'
+  const verifiedClosedCount = tickets.filter((t) =>
+    isVerifiedClosedStatus(t.status, t.resolutionStatus, t.reporterConfirmation)
   ).length;
 
   const floors = Array.from(new Set(tickets.map((t) => t.floorName).filter(Boolean)));
 
   const filteredTickets = tickets.filter((t) => {
-    const normStatus = normalizeTicketStatus(t.status);
+    const normStatus = isVerifiedClosedStatus(
+      t.status,
+      t.resolutionStatus,
+      t.reporterConfirmation
+    )
+      ? 'CONFIRMED'
+      : normalizeTicketStatus(t.status, t.resolutionStatus);
     if (statusFilter !== 'ALL' && normStatus !== statusFilter) return false;
     if (severityFilter !== 'ALL' && t.severity !== severityFilter) return false;
     if (floorFilter !== 'ALL' && t.floorName !== floorFilter) return false;
@@ -381,14 +393,19 @@ export default function AdminPortalPage() {
 
   // Clean 3-Bucket Operational Separation across all Student & Faculty reports
   const pendingActiveTickets = filteredTickets.filter((t) => {
-    const s = normalizeTicketStatus(t.status);
+    if (isVerifiedClosedStatus(t.status, t.resolutionStatus, t.reporterConfirmation)) {
+      return false;
+    }
+    const s = normalizeTicketStatus(t.status, t.resolutionStatus);
     return s === 'SUBMITTED' || s === 'IN_PROGRESS' || s === 'REOPENED';
   });
-  const awaitingConfirmationTickets = filteredTickets.filter((t) =>
-    isAwaitingReporterConfirmation(t.status)
+  const awaitingConfirmationTickets = filteredTickets.filter(
+    (t) =>
+      !isVerifiedClosedStatus(t.status, t.resolutionStatus, t.reporterConfirmation) &&
+      isAwaitingReporterConfirmation(t.status)
   );
-  const verifiedClosedTickets = filteredTickets.filter(
-    (t) => normalizeTicketStatus(t.status) === 'CONFIRMED'
+  const verifiedClosedTickets = filteredTickets.filter((t) =>
+    isVerifiedClosedStatus(t.status, t.resolutionStatus, t.reporterConfirmation)
   );
 
   const ticketSections = [

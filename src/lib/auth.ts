@@ -46,13 +46,37 @@ export function normalizeRole(rawRole?: string | null): UserRole {
 }
 
 /**
- * Normalizes status values across legacy ('REPORTED','CLOSED') and current ('SUBMITTED','CONFIRMED') enums.
+ * Returns true when a complaint has been verified and closed by the reporter
+ * across current/legacy status & resolutionStatus conventions.
+ */
+export function isVerifiedClosedStatus(
+  status?: TicketStatus | string | null,
+  resolutionStatus?: string | null,
+  reporterConfirmation?: string | null
+): boolean {
+  const s = (status || '').trim().toUpperCase();
+  const res = (resolutionStatus || '').trim().toUpperCase();
+  const conf = (reporterConfirmation || '').trim().toUpperCase();
+  return (
+    s === 'CONFIRMED' ||
+    s === 'CLOSED' ||
+    s === 'VERIFIED_CLOSED' ||
+    res === 'VERIFIED_CLOSED' ||
+    res === 'CONFIRMED_RESOLVED' ||
+    conf === 'CONFIRMED'
+  );
+}
+
+/**
+ * Normalizes status values across legacy ('REPORTED','CLOSED','VERIFIED_CLOSED')
+ * and current ('SUBMITTED','CONFIRMED') enums.
  */
 export function normalizeTicketStatus(
-  status?: string | null
+  status?: string | null,
+  resolutionStatus?: string | null
 ): 'SUBMITTED' | 'IN_PROGRESS' | 'AWAITING_CONFIRMATION' | 'CONFIRMED' | 'REOPENED' {
+  if (isVerifiedClosedStatus(status, resolutionStatus)) return 'CONFIRMED';
   const s = (status || '').trim().toUpperCase();
-  if (s === 'CONFIRMED' || s === 'CLOSED') return 'CONFIRMED';
   if (s === 'AWAITING_CONFIRMATION' || s === 'RESOLVED_BY_STAFF') return 'AWAITING_CONFIRMATION';
   if (s === 'IN_PROGRESS' || s === 'ASSIGNED' || s === 'ACCEPTED') return 'IN_PROGRESS';
   if (s === 'REOPENED') return 'REOPENED';
@@ -195,8 +219,11 @@ export function isAwaitingReporterConfirmation(
   );
 }
 
-export function isTicketClosedOrConfirmed(status?: TicketStatus | string | null): boolean {
-  return normalizeTicketStatus(status) === 'CONFIRMED';
+export function isTicketClosedOrConfirmed(
+  status?: TicketStatus | string | null,
+  resolutionStatus?: string | null
+): boolean {
+  return isVerifiedClosedStatus(status, resolutionStatus);
 }
 
 /**

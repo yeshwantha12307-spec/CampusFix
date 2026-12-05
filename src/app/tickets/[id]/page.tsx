@@ -183,8 +183,11 @@ export default function TicketDetailPage() {
     );
   }
 
-  const normStatus = normalizeTicketStatus(ticket.status);
-  const isAwaitingConfirm = isAwaitingReporterConfirmation(ticket.status);
+  const normStatus = normalizeTicketStatus(ticket.status, ticket.resolutionStatus);
+  const isAwaitingConfirm =
+    normStatus !== 'CONFIRMED' &&
+    ticket.reporterConfirmation !== 'CONFIRMED' &&
+    isAwaitingReporterConfirmation(ticket.status);
   const isReporter = Boolean(
     currentUser &&
       (currentUser.id === ticket.reporterId ||

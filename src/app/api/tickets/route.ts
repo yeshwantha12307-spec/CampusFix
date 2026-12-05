@@ -8,8 +8,16 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveServerAuthContext } from '@/lib/auth-server';
-import { canSubmitProblem, normalizeRole, validateMamcetDomain } from '@/lib/auth';
+import {
+  canSubmitProblem,
+  isAdminRole,
+  isConfiguredAdminEmail,
+  normalizeRole,
+  validateMamcetDomain,
+} from '@/lib/auth';
 import { serverDb } from '@/lib/server-db';
+import { hasSupabaseConfig } from '@/lib/supabase/config';
+import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import {
   createSupabaseProblem,
   listSupabaseProblems,
@@ -34,8 +42,23 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    if (authCtx.isSupabaseSession && authCtx.supabase) {
-      const tickets = await listSupabaseProblems(authCtx.supabase, authCtx.user);
+    const isAdmin =
+      isAdminRole(authCtx.user.role) || isConfiguredAdminEmail(authCtx.user.email);
+    const adminUser = isAdmin
+      ? { ...authCtx.user, role: 'ADMIN' as const }
+      : authCtx.user;
+
+    // Ensure authenticated ADMIN users reliably fetch all Supabase campus tickets
+    // even if SSR session vs cookie vs service-role headers vary
+    const serviceClient = createSupabaseServiceClient();
+    const supabaseClient = isAdmin
+      ? serviceClient || authCtx.supabase
+      : authCtx.isSupabaseSession
+      ? authCtx.supabase
+      : serviceClient;
+
+    if (hasSupabaseConfig() && supabaseClient && (authCtx.isSupabaseSession || isAdmin)) {
+      const tickets = await listSupabaseProblems(supabaseClient, adminUser);
       return NextResponse.json({
         success: true,
         tickets,
@@ -44,10 +67,10 @@ export async function GET(req: NextRequest) {
     }
 
     const tickets = serverDb.getProblemsForUser({
-      id: authCtx.user.id,
-      email: authCtx.user.email,
-      role: authCtx.user.role,
-      responsibleTeamId: authCtx.user.responsibleTeamId,
+      id: adminUser.id,
+      email: adminUser.email,
+      role: adminUser.role,
+      responsibleTeamId: adminUser.responsibleTeamId,
     });
 
     return NextResponse.json({

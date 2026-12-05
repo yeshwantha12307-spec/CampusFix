@@ -14,6 +14,7 @@ import {
   getRoleDashboardPath,
   isAdminRole,
   isAwaitingReporterConfirmation,
+  isVerifiedClosedStatus,
   normalizeRole,
   normalizeTicketStatus,
   setStoredUser,
@@ -144,15 +145,19 @@ export default function UserDashboardPage() {
     );
   }
 
-  const awaitingConfirmationTickets = tickets.filter((t) =>
-    isAwaitingReporterConfirmation(t.status)
+  const awaitingConfirmationTickets = tickets.filter(
+    (t) =>
+      !isVerifiedClosedStatus(t.status, t.resolutionStatus, t.reporterConfirmation) &&
+      isAwaitingReporterConfirmation(t.status)
   );
   const activeTickets = tickets.filter((t) => {
-    const norm = normalizeTicketStatus(t.status);
-    return norm !== 'CONFIRMED' && !isAwaitingReporterConfirmation(t.status);
+    return (
+      !isVerifiedClosedStatus(t.status, t.resolutionStatus, t.reporterConfirmation) &&
+      !isAwaitingReporterConfirmation(t.status)
+    );
   });
-  const closedTickets = tickets.filter(
-    (t) => normalizeTicketStatus(t.status) === 'CONFIRMED'
+  const closedTickets = tickets.filter((t) =>
+    isVerifiedClosedStatus(t.status, t.resolutionStatus, t.reporterConfirmation)
   );
 
   return (

@@ -29,6 +29,7 @@ import {
 import {
   inferRoleFromMamcetEmail,
   isConfiguredAdminEmail,
+  isVerifiedClosedStatus,
   normalizeRole,
   normalizeTicketStatus,
   validateMamcetDomain,
@@ -784,7 +785,16 @@ async function mapProblemRowsToTickets(
         assignedStaffId: r.assigned_staff_id ? String(r.assigned_staff_id) : undefined,
         assignedStaffName:
           typeof r.assigned_staff_name === 'string' ? r.assigned_staff_name : undefined,
-        status: normalizeTicketStatus(String(r.status || 'SUBMITTED')),
+        status: isVerifiedClosedStatus(
+          typeof r.status === 'string' ? r.status : undefined,
+          typeof r.resolution_status === 'string' ? r.resolution_status : undefined,
+          typeof r.reporter_confirmation === 'string' ? r.reporter_confirmation : undefined
+        )
+          ? 'CONFIRMED'
+          : normalizeTicketStatus(
+              String(r.status || 'SUBMITTED'),
+              typeof r.resolution_status === 'string' ? r.resolution_status : undefined
+            ),
         resolutionStatus: (String(r.resolution_status || 'UNRESOLVED').toUpperCase() as ProblemTicket['resolutionStatus']),
         reporterConfirmation: (String(r.reporter_confirmation || 'NOT_APPLICABLE').toUpperCase() as ProblemTicket['reporterConfirmation']),
         resolutionNotes:
@@ -808,14 +818,17 @@ export async function listSupabaseProblems(
   supabase: SupabaseClient,
   user: User
 ): Promise<ProblemTicket[]> {
-  const client = createSupabaseServiceClient() || supabase;
+  const serviceClient = createSupabaseServiceClient();
+  const client = serviceClient || supabase;
+  const isAdminUser =
+    normalizeRole(user.role) === 'ADMIN' || isConfiguredAdminEmail(user.email);
 
   let query = client
     .from('problems')
     .select('*')
     .order('created_at', { ascending: false });
 
-  if (normalizeRole(user.role) !== 'ADMIN') {
+  if (!isAdminUser) {
     query = query.or(
       `reporter_id.eq.${user.id},reporter_email.ilike.${user.email.toLowerCase().trim()}`
     );
@@ -1578,6 +1591,18 @@ export async function confirmSupabaseProblem(
     throw new Error('Please provide feedback (minimum 3 characters) when reopening a ticket.');
   }
 
+  // Idempotent return if already confirmed & reporter confirms again
+  if (
+    isSatisfied &&
+    isVerifiedClosedStatus(
+      ticket.status,
+      ticket.resolutionStatus,
+      ticket.reporterConfirmation
+    )
+  ) {
+    return ticket;
+  }
+
   const { data: rpcUpdated, error: rpcError } = await supabase.rpc(
     'reporter_confirm_problem',
     {
@@ -1591,54 +1616,68 @@ export async function confirmSupabaseProblem(
     !rpcError && rpcUpdated ? (rpcUpdated as Record<string, unknown>) : null;
 
   if (rpcError) {
-    if (!isRpcMissingError(rpcError) && !createSupabaseServiceClient()) {
-      throw new Error(rpcError.message);
-    }
     const now = new Date().toISOString();
-    const nextStatus: TicketStatus = isSatisfied ? 'CONFIRMED' : 'REOPENED';
+    const candidateStatuses: TicketStatus[] = isSatisfied
+      ? ['CONFIRMED', 'CLOSED']
+      : ['REOPENED'];
 
-    const { data: directUpdated, error: updErr } = await client
-      .from('problems')
-      .update({
-        status: nextStatus,
-        resolution_status: isSatisfied ? 'CONFIRMED_RESOLVED' : 'UNRESOLVED',
-        reporter_confirmation: isSatisfied ? 'CONFIRMED' : 'REOPENED',
-        confirmation_feedback:
-          cleanFeedback || (isSatisfied ? 'Verified satisfied by reporter.' : ''),
-        confirmed_at: isSatisfied ? now : null,
-        reopened_count: isSatisfied ? ticket.reopenedCount : ticket.reopenedCount + 1,
-        ...(isSatisfied
-          ? {}
-          : {
-              resolution_notes: null,
-              resolution_proof_url: null,
-              resolved_at: null,
-            }),
-      })
-      .eq('id', ticket.id)
-      .select('*')
-      .single();
+    let lastUpdError: string | null = null;
+    for (const candidateStatus of candidateStatuses) {
+      const { data: directUpdated, error: updErr } = await client
+        .from('problems')
+        .update({
+          status: candidateStatus,
+          resolution_status: isSatisfied ? 'CONFIRMED_RESOLVED' : 'UNRESOLVED',
+          reporter_confirmation: isSatisfied ? 'CONFIRMED' : 'REOPENED',
+          confirmation_feedback:
+            cleanFeedback || (isSatisfied ? 'Verified satisfied by reporter.' : ''),
+          confirmed_at: isSatisfied ? now : null,
+          reopened_count: isSatisfied ? ticket.reopenedCount : ticket.reopenedCount + 1,
+          ...(isSatisfied
+            ? {}
+            : {
+                resolution_notes: null,
+                resolution_proof_url: null,
+                resolved_at: null,
+              }),
+        })
+        .eq('id', ticket.id)
+        .select('*')
+        .maybeSingle();
 
-    if (updErr || !directUpdated) {
-      throw new Error(updErr?.message || 'Failed to submit reporter verification.');
+      if (!updErr && directUpdated) {
+        updatedRow = directUpdated as Record<string, unknown>;
+        await client.from('problem_status_history').insert({
+          problem_id: ticket.id,
+          previous_status: ticket.status,
+          new_status: candidateStatus,
+          changed_by_user_id: reporter.id,
+          changed_by_name: reporter.fullName,
+          changed_by_role: reporter.role,
+          note: isSatisfied
+            ? `Reporter confirmed resolution: "${cleanFeedback || 'Satisfied'}"`
+            : `Reporter reopened ticket: "${cleanFeedback}"`,
+        });
+        lastUpdError = null;
+        break;
+      }
+      lastUpdError = updErr?.message || null;
     }
 
-    updatedRow = directUpdated as Record<string, unknown>;
-    await client.from('problem_status_history').insert({
-      problem_id: ticket.id,
-      previous_status: ticket.status,
-      new_status: nextStatus,
-      changed_by_user_id: reporter.id,
-      changed_by_name: reporter.fullName,
-      changed_by_role: reporter.role,
-      note: isSatisfied
-        ? `Reporter confirmed resolution: "${cleanFeedback || 'Satisfied'}"`
-        : `Reporter reopened ticket: "${cleanFeedback}"`,
-    });
+    if (!updatedRow) {
+      throw new Error(
+        lastUpdError || rpcError.message || 'Failed to submit reporter verification.'
+      );
+    }
   }
 
-  const mapped = await mapProblemRowsToTickets(client, updatedRow ? [updatedRow] : []);
-  return mapped[0];
+  if (updatedRow) {
+    const mapped = await mapProblemRowsToTickets(client, [updatedRow]);
+    if (mapped[0]) return mapped[0];
+  }
+
+  const refreshed = await getSupabaseProblemDetail(client, ticket.id, reporter);
+  return refreshed ? refreshed.ticket : ticket;
 }
 
 export async function addSupabaseComment(
