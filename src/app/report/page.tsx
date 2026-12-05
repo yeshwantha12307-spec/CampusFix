@@ -93,6 +93,16 @@ export default function ReportProblemPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoStorageUri, setPhotoStorageUri] = useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isAnalyzingPhoto, setIsAnalyzingPhoto] = useState(false);
+  const [photoAiSuggestion, setPhotoAiSuggestion] = useState<{
+    title: string;
+    description: string;
+    suggestedCategorySlug?: string;
+    suggestedSeverity: SeverityLevel;
+    confidence: number;
+    analysisNotes: string;
+    provider?: string;
+  } | null>(null);
 
   // AI & Submission State
   const [aiResult, setAiResult] = useState<AIAnalysisResult | null>(null);
@@ -229,7 +239,7 @@ export default function ReportProblemPage() {
     ? problemTypes.filter((t) => t.categoryId === selectedCategory.id)
     : [];
 
-  // Validate & stage complaint 'before' photo locally until complaint UUID exists
+  // Validate & stage complaint 'before' photo locally, then run AI photo auto-fill
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -249,6 +259,8 @@ export default function ReportProblemPage() {
     setIsUploadingPhoto(true);
     setPhotoFile(file);
     setPhotoStorageUri(null);
+    setPhotoAiSuggestion(null);
+
     try {
       const reader = new FileReader();
       reader.onload = () => {
@@ -265,6 +277,49 @@ export default function ReportProblemPage() {
     } catch {
       setError('Image selection failed. Please try again.');
       setIsUploadingPhoto(false);
+    }
+
+    // Automatically inspect uploaded photo with AI to pre-fill title, description & severity
+    setIsAnalyzingPhoto(true);
+    try {
+      const analyzeForm = new FormData();
+      analyzeForm.append('file', file);
+      if (selectedLocation?.name) analyzeForm.append('locationName', selectedLocation.name);
+      if (selectedLocation?.locationType) {
+        analyzeForm.append('locationType', selectedLocation.locationType);
+      }
+      if (selectedLocation?.floorName) {
+        analyzeForm.append('floorName', selectedLocation.floorName);
+      }
+      if (selectedCategory?.name) analyzeForm.append('categoryName', selectedCategory.name);
+      if (selectedCategory?.slug) analyzeForm.append('categorySlug', selectedCategory.slug);
+      if (selectedAsset?.name) analyzeForm.append('assetName', selectedAsset.name);
+
+      const aiRes = await fetch('/api/ai/analyze-photo', {
+        method: 'POST',
+        body: analyzeForm,
+      });
+
+      if (aiRes.ok) {
+        const aiData = await aiRes.json();
+        if (aiData.success && aiData.analysis) {
+          const analysis = aiData.analysis;
+          setPhotoAiSuggestion(analysis);
+          if (typeof analysis.title === 'string' && analysis.title.trim()) {
+            setCustomTitle(analysis.title.trim());
+          }
+          if (typeof analysis.description === 'string' && analysis.description.trim()) {
+            setDescription(analysis.description.trim());
+          }
+          if (analysis.suggestedSeverity) {
+            setOverrideSeverity(analysis.suggestedSeverity);
+          }
+        }
+      }
+    } catch {
+      // Non-blocking: user can always type or edit details manually
+    } finally {
+      setIsAnalyzingPhoto(false);
     }
   };
 
@@ -304,8 +359,35 @@ export default function ReportProblemPage() {
         existingTickets,
       });
 
-      setAiResult(analysis);
-      setOverrideSeverity(analysis.suggestedSeverity);
+      const severityOrder: Record<SeverityLevel, number> = {
+        LOW: 1,
+        MEDIUM: 2,
+        HIGH: 3,
+        CRITICAL: 4,
+      };
+
+      let finalSuggestedSeverity = analysis.suggestedSeverity;
+      if (
+        photoAiSuggestion?.suggestedSeverity &&
+        severityOrder[photoAiSuggestion.suggestedSeverity] >
+          severityOrder[finalSuggestedSeverity]
+      ) {
+        finalSuggestedSeverity = photoAiSuggestion.suggestedSeverity;
+      }
+
+      const mergedAnalysis: AIAnalysisResult = {
+        ...analysis,
+        suggestedSeverity: finalSuggestedSeverity,
+        confidenceScore: photoAiSuggestion?.confidence
+          ? Math.max(analysis.confidenceScore, photoAiSuggestion.confidence)
+          : analysis.confidenceScore,
+        reasoning: photoAiSuggestion?.analysisNotes
+          ? `${photoAiSuggestion.analysisNotes} ${analysis.reasoning}`
+          : analysis.reasoning,
+      };
+
+      setAiResult(mergedAnalysis);
+      setOverrideSeverity(mergedAnalysis.suggestedSeverity);
       setIsAnalyzing(false);
     }, 450);
   };
@@ -654,7 +736,9 @@ export default function ReportProblemPage() {
                         <div>
                           <div className="text-xs font-bold text-[#0B1B3D]">{loc.name}</div>
                           <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                            {loc.locationType} • {assetsInLoc.length > 0 ? `${assetsInLoc.length} Assets Registered` : 'No registered assets'}
+                            {assetsInLoc.length > 0
+                              ? `${loc.locationType} • ${assetsInLoc.length} Assets Registered`
+                              : loc.locationType}
                           </div>
                         </div>
                         {isSelected && <CheckCircle2 className="w-4 h-4 text-[#A6192E] shrink-0" />}
@@ -697,8 +781,8 @@ export default function ReportProblemPage() {
                   Select Affected Computer or Asset
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Location: <span className="font-bold text-[#0B1B3D]">{selectedLocation.name}</span>{' '}
-                  ({availableAssets.length > 0 ? `${availableAssets.length} registered assets` : 'No registered assets'})
+                  Location: <span className="font-bold text-[#0B1B3D]">{selectedLocation.name}</span>
+                  {availableAssets.length > 0 && ` (${availableAssets.length} registered assets)`}
                 </p>
               </div>
 
@@ -988,6 +1072,90 @@ export default function ReportProblemPage() {
               </button>
             </div>
 
+            {/* Photo Attachment FIRST (Camera or File -> Automatic AI Inspection) */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Upload Photo Evidence (Mobile Camera or File)
+                </label>
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#0B1B3D] bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
+                  <Sparkles className="w-3 h-3 text-[#A6192E]" />
+                  <span>AI Auto-Fills Title &amp; Description</span>
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <label className="flex-1 w-full border-2 border-dashed border-slate-300 hover:border-[#0B1B3D] rounded-lg p-4 text-center cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors min-h-[92px] flex flex-col items-center justify-center">
+                  <Camera className="w-6 h-6 text-slate-400 mx-auto mb-1.5" />
+                  <span className="text-xs font-bold text-[#0B1B3D] block">
+                    {isUploadingPhoto
+                      ? 'Preparing photo...'
+                      : 'Click to capture photo with camera or browse file'}
+                  </span>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">
+                    JPG, PNG or WEBP (Max 5MB) • Uploading inspects the photo automatically
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+                </label>
+
+                {photoPreview && (
+                  <div className="relative w-28 h-28 rounded-lg overflow-hidden border border-slate-300 shadow-xs shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photoPreview}
+                      alt="Uploaded preview"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoFile(null);
+                        setPhotoPreview(null);
+                        setPhotoStorageUri(null);
+                        setPhotoAiSuggestion(null);
+                        setIsAnalyzingPhoto(false);
+                      }}
+                      className="absolute top-1 right-1 bg-red-600 text-white rounded-full w-5 h-5 text-[10px] font-bold flex items-center justify-center shadow"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {isAnalyzingPhoto && (
+                <div className="p-2.5 rounded-lg bg-slate-100 border border-slate-200 text-xs text-[#0B1B3D] flex items-center gap-2 animate-pulse">
+                  <Sparkles className="w-4 h-4 text-[#A6192E] shrink-0" />
+                  <span className="font-medium">
+                    AI is inspecting your photo to auto-fill details...
+                  </span>
+                </div>
+              )}
+
+              {!isAnalyzingPhoto && photoAiSuggestion && (
+                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                    <span>
+                      <strong>AI pre-filled summary &amp; description</strong> — feel free to edit either field below.
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] uppercase font-bold text-slate-500">
+                      Suggested Severity:
+                    </span>
+                    <SeverityBadge severity={photoAiSuggestion.suggestedSeverity} size="sm" />
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Title / Summary */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
@@ -1019,53 +1187,6 @@ export default function ReportProblemPage() {
               <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1">
                 <span>Clear details help the AI engine classify urgency and dispatch the correct maintenance team.</span>
                 <span>{description.length} chars</span>
-              </div>
-            </div>
-
-            {/* Photo Attachment (Camera or File) */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                Upload Photo Evidence (Mobile Camera or File)
-              </label>
-              
-              <div className="flex flex-col sm:flex-row items-center gap-4">
-                <label className="flex-1 w-full border-2 border-dashed border-slate-300 hover:border-slate-400 rounded-lg p-4 text-center cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors min-h-[90px] flex flex-col items-center justify-center">
-                  <Camera className="w-6 h-6 text-slate-400 mx-auto mb-1.5" />
-                  <span className="text-xs font-bold text-[#0B1B3D] block">
-                    Click to capture photo with camera or browse file
-                  </span>
-                  <span className="text-[10px] text-slate-500 block mt-0.5">
-                    JPG, PNG or WEBP (Max 5MB)
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handlePhotoUpload}
-                    className="hidden"
-                  />
-                </label>
-
-                {photoPreview && (
-                  <div className="relative w-28 h-28 rounded-lg overflow-hidden border border-slate-300 shadow-xs shrink-0">
-                    <img
-                      src={photoPreview}
-                      alt="Uploaded preview"
-                      className="w-full h-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPhotoFile(null);
-                        setPhotoPreview(null);
-                        setPhotoStorageUri(null);
-                      }}
-                      className="absolute top-1 right-1 bg-red-600 text-white rounded-full w-5 h-5 text-[10px] font-bold flex items-center justify-center shadow"
-                    >
-                      ×
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
 
